@@ -55,7 +55,7 @@ describe("modal keyboard sequences", () => {
     expect(resolveModalSequence(["w"], "x", false, all)).toEqual({ kind: "cancel" });
     expect(resolveModalSequence(["g"], "i", false, all)).toEqual({ kind: "cancel" });
     expect(resolveModalSequence(["w"], "Escape", false, all)).toEqual({ kind: "cancel" });
-    expect(resolveModalSequence([], "x", false, all)).toEqual({ kind: "pass" });
+    expect(resolveModalSequence([], "u", false, all)).toEqual({ kind: "pass" });
   });
 
   it("keeps a prefix through modifier presses and supports shifted G", () => {
@@ -84,7 +84,9 @@ describe("modal keyboard sequences", () => {
       ["s", "thread.snooze"],
       ["A", "question.focus"],
       ["m", "modelPicker.toggle"],
-      ["e", "composer.reasoning"],
+      ["e", "composer.effort"],
+      ["b", "composer.branch"],
+      ["x", "composer.workspace"],
       ["d", "review.focus"],
       ["r", "thread.rename"],
       [",", "settings"],

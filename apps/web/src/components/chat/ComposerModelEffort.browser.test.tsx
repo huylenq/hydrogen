@@ -12,6 +12,7 @@ import { page, userEvent } from "vite-plus/test/browser";
 import { render } from "../../../test/render";
 import { ComposerEffortColumn, describeComposerEffort } from "./ComposerModelEffort";
 import type { TraitsSelectionInput } from "./TraitsPicker";
+import { __setClientSettingsForTests, getClientSettings } from "../../hooks/useSettings";
 
 // Shaped like Devin over ACP: its session mode comes first, and its reasoning id is its own.
 const models: ReadonlyArray<ServerProviderModel> = [
@@ -88,7 +89,13 @@ function Column() {
   );
 }
 
-it("draws an agent's reasoning as bars and keeps its mode out of the levels", async () => {
+it.each([
+  { vim: false, down: "{ArrowDown}", right: "{ArrowRight}", left: "{ArrowLeft}" },
+  { vim: true, down: "j", right: "l", left: "h" },
+])("navigates reasoning and option rows with Vim $vim", async ({ vim, down, right, left }) => {
+  const previous = getClientSettings();
+  __setClientSettingsForTests({ ...previous, modalKeyboardEnabled: vim });
+  using _settings = { [Symbol.dispose]: () => __setClientSettingsForTests(previous) };
   await using screen = await render(<Column />, { router: false }); // no routes involved
   const status = screen.getByRole("status");
   expect(status.element().querySelector("[data-composer-effort-glyph]")).not.toBeNull();
@@ -101,13 +108,17 @@ it("draws an agent's reasoning as bars and keeps its mode out of the levels", as
   // Up and Down walk from the levels through the option rows without opening their menus.
   await userEvent.tab();
   await expect.element(screen.getByRole("radio", { name: "Medium" })).toHaveFocus();
-  await userEvent.keyboard("{ArrowDown}{ArrowDown}{ArrowDown}");
+  await userEvent.keyboard(down.repeat(3));
   const speed = screen.getByRole("button", { name: "Speed: Standard" });
   await expect.element(speed).toHaveFocus();
   await expect.element(page.getByRole("menuitemradio")).not.toBeInTheDocument();
-  await userEvent.keyboard("{ArrowRight}");
+  await userEvent.keyboard(right);
   await expect.element(page.getByRole("menuitemradio", { name: "Standard" })).toHaveFocus();
-  await userEvent.keyboard("{ArrowLeft}");
+  await userEvent.keyboard(down);
+  await expect
+    .element(page.getByRole("menuitemradio", { name: "Fast", exact: true }))
+    .toHaveFocus();
+  await userEvent.keyboard(left);
   await expect.element(page.getByRole("menuitemradio")).not.toBeInTheDocument();
   await expect.element(speed).toHaveFocus();
 

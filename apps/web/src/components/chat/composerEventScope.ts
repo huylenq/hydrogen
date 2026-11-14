@@ -1,4 +1,8 @@
 import { useComposerHandleContext } from "../../composerHandleContext";
+import { getClientSettings } from "../../hooks/useSettings";
+import { modalPickerFinalFocus } from "../../modalKeyboardDom";
+import { adaptVimPickerKey } from "../../customizations/huy/useVimPickerSearch";
+import type { KeyboardEvent } from "react";
 
 const COMPOSER_FLOATING_LAYER_SELECTOR = [
   '[data-composer-drawer-layer="true"]',
@@ -14,16 +18,29 @@ export function useComposerMenuProps() {
 
   return {
     ...composerFloatingLayerProps,
-    finalFocus: composerRef
-      ? () => {
-          const activeElement = document.activeElement;
-          if (activeElement !== document.body && !isInsideComposerFloatingLayer(activeElement)) {
-            return false;
-          }
-          composerRef.current?.focusAtEnd();
-          return false;
-        }
-      : undefined,
+    onKeyDown: (event: KeyboardEvent<HTMLElement>) => {
+      if (event.nativeEvent.isComposing || event.keyCode === 229) return;
+      const vim = getClientSettings().modalKeyboardEnabled;
+      const editing =
+        event.target instanceof Element &&
+        event.target.closest('input, textarea, [contenteditable="true"]') !== null;
+      adaptVimPickerKey(event, vim, editing);
+      if (vim && !editing && !event.altKey && !event.metaKey && !event.ctrlKey && !event.shiftKey) {
+        if (event.key === "h") event.key = "ArrowLeft";
+        if (event.key === "l") event.key = "ArrowRight";
+      }
+    },
+    finalFocus: () => {
+      const vimFocus = modalPickerFinalFocus(getClientSettings().modalKeyboardEnabled);
+      if (vimFocus !== null) return vimFocus;
+      if (!composerRef) return true;
+      const activeElement = document.activeElement;
+      if (activeElement !== document.body && !isInsideComposerFloatingLayer(activeElement)) {
+        return false;
+      }
+      composerRef.current?.focusAtEnd();
+      return false;
+    },
   };
 }
 

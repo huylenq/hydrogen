@@ -68,6 +68,7 @@ import { ComposerSurface } from "./chat/ComposerSurface";
 import { useComposerMenuProps } from "./chat/composerEventScope";
 import { cn } from "~/lib/utils";
 import { observeResize } from "~/lib/observeResize";
+import { getClientSettings, useClientSettings } from "../hooks/useSettings";
 
 export interface BranchToolbarHandle {
   openBranchPicker: () => void;
@@ -185,6 +186,9 @@ const RunContextSelector = memo(function RunContextSelector({
   onAddToMachine,
 }: RunContextSelectorProps) {
   const composerFloatingLayerProps = useComposerMenuProps();
+  const vimEnabled = useClientSettings((settings) => settings.modalKeyboardEnabled);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const popupRef = useRef<HTMLDivElement>(null);
   const activeEnvironment =
     availableEnvironments?.find((env) => env.environmentId === environmentId) ?? null;
   const WorkspaceIcon =
@@ -281,8 +285,24 @@ const RunContextSelector = memo(function RunContextSelector({
   }
 
   return (
-    <Menu>
+    <Menu
+      onOpenChangeComplete={(open) => {
+        const trigger = triggerRef.current;
+        const workspace = trigger?.dataset.openToWorkspace;
+        if (trigger) delete trigger.dataset.openToWorkspace;
+        if (!open || !getClientSettings().modalKeyboardEnabled) return;
+        const group = workspace
+          ? popupRef.current?.querySelector("[data-workspace-choices]")
+          : popupRef.current;
+        group
+          ?.querySelector<HTMLElement>(
+            '[role="menuitemradio"][aria-checked="true"]:not([data-disabled])',
+          )
+          ?.focus({ preventScroll: true });
+      }}
+    >
       <MenuTrigger
+        ref={triggerRef}
         render={isPanel ? <ThreadDetailsControl part="select" /> : <ComposerControl size="xs" />}
         className={isPanel ? undefined : "min-w-0 max-w-[48%] flex-initial justify-start"}
         onContextMenu={handleContextMenu}
@@ -307,6 +327,7 @@ const RunContextSelector = memo(function RunContextSelector({
         {triggerContent}
       </MenuTrigger>
       <MenuPopup
+        ref={popupRef}
         align="start"
         side={isPanel ? "bottom" : "top"}
         className={
@@ -316,7 +337,7 @@ const RunContextSelector = memo(function RunContextSelector({
               ? "w-[min(21rem,calc(100vw-2rem))]"
               : undefined
         }
-        {...(!isPanel ? composerFloatingLayerProps : {})}
+        {...(!isPanel || vimEnabled ? composerFloatingLayerProps : {})}
       >
         {availableEnvironments &&
         ((showEnvironmentPicker && onEnvironmentChange) || addTargets.length > 0) ? (
@@ -394,6 +415,7 @@ const RunContextSelector = memo(function RunContextSelector({
         <MenuGroup>
           <MenuGroupLabel>Workspace</MenuGroupLabel>
           <MenuRadioGroup
+            data-workspace-choices
             value={effectiveEnvMode}
             onValueChange={(value) => {
               if (value === "previous-worktree") {
@@ -658,7 +680,7 @@ export const BranchToolbar = memo(function BranchToolbar({
       usePreviousWorktree: () => {
         if (!showGitControls || !canUsePreviousWorktree || !previousWorktreeSeed) return;
         onUsePreviousWorktree();
-        onComposerFocusRequest?.();
+        if (!getClientSettings().modalKeyboardEnabled) onComposerFocusRequest?.();
       },
     }),
     [

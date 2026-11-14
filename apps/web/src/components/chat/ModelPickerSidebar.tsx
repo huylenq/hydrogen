@@ -5,6 +5,8 @@ import { StarIcon } from "lucide-react";
 import { ProviderInstanceIcon } from "./ProviderInstanceIcon";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { cn } from "~/lib/utils";
+import { getClientSettings } from "../../hooks/useSettings";
+import { adaptVimPickerKey } from "../../customizations/huy/useVimPickerSearch";
 import {
   isProviderInstancePickerReady,
   shouldShowInstanceBadge,
@@ -74,8 +76,11 @@ export const ModelPickerSidebar = memo(function ModelPickerSidebar(props: {
       aria-label="Providers"
       orientation="vertical"
       onKeyDown={(event) => {
+        if (event.nativeEvent.isComposing || event.keyCode === 229) return;
+        const vim = getClientSettings().modalKeyboardEnabled;
+        adaptVimPickerKey(event, vim);
         if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-        if (event.key === "ArrowRight") {
+        if (event.key === "ArrowRight" || (vim && event.key === "l")) {
           event.preventDefault();
           props.onFocusSearch();
           return;

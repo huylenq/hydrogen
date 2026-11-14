@@ -53,6 +53,7 @@ These keys work in Normal mode, outside text fields, embedded tools, and open di
 | `z i`     | Turn the reading lamp on or off                                 |
 | `c`       | Cite the reading cursor's block in the composer                 |
 | `m` / `e` | Choose a model / reasoning effort                               |
+| `b` / `x` | Choose a branch / checkout or worktree                          |
 | `d`       | Open and focus review changes                                   |
 | `r`       | Rename the focused thread, or the open thread                   |
 | `/`       | Search and switch threads                                       |
@@ -75,6 +76,16 @@ existing thread in a Git repository.
 Press `r` to rename the focused sidebar thread or Flow session; from a conversation or
 the right panel, it renames the open thread. The current title is selected for editing.
 Enter saves, and Escape cancels. Renaming requires permission to operate on that environment.
+
+Use `m`/`e` for model/effort and `b`/`x` for branch/workspace. In these pickers,
+`j`/`k` moves between choices and Enter confirms. Use `h`/`l` to move between the
+model picker's provider, model, and effort columns, or close/open a nested option menu.
+Model and branch pickers opened in Normal mode browse first: press `/` or `i` to
+search, then Escape to return to navigation with the filter intact. Another Escape
+closes the picker. While searching, `j` and `k` type normally; `Ctrl+j`/`Ctrl+k`
+move between results unless an app shortcut uses those chords. Clicking a search
+field or opening its picker while writing starts in search mode. The usual
+modified composer shortcuts continue to work while you write.
 
 Press `Esc` to restore the conversation when the right panel is maximized. In narrow
 windows, switching away from a panel sheet closes the sheet to reveal the destination.
@@ -173,7 +184,7 @@ If the panel has no tabs, Enter focuses its launcher so you can choose a surface
 From the terminal drawer, it returns to the conversation. Plain Escape stays available
 to terminal programs.
 
-Closing the command, file, model, or reasoning-effort picker restores the control you left. Enter on a model or effort choice from Normal mode stays in Normal mode. A conversation
+Closing the command, file, or composer picker restores the control you left. Choosing a model, effort, branch, or workspace from Normal mode stays in Normal mode. A conversation
 keeps its scroll position. If a row has disappeared, focus falls back to its nearest
 remaining item. `w w` alternates between your last two navigation areas without changing
 the open thread.

@@ -26,6 +26,8 @@ import { ComposerPermissionsSection, type RuntimeModeOption } from "./ComposerFo
 import { composerFloatingLayerProps, focusCheckedPermission } from "./composerEventScope";
 import { EffortGlyph, FastBolt, resolveEffortGlyph } from "./EffortGlyph";
 import { DockedPickerContext } from "./ProviderModelPicker";
+import { getClientSettings } from "../../hooks/useSettings";
+import { adaptVimPickerKey, vimPickerKey } from "../../customizations/huy/useVimPickerSearch";
 import {
   getTraitsSectionVisibility,
   type TraitsSelectionInput,
@@ -222,15 +224,16 @@ function ColumnRow(props: {
 }
 
 function moveBetweenRows(event: KeyboardEvent<HTMLElement>) {
-  if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+  if (event.nativeEvent.isComposing || event.keyCode === 229) return;
+  const key = vimPickerKey(event, getClientSettings().modalKeyboardEnabled);
+  if (key !== "ArrowDown" && key !== "ArrowUp") return;
   // An option's side menu is a React child here, but it moves through its own items.
   if (!event.currentTarget.contains(event.target as Node)) return;
   const rows = Array.from(
     event.currentTarget.querySelectorAll<HTMLButtonElement>("[data-effort-row]:not(:disabled)"),
   );
   const index = rows.findIndex((row) => row === document.activeElement);
-  const next =
-    rows[Math.min(rows.length - 1, Math.max(0, index + (event.key === "ArrowDown" ? 1 : -1)))];
+  const next = rows[Math.min(rows.length - 1, Math.max(0, index + (key === "ArrowDown" ? 1 : -1)))];
   if (!next) return;
   event.preventDefault();
   event.stopPropagation();
@@ -395,7 +398,11 @@ function OptionMenuRow(props: {
             aria-label={`${descriptor.label}: ${current}`}
             className={cn(OPTION_ROW, "data-popup-open:bg-foreground/[0.09]")}
             onKeyDown={(event) => {
-              if (event.key !== "ArrowRight") return;
+              if (event.nativeEvent.isComposing || event.keyCode === 229) return;
+              const right =
+                event.key === "ArrowRight" ||
+                (getClientSettings().modalKeyboardEnabled && event.key === "l");
+              if (!right || event.altKey || event.ctrlKey || event.metaKey) return;
               event.preventDefault();
               event.stopPropagation();
               setOpen(true);
@@ -420,7 +427,10 @@ function OptionMenuRow(props: {
         data-model-picker-option-menu
         {...composerFloatingLayerProps}
         onKeyDown={(event) => {
-          if (event.key !== "ArrowLeft") return;
+          if (event.nativeEvent.isComposing || event.keyCode === 229) return;
+          const vim = getClientSettings().modalKeyboardEnabled;
+          adaptVimPickerKey(event, vim);
+          if (event.key !== "ArrowLeft" && !(vim && event.key === "h")) return;
           event.preventDefault();
           event.stopPropagation();
           setOpen(false);

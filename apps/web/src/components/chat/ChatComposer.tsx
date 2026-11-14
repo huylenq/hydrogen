@@ -2925,6 +2925,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         trigger.focus({ preventScroll: true });
         if (command === "composer.mode") markOpenToPermissions(trigger);
         if (command === "composer.effort") markOpenToEffort(trigger);
+        if (command === "composer.workspace") trigger.dataset.openToWorkspace = "true";
         trigger.click();
       },
       compactContext: compactThreadContextStable,

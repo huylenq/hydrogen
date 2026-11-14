@@ -329,13 +329,17 @@ function modalReturnFocusTarget(): HTMLElement | null {
     : null;
 }
 
+export function modalPickerStartsInInsert(): boolean {
+  // Focusing the toolbar trigger can change the global mode before its popup mounts.
+  const target = modalReturnFocusTarget();
+  return target ? isModalEditable(target) : useModalKeyboardStore.getState().mode === "insert";
+}
+
 /** Restore after the popup releases its focus trap, including non-tabbable panel roots. */
 export function restoreModalReturnFocus(): boolean {
   const target = modalReturnFocusTarget();
   if (!target) return false;
-  if (!isModalEditable(target)) {
-    useModalKeyboardStore.setState({ mode: "normal" });
-  }
+  useModalKeyboardStore.setState({ mode: isModalEditable(target) ? "insert" : "normal" });
   queueMicrotask(() => {
     if (modalReturnFocusTarget() === target) target.focus({ preventScroll: true });
   });
@@ -343,7 +347,7 @@ export function restoreModalReturnFocus(): boolean {
 }
 
 /**
- * Vim navigation: closing a model or effort picker returns to the control you
+ * Vim navigation: closing a composer picker returns to the control you
  * left. `false` tells the popup not to move focus. `null` leaves the caller's
  * usual focus in place.
  */

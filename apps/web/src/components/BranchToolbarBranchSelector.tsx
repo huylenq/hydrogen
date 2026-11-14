@@ -67,6 +67,7 @@ import { ComposerControl } from "./chat/ComposerControl";
 import { MiddleTruncate } from "./ui/middle-truncate";
 import { BranchPicker, BranchPickerRefItem } from "./BranchPicker";
 import { stackedThreadToast, toastManager } from "./ui/toast";
+import { getClientSettings } from "../hooks/useSettings";
 
 export interface BranchToolbarBranchSelectorHandle {
   open: () => void;
@@ -112,6 +113,9 @@ export function BranchToolbarBranchSelector({
   onComposerFocusRequest,
 }: BranchToolbarBranchSelectorProps) {
   const composerFloatingLayerProps = useComposerMenuProps();
+  const focusComposerAfterPick = () => {
+    if (!getClientSettings().modalKeyboardEnabled) onComposerFocusRequest?.();
+  };
   const canWriteSourceControl = useEnvironmentScope(environmentId, AuthSourceControlWriteScope);
   const canOperateThread = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
   const stopThreadSession = useAtomCommand(threadEnvironment.stopSession, "thread session stop");
@@ -389,7 +393,7 @@ export function BranchToolbarBranchSelector({
     if (isSelectingWorktreeBase) {
       setThreadBranch(refName.name, null);
       setIsBranchMenuOpen(false);
-      onComposerFocusRequest?.();
+      focusComposerAfterPick();
       return;
     }
 
@@ -403,7 +407,7 @@ export function BranchToolbarBranchSelector({
     if (selectionTarget.reuseExistingWorktree) {
       setThreadBranch(refName.name, selectionTarget.nextWorktreePath);
       setIsBranchMenuOpen(false);
-      onComposerFocusRequest?.();
+      focusComposerAfterPick();
       return;
     }
 
@@ -412,7 +416,7 @@ export function BranchToolbarBranchSelector({
       : refName.name;
 
     setIsBranchMenuOpen(false);
-    onComposerFocusRequest?.();
+    focusComposerAfterPick();
 
     runBranchAction(async () => {
       const previousBranch = resolvedActiveBranch;
@@ -451,7 +455,7 @@ export function BranchToolbarBranchSelector({
     if (!branchCwd || !name || isBranchActionPending) return;
 
     setIsBranchMenuOpen(false);
-    onComposerFocusRequest?.();
+    focusComposerAfterPick();
 
     runBranchAction(async () => {
       const previousBranch = resolvedActiveBranch;
@@ -576,7 +580,7 @@ export function BranchToolbarBranchSelector({
   function selectPickerItem(itemValue: string) {
     if (itemValue === checkoutPullRequestItemValue && prReference && onCheckoutPullRequestRequest) {
       handleOpenChange(false);
-      onComposerFocusRequest?.();
+      focusComposerAfterPick();
       onCheckoutPullRequestRequest(prReference);
     } else if (itemValue === createBranchItemValue) {
       createRef(trimmedBranchQuery);
@@ -714,6 +718,7 @@ export function BranchToolbarBranchSelector({
           onContextMenu={(event) => handleBranchContextMenu(event, resolvedActiveBranch)}
         >
           <ComboboxTrigger
+            data-composer-shortcut="composer.branch"
             render={
               displayMode === "panel" ? (
                 <ThreadDetailsControl part="select" />

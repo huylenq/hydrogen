@@ -8,6 +8,7 @@ import {
   modalGridTargetIndex,
   modalOverlayOpen,
   modalPickerFinalFocus,
+  modalPickerStartsInInsert,
   moveModalArea,
   moveModalFocus,
 } from "./modalKeyboardDom";
@@ -398,6 +399,9 @@ describe("composer picker return focus", () => {
     useModalKeyboardStore.setState({ mode: "insert" });
 
     captureModalReturnFocus(editor as unknown as EventTarget);
+    captureModalReturnFocus(new FakeNode("trigger") as unknown as EventTarget);
+    useModalKeyboardStore.setState({ mode: "normal" });
+    expect(modalPickerStartsInInsert()).toBe(true);
     expect(modalPickerFinalFocus(true)).toBe(false);
     expect(useModalKeyboardStore.getState().mode).toBe("insert");
   });

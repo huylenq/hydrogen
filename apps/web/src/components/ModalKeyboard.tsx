@@ -203,7 +203,9 @@ export function ModalKeyboard({
           "filePicker.toggle",
           "projectSearch.toggle",
           "modelPicker.toggle",
-          "composer.reasoning",
+          "composer.effort",
+          "composer.branch",
+          "composer.workspace",
           "chat.new",
         ].includes(command)
       )

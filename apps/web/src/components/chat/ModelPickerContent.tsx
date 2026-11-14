@@ -64,6 +64,7 @@ import {
   type ProviderInstanceEntry,
 } from "../../providerInstances";
 import { providerModelKey, sortProviderModelItems } from "../../modelOrdering";
+import { useVimPickerSearch } from "../../customizations/huy/useVimPickerSearch";
 
 type ModelPickerItem = {
   slug: string;
@@ -381,6 +382,7 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
     onOpenProviderSetup,
   } = props;
   const [searchQuery, setSearchQuery] = useState("");
+  const vimSearch = useVimPickerSearch();
   const modelListRef = useRef<LegendListRef | null>(null);
   const pickerContentRef = useRef<HTMLDivElement>(null);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- publishes this picker's mount to global keydown handlers
@@ -922,13 +924,20 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
           >
             <ComboboxSearchInput
               ref={searchInputRef}
-              placeholder="Search models..."
+              placeholder={vimSearch.readOnly ? "Search models... (/ or i)" : "Search models..."}
+              readOnly={vimSearch.readOnly}
+              onPointerDown={vimSearch.onPointerDown}
+              onBlur={vimSearch.onBlur}
+              aria-description={
+                vimSearch.readOnly ? "j/k to navigate; / or i to search" : undefined
+              }
               value={searchQuery}
               onChange={(e) => {
                 if (!isSearching) setSearchHeight(pickerContentRef.current?.offsetHeight ?? 0);
                 setSearchQuery(e.target.value);
               }}
               onKeyDown={(e) => {
+                if (vimSearch.onKeyDown(e)) return;
                 if (e.nativeEvent.isComposing || e.keyCode === 229) {
                   (e as typeof e & { preventBaseUIHandler?: () => void }).preventBaseUIHandler?.();
                   e.stopPropagation();
@@ -939,7 +948,9 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
                   !e.altKey &&
                   !e.ctrlKey &&
                   !e.metaKey &&
-                  ((e.key === "ArrowLeft" && !e.shiftKey && searchQuery.length === 0) ||
+                  (((e.key === "ArrowLeft" || (vimSearch.readOnly && e.key === "h")) &&
+                    !e.shiftKey &&
+                    (vimSearch.readOnly || searchQuery.length === 0)) ||
                     (e.key === "Tab" && e.shiftKey))
                 ) {
                   const sidebar = e.currentTarget
@@ -964,12 +975,12 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
                 }
                 if (
                   props.onFocusEffort &&
-                  e.key === "ArrowRight" &&
+                  (e.key === "ArrowRight" || (vimSearch.readOnly && e.key === "l")) &&
                   !e.altKey &&
                   !e.ctrlKey &&
                   !e.metaKey &&
                   !e.shiftKey &&
-                  e.currentTarget.selectionStart === searchQuery.length
+                  (vimSearch.readOnly || e.currentTarget.selectionStart === searchQuery.length)
                 ) {
                   e.preventDefault();
                   e.stopPropagation();

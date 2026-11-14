@@ -19,6 +19,8 @@ import {
   ComboboxStatus,
 } from "./ui/combobox";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "./ui/tooltip";
+import { useVimPickerSearch } from "../customizations/huy/useVimPickerSearch";
+import { modalPickerFinalFocus } from "../modalKeyboardDom";
 
 export function BranchPicker({
   items,
@@ -57,6 +59,7 @@ export function BranchPicker({
   getItemType?: ((value: string) => string) | undefined;
   children: ReactNode;
 }) {
+  const vimSearch = useVimPickerSearch(open);
   const highlightedValueRef = useRef<string | null>(null);
   const startFromOriginSwitchId = useId();
   const branchListScrollElementRef = useRef<HTMLElement | null>(null);
@@ -150,15 +153,23 @@ export function BranchPicker({
       value={value}
     >
       {children}
-      <ComboboxPopup {...popupProps}>
+      <ComboboxPopup
+        {...popupProps}
+        finalFocus={vimSearch.enabled ? () => modalPickerFinalFocus(true) : popupProps.finalFocus}
+      >
         <ComboboxSearchInput
-          placeholder="Search refs..."
+          placeholder={vimSearch.readOnly ? "Search refs... (/ or i)" : "Search refs..."}
+          readOnly={vimSearch.readOnly}
+          onPointerDown={vimSearch.onPointerDown}
+          onBlur={vimSearch.onBlur}
+          aria-description={vimSearch.readOnly ? "j/k to navigate; / or i to search" : undefined}
           value={query}
           onChange={(event) => {
             onQueryChange(event.target.value);
             void branchListRef.current?.scrollToOffset?.({ offset: 0, animated: false });
           }}
           onKeyDown={(event) => {
+            if (vimSearch.onKeyDown(event)) return;
             if (event.key !== "Enter" || event.nativeEvent.isComposing || event.keyCode === 229)
               return;
             const highlightedValue = highlightedValueRef.current;
