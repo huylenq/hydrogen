@@ -1,6 +1,7 @@
+import { T } from "gt-react";
 import { type ReactNode } from "react";
 
-import { Sheet, SheetPopup } from "./ui/sheet";
+import { Sheet, SheetHeader, SheetPopup, SheetTitle } from "./ui/sheet";
 
 export function RightPanelSheet(props: {
   animationDurationMs: number;
@@ -24,6 +25,11 @@ export function RightPanelSheet(props: {
         showCloseButton={false}
         keepMounted
       >
+        <SheetHeader className="sr-only">
+          <SheetTitle>
+            <T>Workspace panel</T>
+          </SheetTitle>
+        </SheetHeader>
         {props.children}
       </SheetPopup>
     </Sheet>

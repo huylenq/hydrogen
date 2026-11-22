@@ -113,6 +113,7 @@ export type GatewayTranscriptPage = typeof TranscriptPage.Type;
 export type GatewayEvent = typeof Event.Type;
 
 /** Errors contain no underlying exception, request URL, headers, or response body. */
+// @effect-diagnostics-next-line extendsNativeError:off -- Gateway errors are sanitized at the transport boundary.
 export class GatewayError extends Error {
   override readonly name = "GatewayError";
   readonly deliveryUnknown: boolean;
@@ -123,6 +124,7 @@ export class GatewayError extends Error {
   }
 }
 
+// @effect-diagnostics-next-line extendsNativeError:off -- Connection errors are sanitized at the transport boundary.
 export class ConnectionLoadError extends Error {
   override readonly name = "ConnectionLoadError";
 }

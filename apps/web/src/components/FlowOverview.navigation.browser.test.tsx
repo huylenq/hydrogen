@@ -30,6 +30,7 @@ const state = vi.hoisted(() => ({
 vi.mock("@tanstack/react-router", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@tanstack/react-router")>()),
   useNavigate: () => state.navigate,
+  useRouter: () => ({ latestLocation: "test-location" }),
   useParams: () => state.params,
   useMatches: () => "/_chat/$environmentId/$threadId",
 }));
@@ -44,7 +45,7 @@ vi.mock("../state/entities", () => ({
   useAllEnvironmentShellsBootstrapped: () => true,
   useThreadVisibleTurnItems: () => [],
   useProject: () => null,
-  useThreadProjection: (ref: ScopedThreadRef | null) =>
+  useQuietThreadProjection: (ref: ScopedThreadRef | null) =>
     ref?.threadId === "child" && state.projection ? { projection: state.projection } : null,
   useThreadRelationshipShells: () => state.shells,
   useProjects: () => [],
@@ -63,8 +64,14 @@ vi.mock("../state/threads", () => ({
 }));
 vi.mock("../state/orchestration", () => ({
   orchestrationEnvironment: { stopWorkflow: { permissionAtom: () => "permission" } },
+  threadTitlesRead: "threadTitlesRead",
 }));
-vi.mock("../state/use-atom-command", () => ({ useAtomCommand: () => vi.fn() }));
+vi.mock("../state/use-atom-command", () => ({
+  useAtomCommand: () => async (input: { input: { threadIds: string[] } }) => ({
+    _tag: "Success",
+    value: Object.fromEntries(input.input.threadIds.map((id) => [id, id])),
+  }),
+}));
 vi.mock("../lib/archivedThreadsState", () => ({
   useArchivedThreadSnapshots: () => ({ snapshots: [] }),
 }));
@@ -320,7 +327,7 @@ it.each([
           prompt: "work",
           title: "Linked worker",
           model: null,
-          status: "completed",
+          status: "running",
           result: null,
           startedAt: null,
           completedAt: null,

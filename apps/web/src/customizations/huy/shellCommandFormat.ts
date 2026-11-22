@@ -1,7 +1,7 @@
 import { commandHighlightLanguage } from "@t3tools/client-runtime/work-log/command-label";
 import { parse, type CompoundList, type Statement } from "unbash";
 
-import { embeddedScripts } from "../../lib/embeddedScripts";
+import { embeddedScripts } from "@t3tools/client-runtime/work-log/embedded-scripts";
 
 interface Edit {
   readonly start: number;

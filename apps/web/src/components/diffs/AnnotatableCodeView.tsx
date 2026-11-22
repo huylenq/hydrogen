@@ -7,9 +7,9 @@ import type {
   FileDiffMetadata,
   SelectedLineRange,
 } from "@pierre/diffs";
-import type { CodeViewHandle } from "@pierre/diffs/react";
-import type { ScopedThreadRef } from "@t3tools/contracts";
-import { useState, type ReactNode } from "react";
+import type { CodeViewHandle, CodeViewProps } from "@pierre/diffs/react";
+import type { EnvironmentId, ProjectId, ScopedThreadRef } from "@t3tools/contracts";
+import { useState, type ReactNode, type Ref } from "react";
 
 import { DiffVimSearchBar } from "~/customizations/huy/DiffVimSearchBar";
 import { useDiffVim } from "~/customizations/huy/useDiffVim";
@@ -76,6 +76,8 @@ function appendAnnotationEntry(
 }
 
 interface AnnotatableCodeViewProps {
+  environmentId?: EnvironmentId | undefined;
+  projectId?: ProjectId | null | undefined;
   codeViewKey: string;
   files: ReadonlyArray<{
     fileDiff: FileDiffMetadata;
@@ -89,7 +91,8 @@ interface AnnotatableCodeViewProps {
   sectionTitle: string;
   composerDraftTarget: ScopedThreadRef | DraftId;
   options: StyledDiffCodeViewOptions<DiffCommentAnnotationGroup>;
-  viewerRef?: (handle: AnnotatableCodeViewHandle | null) => void;
+  viewerRef?: Ref<AnnotatableCodeViewHandle>;
+  onScroll?: CodeViewProps<DiffCommentAnnotationGroup, undefined>["onScroll"];
   className?: string;
   renderCodeViewFooter?: () => ReactNode;
   unsafeCSSExtra?: string;
@@ -106,8 +109,15 @@ interface AnnotatableCodeViewProps {
   onOpenFile?: (filePath: string, line: number | null) => void;
   onRefresh?: () => void;
   onShowKeys?: () => void;
-  /** Unfold a collapsed file that holds the find match being navigated to. */
-  onRevealSearchMatch: (filePath: string) => void;
+  onFileCollapsedChange: (fileKey: string, collapsed: boolean) => void;
+}
+
+function assignViewerRef(
+  ref: Ref<AnnotatableCodeViewHandle> | undefined,
+  handle: AnnotatableCodeViewHandle | null,
+) {
+  if (typeof ref === "function") ref(handle);
+  else if (ref) ref.current = handle;
 }
 
 interface DiffSelectionContext {
@@ -115,6 +125,8 @@ interface DiffSelectionContext {
 }
 
 export function AnnotatableCodeView({
+  environmentId,
+  projectId,
   codeViewKey,
   files,
   pendingFiles,
@@ -123,6 +135,7 @@ export function AnnotatableCodeView({
   composerDraftTarget,
   options,
   viewerRef,
+  onScroll,
   className,
   renderCodeViewFooter,
   unsafeCSSExtra,
@@ -134,7 +147,7 @@ export function AnnotatableCodeView({
   onOpenFile,
   onRefresh,
   onShowKeys,
-  onRevealSearchMatch,
+  onFileCollapsedChange,
 }: AnnotatableCodeViewProps) {
   const addReviewComment = useComposerDraftStore((store) => store.addReviewComment);
   const removeReviewComment = useComposerDraftStore((store) => store.removeReviewComment);
@@ -259,7 +272,7 @@ export function AnnotatableCodeView({
   const [root, setRoot] = useState<HTMLDivElement | null>(null);
   const attachViewer = useStableCallback((handle: AnnotatableCodeViewHandle | null) => {
     setViewer(handle);
-    viewerRef?.(handle);
+    assignViewerRef(viewerRef, handle);
   });
   const vim = useDiffVim({
     viewer,
@@ -317,6 +330,7 @@ export function AnnotatableCodeView({
         key={codeViewKey}
         viewerRef={attachViewer}
         containerRef={setRoot}
+        {...(onScroll ? { onScroll } : {})}
         {...(className ? { className } : {})}
         {...(unsafeCSSExtra ? { unsafeCSSExtra } : {})}
         {...(renderHeaderMetadata
@@ -332,15 +346,13 @@ export function AnnotatableCodeView({
           setSelectedLines(selection);
           vim.onPointerSelection(selection);
         }}
-        onRevealSearchMatch={(item) => {
-          // Folding is keyed by path; see DiffPanel's CollapsedDiffFilesState.
-          if (item.type === "diff") onRevealSearchMatch(resolveFileDiffPath(item.fileDiff));
-        }}
         options={{
           ...options,
           enableGutterUtility: !hasOpenComment,
           enableLineSelection: !hasOpenComment,
           onGutterUtilityClick: beginGutterComment,
+          onItemCollapsedChange: (_item, nextItem) =>
+            onFileCollapsedChange(nextItem.id, nextItem.collapsed === true),
         }}
         renderHeaderFilenameSuffix={(item) =>
           item.type === "diff" ? renderHeaderFilenameSuffix(item.fileDiff) : null
@@ -369,6 +381,14 @@ export function AnnotatableCodeView({
               {annotation.metadata.entries.map((entry) => (
                 <DiffCommentAnnotation
                   key={entry.id}
+                  environmentId={environmentId}
+                  projectId={projectId}
+                  ownerKey={JSON.stringify([
+                    environmentId,
+                    composerDraftTarget,
+                    codeViewKey,
+                    entry.id,
+                  ])}
                   kind={entry.kind}
                   rangeLabel={entry.rangeLabel}
                   text={entry.kind === "draft" ? draftText : entry.text}

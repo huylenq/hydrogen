@@ -105,22 +105,24 @@ const executeBundle = (source, sandboxModules) => {
   };
 
   const readyListeners = [];
-  const sandboxWindow = {
-    addEventListener: (event, listener) => {
-      if (event === "DOMContentLoaded") readyListeners.push(listener);
-    },
-  };
-  const sandboxDocument = {
+  const document = Object.assign(new EventTarget(), {
+    fullscreenElement: null,
     documentElement: { style: { setProperty: () => undefined } },
+  });
+  const window = Object.assign(new EventTarget(), { document });
+  const addEventListener = window.addEventListener.bind(window);
+  window.addEventListener = (event, listener, options) => {
+    if (event === "DOMContentLoaded") readyListeners.push(listener);
+    else addEventListener(event, listener, options);
   };
 
   NodeVM.runInNewContext(
     source,
     {
+      document,
       process: sandboxProcess,
       require: requireSandboxModule,
-      window: sandboxWindow,
-      document: sandboxDocument,
+      window,
     },
     {
       filename: "desktop-preload.cjs",

@@ -1,5 +1,6 @@
 import { SnoozeFormFields, useSnoozeForm } from "../customizations/huy/SnoozeForm";
 import { useEffect } from "react";
+import { T } from "gt-react";
 import { useNavigate } from "@tanstack/react-router";
 import { create } from "zustand";
 
@@ -84,12 +85,14 @@ function CustomSnoozeDialog({ quickDuration }: { readonly quickDuration: boolean
               }}
             >
               <Settings2Icon />
-              Edit snooze options
+              <T>Edit snooze options</T>
             </Button>
             <Button type="button" variant="outline" onClick={() => finish(null)}>
-              Cancel
+              <T>Cancel</T>
             </Button>
-            <Button type="submit">Snooze</Button>
+            <Button type="submit">
+              <T context="verb">Snooze</T>
+            </Button>
           </DialogFooter>
         </form>
       </DialogPopup>

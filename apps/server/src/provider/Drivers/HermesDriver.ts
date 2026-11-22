@@ -324,7 +324,8 @@ export const HermesDriver: ProviderDriver<HermesSettings, HermesDriverEnv> = {
         | "generatePrContent"
         | "generateBranchName"
         | "generateThreadTitle"
-        | "generateReviewGuide",
+        | "generateReviewGuide"
+        | "generateTranscriptionPostProcessing",
     ) =>
       Effect.fail(
         new TextGenerationError({
@@ -339,6 +340,7 @@ export const HermesDriver: ProviderDriver<HermesSettings, HermesDriverEnv> = {
       generateBranchName: () => unavailable("generateBranchName"),
       generateThreadTitle: () => unavailable("generateThreadTitle"),
       generateReviewGuide: () => unavailable("generateReviewGuide"),
+      generateTranscriptionPostProcessing: () => unavailable("generateTranscriptionPostProcessing"),
     };
     const refreshModels = Effect.fn("HermesDriver.refreshModels")(
       function* () {

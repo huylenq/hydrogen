@@ -3,6 +3,7 @@ import { getClientSettings } from "../../hooks/useSettings";
 import { modalPickerFinalFocus } from "../../modalKeyboardDom";
 import { adaptVimPickerKey } from "../../customizations/huy/useVimPickerSearch";
 import type { KeyboardEvent } from "react";
+import { useMediaQuery } from "../../hooks/useMediaQuery";
 
 const COMPOSER_FLOATING_LAYER_SELECTOR = [
   '[data-composer-drawer-layer="true"]',
@@ -15,6 +16,7 @@ export const composerFloatingLayerProps = {
 
 export function useComposerMenuProps() {
   const composerRef = useComposerHandleContext();
+  const isCoarsePointer = useMediaQuery({ pointer: "coarse" });
 
   return {
     ...composerFloatingLayerProps,
@@ -33,7 +35,7 @@ export function useComposerMenuProps() {
     finalFocus: () => {
       const vimFocus = modalPickerFinalFocus(getClientSettings().modalKeyboardEnabled);
       if (vimFocus !== null) return vimFocus;
-      if (!composerRef) return true;
+      if (isCoarsePointer || !composerRef) return true;
       const activeElement = document.activeElement;
       if (activeElement !== document.body && !isInsideComposerFloatingLayer(activeElement)) {
         return false;

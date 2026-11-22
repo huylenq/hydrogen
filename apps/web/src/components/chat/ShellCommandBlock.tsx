@@ -3,24 +3,25 @@ import {
   withVisibleControlCharacters,
 } from "@t3tools/client-runtime/work-log/command-label";
 import { Suspense, use } from "react";
+import { useGT } from "gt-react";
 
 import { useRenderedAppearance } from "../../hooks/useTheme";
 import { RenderErrorBoundary } from "../RenderErrorBoundary";
 import { HighlightedTokens } from "./HighlightedTokens";
 import { MessageCopyButton } from "./MessageCopyButton";
 
-const WORD_CLASS_NAME = "inline-block max-w-full [overflow-wrap:anywhere]";
+const WORD_CLASS_NAME = "[overflow-wrap:anywhere]";
 
 // The shell parser loads with the first expanded command, not with the timeline.
 let commandDisplayModule:
   | Promise<{
-      embeddedScripts: typeof import("../../lib/embeddedScripts").embeddedScripts;
+      embeddedScripts: typeof import("@t3tools/client-runtime/work-log/embedded-scripts").embeddedScripts;
       formatShellCommand: typeof import("../../customizations/huy/shellCommandFormat").formatShellCommand;
     }>
   | undefined;
 function loadCommandDisplay() {
   commandDisplayModule ??= Promise.all([
-    import("../../lib/embeddedScripts"),
+    import("@t3tools/client-runtime/work-log/embedded-scripts"),
     import("../../customizations/huy/shellCommandFormat"),
   ]).then(([scripts, formatting]) => ({ ...scripts, ...formatting }));
   return commandDisplayModule;
@@ -75,6 +76,7 @@ function FormattedCommand({ command, theme }: { command: string; theme: "light" 
  */
 export function ShellCommandBlock({ command }: { command: string }) {
   const resolvedTheme = useRenderedAppearance();
+  const gt = useGT();
   const code = withVisibleControlCharacters(command.trim());
   if (!code) return null;
   const plain = <PlainWords code={code} />;
@@ -90,7 +92,7 @@ export function ShellCommandBlock({ command }: { command: string }) {
       </div>
       <MessageCopyButton
         text={command}
-        label="Copy original command"
+        label={gt("Copy original command")}
         size="icon-xs"
         variant="ghost"
       />
