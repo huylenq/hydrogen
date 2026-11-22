@@ -1942,7 +1942,7 @@ function PullRequestCodeTab({
       ) : null}
       <div className="flex min-h-0 flex-1 overflow-hidden">
         <div
-          className="relative min-h-0 min-w-0 flex-1"
+          className="relative min-h-0 min-w-16 flex-1"
           onWheelCapture={codeViewReveal.cancel}
           onTouchStartCapture={codeViewReveal.cancel}
           onPointerDownCapture={codeViewReveal.cancel}
