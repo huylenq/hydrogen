@@ -1,4 +1,3 @@
-import { getClientSettings } from "../../hooks/useSettings";
 import {
   buildTraitsTriggerDisplay,
   getDescriptorStringValue,
@@ -580,7 +579,10 @@ export const TraitsPicker = memo(function TraitsPicker({
       </SharedTooltipTrigger>
       <MenuPopup
         align="start"
-        finalFocus={() => modalPickerFinalFocus(getClientSettings().modalKeyboardEnabled)}
+        finalFocus={() =>
+          modalPickerFinalFocus(document.documentElement.hasAttribute("data-modal-keyboard")) ??
+          true
+        }
       >
         <TraitsMenuContent {...props} />
       </MenuPopup>

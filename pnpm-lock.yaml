@@ -1270,9 +1270,6 @@ importers:
       unbash:
         specifier: ^5.0.0
         version: 5.0.0
-      unified:
-        specifier: 'catalog:'
-        version: 11.0.5
       use-sync-external-store:
         specifier: ^1.6.0
         version: 1.7.0(react@19.3.0)
