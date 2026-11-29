@@ -1,5 +1,5 @@
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
-import { GitBranchIcon } from "lucide-react";
+import { FolderGitIcon, GitBranchIcon } from "lucide-react";
 import { memo } from "react";
 
 import { useOpenLink } from "../../browser/useOpenLink";
@@ -8,9 +8,10 @@ import { useSidebarRowSubscriptionLease } from "../../components/Sidebar.logic";
 import {
   prStatusIndicator,
   PrStatusTooltipContent,
-  ThreadWorktreeIndicator,
   useLinkedThreadPullRequest,
 } from "../../components/ThreadStatusIndicators";
+import { useGT } from "gt-react";
+import { SharedTooltipTrigger } from "../../components/ui/shared-tooltip";
 import { MiddleTruncate } from "../../components/ui/middle-truncate";
 import { stackedThreadToast, toastManager } from "../../components/ui/toast";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../../components/ui/tooltip";
@@ -26,6 +27,9 @@ export const FlowSessionCheckoutStrip = memo(function FlowSessionCheckoutStrip({
 }: {
   thread: EnvironmentThreadShell;
 }) {
+  const gt = useGT();
+  const worktreePath = thread.worktreePath?.trim();
+  const worktreeLabel = worktreePath ? gt("Worktree: {path}", { path: worktreePath }) : null;
   const openLink = useOpenLink(null);
   // Like sidebar rows, only tiles near the viewport keep a live PR summary subscription.
   const { leaseLiveStatus, rowRef } = useSidebarRowSubscriptionLease(false);
@@ -49,7 +53,14 @@ export const FlowSessionCheckoutStrip = memo(function FlowSessionCheckoutStrip({
         <span className="flex min-w-0 items-center gap-1">
           <GitBranchIcon className="size-3 shrink-0" aria-hidden />
           <MiddleTruncate value={thread.branch} className="flex" />
-          <ThreadWorktreeIndicator thread={thread} />
+          {worktreeLabel ? (
+            <SharedTooltipTrigger
+              render={<span role="img" aria-label={worktreeLabel} />}
+              label={worktreeLabel}
+            >
+              <FolderGitIcon className="size-3 shrink-0" aria-hidden />
+            </SharedTooltipTrigger>
+          ) : null}
         </span>
       ) : null}
       {pr && prStatus ? (

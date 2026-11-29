@@ -146,6 +146,7 @@ beforeEach(() => {
       activeOrderKey: null,
       pullRequests: [],
       deletedAt: null,
+      workflowRun: null,
       source: {} as EnvironmentThreadShell["source"],
     },
   ];

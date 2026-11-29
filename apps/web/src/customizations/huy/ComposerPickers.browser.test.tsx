@@ -160,8 +160,10 @@ it.each([
     await using screen = await render(<Branches onSelect={onSelect} />);
     if (fromComposer) await screen.getByRole("textbox", { name: "Composer" }).click();
     await screen.getByRole("combobox").click();
+    const search = page.getByPlaceholder("Search refs...");
+    await expect.element(search).toHaveFocus();
     await userEvent.keyboard("j");
-    await expect.element(page.getByPlaceholder("Search refs...")).toHaveValue("j");
+    await expect.element(search).toHaveValue("j");
     await userEvent.keyboard("{Enter}");
     expect(onSelect).toHaveBeenCalledExactlyOnceWith("jupiter");
     if (fromComposer) {
