@@ -72,7 +72,7 @@ it("hides without leaving marks behind", () => {
   expect(byId("answer-frame").hasAttribute("data-reading-bar")).toBe(false);
 });
 
-it("uses the reading bar on focused answer text and keeps link focus visible", () => {
+it("keeps answer focus outline-free before, during, and after a reading cursor", () => {
   const byId = timeline();
   const root = byId("scroller");
   root.setAttribute("data-modal-surface", "conversation");
@@ -89,10 +89,13 @@ it("uses the reading bar on focused answer text and keeps link focus visible", (
     byId("first").append(link);
 
     source.focus();
-    expect(getComputedStyle(source).outlineStyle).toBe("solid");
+    expect(getComputedStyle(source).outlineStyle).toBe("none");
     markReadingCursor(root, byId("first"), false);
     expect(getComputedStyle(source).outlineStyle).toBe("none");
     expect(getComputedStyle(byId("answer-frame"), "::before").width).toBe("3px");
+
+    markReadingCursor(null, null, false);
+    expect(getComputedStyle(source).outlineStyle).toBe("none");
 
     link.focus();
     expect(getComputedStyle(link).outlineStyle).toBe("solid");
