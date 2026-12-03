@@ -1,6 +1,8 @@
 /* oxlint-disable t3code/require-disposable-render -- These fixtures reset synthetic globals and any mounted root together in teardown to exercise keyboard and focus lifetimes. */
 import { afterEach, expect, it } from "vite-plus/test";
 import { markReadingCursor } from "./readingCursor";
+import "../../index.css";
+import "./workspace.css";
 
 afterEach(() => {
   markReadingCursor(null, null, false);
@@ -68,4 +70,33 @@ it("hides without leaving marks behind", () => {
   expect(marked()).toEqual([]);
   expect(byId("scroller").hasAttribute("data-reading")).toBe(false);
   expect(byId("answer-frame").hasAttribute("data-reading-bar")).toBe(false);
+});
+
+it("uses the reading bar on focused answer text and keeps link focus visible", () => {
+  const byId = timeline();
+  const root = byId("scroller");
+  root.setAttribute("data-modal-surface", "conversation");
+  root.style.setProperty("--ring", "green");
+  root.parentElement!.setAttribute("data-modal-keyboard", "");
+  try {
+    const source = byId("first").parentElement!.parentElement!;
+    source.setAttribute("data-assistant-citation-source", "answer");
+    source.tabIndex = -1;
+    source.className = "outline-none";
+    const link = document.createElement("a");
+    link.href = "#first";
+    link.textContent = "Link";
+    byId("first").append(link);
+
+    source.focus();
+    expect(getComputedStyle(source).outlineStyle).toBe("solid");
+    markReadingCursor(root, byId("first"), false);
+    expect(getComputedStyle(source).outlineStyle).toBe("none");
+    expect(getComputedStyle(byId("answer-frame"), "::before").width).toBe("3px");
+
+    link.focus();
+    expect(getComputedStyle(link).outlineStyle).toBe("solid");
+  } finally {
+    root.parentElement!.removeAttribute("data-modal-keyboard");
+  }
 });
