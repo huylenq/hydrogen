@@ -78,7 +78,7 @@ Emacs is an **Open in** editor on web and desktop. It is found from `emacs` on `
 
 ## Custom snooze
 
-Web, desktop, and mobile snooze menus offer an arbitrary positive custom duration alongside the upstream presets and scheduling. In Vim mode, `s` opens a quick duration input (unit suffixes accepted) and on an already snoozed thread wakes it instead. See [snooze guidance](docs/user/thread-sidebar.md#snooze-until-later).
+Web, desktop, and mobile snooze menus offer an arbitrary positive custom duration alongside the upstream presets and scheduling. In Vim mode, `s` opens a quick duration input (unit suffixes accepted) and on an already snoozed thread wakes it instead. See [snooze guidance](docs/user/thread-sidebar.md#snooze-until-later) and [dialog browser coverage](apps/web/src/customizations/huy/SnoozeForm.browser.test.tsx).
 
 ## Grok Bot / Crew (quarantined)
 
@@ -112,7 +112,7 @@ An agent can show a Lexicon figure, an interactive board of the model items it i
 
 - **`path` input.** `html_render` and `html_preview` take either `html` or `path`, an absolute path to a local file read once at publish and stored like an inline page (same 512,000-character cap and local-image inlining). The file must be an HTML document (doctype or `<html>` after BOM, whitespace, comments), so a symlink or renamed file cannot carry a secret into a page or a preview screenshot. Coverage: [`HtmlRender.test.ts`](apps/server/src/htmlRender/HtmlRender.test.ts).
 - **Render links follow "Open links in".** On web and desktop, a link clicked in a render (inline or opened in the file panel) opens through `useOpenLink` beside the render's thread; the bootstrap forwards the click's Cmd/Ctrl so a modifier click reaches the system browser. Mobile keeps opening them in the system browser. Seam: [`BrowserDocumentFrame.tsx`](apps/web/src/components/files/BrowserDocumentFrame.tsx).
-- **Escape hatch.** The bootstrap reports an Escape the page left alone (seen in the capture phase, so stopping propagation doesn't hide it; checked after dispatch) as `t3/notifications/unhandled-escape`; the client releases focus from the focused frame (see Vim navigation). Pages published earlier lack it. Coverage: [`htmlRender.test.ts`](packages/shared/src/htmlRender.test.ts).
+- **Escape hatch.** The bootstrap reports an Escape the page left alone (seen in the capture phase, so stopping propagation doesn't hide it; checked after dispatch) as `t3/notifications/unhandled-escape`; the client releases focus from the focused frame (see Vim navigation). Pages published earlier lack it. Coverage: [`htmlRender.test.ts`](packages/shared/src/htmlRender.test.ts) and [focused iframe Escape](apps/web/src/customizations/huy/htmlRenderEscape.browser.test.tsx).
 
 Verify in a real client: a Lexicon figure's links open in the browser panel, Escape returns from the figure, and `Enter` enters it in Vim mode.
 
