@@ -128,7 +128,7 @@ Web and desktop automatically format unfolded shell tool calls into readable lin
 
 The diff panel shows the selected thread's own repository/worktree. If that workspace is unavailable, show the error; never fall back to the server's working directory and show another repo's diff. Review requests are accepted for registered projects outside the server's startup directory.
 
-Web and desktop remember each thread's last diff scope (Changes, turn, or Uncommitted/worktree) when navigating back, reopening the panel through tabs, commands or shortcuts, and opening it automatically after a turn completes. Threads without a saved selection default to Changes; a timeline diff action still selects its requested turn/file. Prefer an equivalent upstream main fix when merging. Selection coverage: [`diffPanelStore.test.ts`](apps/web/src/diffPanelStore.test.ts); opening paths: [`ChatView.tsx`](apps/web/src/components/ChatView.tsx).
+Web and desktop remember each thread's last diff scope (Changes, turn, or Uncommitted/worktree) when navigating back, reopening the panel through tabs, commands or shortcuts, and opening it automatically after a turn completes. Threads without a saved selection default to Changes; a timeline diff action still selects its requested turn/file. Prefer an equivalent upstream main fix when merging. Selection coverage: [`diffPanelStore.hydrogen.test.ts`](apps/web/src/diffPanelStore.hydrogen.test.ts); opening paths: [`ChatView.tsx`](apps/web/src/components/ChatView.tsx).
 
 ## Thread worktree attach
 

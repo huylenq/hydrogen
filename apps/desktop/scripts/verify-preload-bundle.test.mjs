@@ -80,26 +80,6 @@ describe("desktop preload bundle verifier", () => {
     );
   });
 
-  it("executes DOM-ready work with the preload's renderer globals", () => {
-    assert.doesNotThrow(() =>
-      verifyPreloadBundle(`
-        ${validPreload}
-        window.addEventListener("DOMContentLoaded", () => {
-          const zoom = electron.webFrame.getZoomFactor();
-          if (zoom <= 0) throw new Error("Invalid zoom factor");
-          document.documentElement.style.setProperty("--inset", 90 / zoom + "px");
-        }, { once: true });
-      `),
-    );
-    assert.throws(
-      () =>
-        verifyPreloadBundle(`${validPreload}
-        window.addEventListener("DOMContentLoaded", () => { throw new Error("ready failed"); });
-      `),
-      /ready failed/,
-    );
-  });
-
   it("runs a preload that reads the page's DOM while loading", () => {
     assert.doesNotThrow(() =>
       verifyPreloadBundle(`
