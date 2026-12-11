@@ -3,11 +3,11 @@ import { fakeTimers } from "../../../test/render";
 import { scopeThreadRef, scopedThreadKey } from "@t3tools/client-runtime/environment";
 import { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
-import { requestCustomSnooze } from "../../components/CustomSnoozeDialog";
+import { requestCustomSnooze } from "../../components/customSnoozeDialogStore";
 import { useModalKeyboardStore } from "../../modalKeyboardStore";
 import { createThreadSnoozeCommand, resolveThreadSnoozeTarget } from "./threadSnoozeCommand";
 
-vi.mock("../../components/CustomSnoozeDialog", () => ({
+vi.mock("../../components/customSnoozeDialogStore", () => ({
   requestCustomSnooze: vi.fn(async () => null),
 }));
 

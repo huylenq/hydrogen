@@ -1,6 +1,6 @@
-import { fakeTimers } from "../../test/render";
 /* oxlint-disable t3code/require-disposable-render -- These fixtures reset synthetic globals and any mounted root together in teardown to exercise keyboard and focus lifetimes. */
-import { act } from "react";
+import { act, type ReactNode } from "react";
+import { GTProvider, getTranslationsSnapshot } from "gt-react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 import { DEFAULT_RESOLVED_KEYBINDINGS } from "@t3tools/shared/keybindings";
@@ -12,7 +12,7 @@ import { useSessionImportanceStore } from "../customizations/huy/sessionImportan
 import { ModalKeyboard } from "./ModalKeyboard";
 import { WorkingSessionGrid } from "../customizations/huy/BalancedWorkingSessions";
 import { registerAppCommands } from "../appCommands";
-import { CustomSnoozeDialogHost } from "./CustomSnoozeDialog";
+import { CustomSnoozeDialogHost } from "./LazyRootDialogs";
 import {
   createThreadSnoozeCommand,
   resolveThreadSnoozeTarget,
@@ -54,7 +54,8 @@ let root: Root;
 let host: HTMLDivElement;
 const openKey = scopedThreadKey(scopeThreadRef(EnvironmentId.make("env"), ThreadId.make("open")));
 
-beforeEach(() => {
+beforeEach(async () => {
+  await getTranslationsSnapshot("en");
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   localStorage.clear();
   useSessionImportanceStore.setState({ keys: new Set() });
@@ -63,13 +64,15 @@ beforeEach(() => {
   document.body.append(host);
   root = createRoot(host);
 });
+function render(node: ReactNode) {
+  root.render(<GTProvider locale="en">{node}</GTProvider>);
+}
 afterEach(async () => {
   await act(() => root.unmount());
   document.body.innerHTML = "";
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
-  timers?.[Symbol.dispose]();
-  timers = undefined;
+  vi.useRealTimers();
 });
 
 function ReorderingPreviews() {
@@ -110,7 +113,7 @@ it("keeps the selected preview focused when flagging and unflagging move it betw
     rect,
   ] as unknown as DOMRectList);
   HTMLElement.prototype.scrollIntoView = vi.fn();
-  await act(() => root.render(<ReorderingPreviews />));
+  await act(() => render(<ReorderingPreviews />));
   const selected = () => host.querySelector<HTMLButtonElement>('[data-modal-key="env:focused"]')!;
   const original = selected();
   await act(() => original.focus());
@@ -134,7 +137,6 @@ async function press(key: string, repeat = false) {
 }
 
 it("opens the quick snooze duration dialog with s on a focused Flow preview", async () => {
-  timers = fakeTimers();
   vi.setSystemTime(new Date("2026-10-14T03:00:00.000Z"));
   const focusedRef = scopeThreadRef(EnvironmentId.make("remote"), ThreadId.make("focused"));
   const focusedKey = scopedThreadKey(focusedRef);
@@ -176,7 +178,7 @@ it("opens the quick snooze duration dialog with s on a focused Flow preview", as
   );
   try {
     await act(() =>
-      root.render(
+      render(
         <>
           <ModalKeyboard hasThread={false} workingSessionGrid />
           <CustomSnoozeDialogHost />
@@ -185,7 +187,11 @@ it("opens the quick snooze duration dialog with s on a focused Flow preview", as
     );
     await act(() => grid.querySelector("button")!.focus());
     await press("s");
-    expect(document.querySelector('[role="dialog"]')?.textContent ?? "").toContain("Snooze thread");
+    await vi.waitFor(() => {
+      expect(document.querySelector('[role="dialog"]')?.textContent ?? "").toContain(
+        "Snooze thread",
+      );
+    });
     const input = document.querySelector<HTMLInputElement>(
       'input[placeholder="30s, 15m, 24h, 2d, or 15"]',
     );
@@ -215,7 +221,7 @@ it.each(["flow", "grid"])(
       '<button data-flow-session-key="env:focused" data-flow-session-name="Focused session">Session</button>';
     document.body.append(navigation);
     await act(() =>
-      root.render(<ModalKeyboard hasThread={false} workingSessionGrid={surface === "grid"} />),
+      render(<ModalKeyboard hasThread={false} workingSessionGrid={surface === "grid"} />),
     );
     const card = navigation.querySelector("button")!;
     await act(() => card.focus());
@@ -253,7 +259,7 @@ it("flags the open thread from a conversation and leaves editing keys alone", as
       question: "none",
     },
   });
-  await act(() => root.render(<ModalKeyboard hasThread />));
+  await act(() => render(<ModalKeyboard hasThread />));
   await press("t");
   await press("f");
   expect(useSessionImportanceStore.getState().keys.has(openKey)).toBe(true);
@@ -271,7 +277,7 @@ it("does not flag the underlying route from an empty grid", async () => {
   grid.setAttribute("data-modal-grid", "working-sessions");
   grid.tabIndex = -1;
   document.body.append(grid);
-  await act(() => root.render(<ModalKeyboard hasThread={false} workingSessionGrid />));
+  await act(() => render(<ModalKeyboard hasThread={false} workingSessionGrid />));
   await act(() => grid.focus());
   await press("t");
   await press("f");
@@ -303,7 +309,7 @@ it("does not flag the open thread when the bench's more control has focus", asyn
   bar.setAttribute("data-modal-surface", "flow");
   bar.innerHTML = '<button data-flow-card data-modal-key="flow-bench-more">+3 more</button>';
   document.body.append(bar);
-  await act(() => root.render(<ModalKeyboard hasThread />));
+  await act(() => render(<ModalKeyboard hasThread />));
   await act(() => bar.querySelector("button")!.focus());
   await press("t");
   await press("f");
@@ -313,11 +319,9 @@ it("does not flag the open thread when the bench's more control has focus", asyn
   );
 });
 
-let timers: ReturnType<typeof fakeTimers> | undefined;
-
 it("returns a pointer-opened model picker to the latest Normal-mode surface", async () => {
   await act(() =>
-    root.render(
+    render(
       <>
         <ModalKeyboard hasThread />
         <button data-modal-surface="rightPanel" data-testid="previous">

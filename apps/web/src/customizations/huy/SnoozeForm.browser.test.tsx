@@ -2,7 +2,8 @@ import "~/index.css";
 import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 import { render } from "../../../test/render";
-import { CustomSnoozeDialogHost, requestCustomSnooze } from "../../components/CustomSnoozeDialog";
+import { CustomSnoozeDialogHost } from "../../components/LazyRootDialogs";
+import { requestCustomSnooze } from "../../components/customSnoozeDialogStore";
 
 function freezeDate(at: Date): Disposable {
   vi.setSystemTime(at);

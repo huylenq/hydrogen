@@ -1,3 +1,4 @@
+import { part, plural, useGT, useMessages } from "gt-react-native";
 import type {
   CrewBot,
   CrewEntry,
@@ -73,6 +74,7 @@ export interface CrewSheetProps {
 }
 
 export function CrewSheet(props: CrewSheetProps) {
+  const gt = useGT();
   const insets = useSafeAreaInsets();
   const query = useEnvironmentQuery(
     crewEnvironment.snapshot({ environmentId: props.environmentId, input: undefined }),
@@ -97,10 +99,10 @@ export function CrewSheet(props: CrewSheetProps) {
   );
   const statusLabel =
     connectionStatus === "disconnected"
-      ? "Disconnected"
+      ? gt`Disconnected`
       : snapshot || query.error
         ? status.label
-        : "Loading";
+        : gt`Loading`;
   const visibleBots = (snapshot?.bots ?? []).filter((item) =>
     item.name.toLowerCase().includes(search.trim().toLowerCase()),
   );
@@ -123,7 +125,7 @@ export function CrewSheet(props: CrewSheetProps) {
           setError(
             failure instanceof Error
               ? failure.message
-              : "Could not change the Grok Bot connection.",
+              : gt`Could not change the Grok Bot connection.`,
           );
         } else if (connected) setBotId(null);
         query.refresh();
@@ -145,7 +147,7 @@ export function CrewSheet(props: CrewSheetProps) {
           {bot ? (
             <ControlPill
               icon="chevron.left"
-              accessibilityLabel="Back to Grok Bot roster"
+              accessibilityLabel={gt`Back to Grok Bot roster`}
               onPress={() => setBotId(null)}
             />
           ) : null}
@@ -163,14 +165,19 @@ export function CrewSheet(props: CrewSheetProps) {
           )}
           <View className="min-w-0 flex-1 gap-0.5">
             <Text numberOfLines={1} className="text-lg font-t3-bold">
-              {bot?.name ?? "Grok Bot"}
+              {bot?.name ?? gt`Grok Bot`}
             </Text>
             <Text numberOfLines={1} className="text-xs text-foreground-muted">
-              {bot ? "Grok Bot · " : ""}
-              {props.environmentLabel ?? "This environment"}
+              {bot
+                ? gt`Grok Bot · ${{ environment: props.environmentLabel ?? gt`This environment` }}`
+                : (props.environmentLabel ?? gt`This environment`)}
             </Text>
           </View>
-          <ControlPill icon="xmark" accessibilityLabel="Close Grok Bot" onPress={props.onClose} />
+          <ControlPill
+            icon="xmark"
+            accessibilityLabel={gt`Close Grok Bot`}
+            onPress={props.onClose}
+          />
         </View>
         {errorMessage ? (
           <View accessibilityRole="alert" className="px-4 pt-3">
@@ -181,9 +188,9 @@ export function CrewSheet(props: CrewSheetProps) {
           bot.unavailableReason ? (
             <View className="p-4">
               <EmptyState
-                title="Continue in Grok Bot"
+                title={gt`Continue in Grok Bot`}
                 detail={bot.unavailableReason}
-                actionLabel="Back to bots"
+                actionLabel={gt`Back to bots`}
                 onAction={() => setBotId(null)}
               />
             </View>
@@ -211,29 +218,28 @@ export function CrewSheet(props: CrewSheetProps) {
               <View className="flex-row items-center justify-between gap-3">
                 <View className="flex-row items-center gap-2">
                   <SymbolView name="link" size={16} tintColorClassName="accent-icon-muted" />
-                  <Text className="text-sm font-t3-medium">Connection</Text>
+                  <Text className="text-sm font-t3-medium">{gt`Connection`}</Text>
                 </View>
                 <StatusPill {...status} label={statusLabel} size="compact" />
               </View>
               {connected && snapshot?.connection.accountScope ? (
                 <Text selectable numberOfLines={1} className="text-xs text-foreground-muted">
-                  Account: {snapshot.connection.accountScope}
+                  {gt`Account: ${{ account: snapshot.connection.accountScope }}`}
                 </Text>
               ) : null}
               {!connected ? (
                 <Text className="text-sm leading-normal text-foreground-muted">
-                  Use the account signed in to Grok Bot on{" "}
-                  {props.environmentLabel ?? "this environment"} to talk with your existing bots.
+                  {gt`Use the account signed in to Grok Bot on ${{ environment: props.environmentLabel ?? gt`this environment` }} to talk with your existing bots.`}
                 </Text>
               ) : null}
               {!connected && (accountOpen || savedScopes.length > 0) ? (
                 <View className="gap-2">
-                  <Text className="text-xs font-t3-medium text-foreground-muted">Account</Text>
+                  <Text className="text-xs font-t3-medium text-foreground-muted">{gt`Account`}</Text>
                   {savedScopes.map((savedScope) => (
                     <Pressable
                       key={savedScope}
                       accessibilityRole="radio"
-                      accessibilityLabel={`Account ${savedScope}`}
+                      accessibilityLabel={gt`Account ${{ savedScope }}`}
                       accessibilityState={{ checked: account === savedScope }}
                       disabled={busy}
                       onPress={() => setAccount(savedScope)}
@@ -249,8 +255,8 @@ export function CrewSheet(props: CrewSheetProps) {
                   ))}
                   {savedScopes.length === 0 ? (
                     <TextInput
-                      accessibilityLabel="Grok Bot account scope"
-                      placeholder="Saved account (optional)"
+                      accessibilityLabel={gt`Grok Bot account scope`}
+                      placeholder={gt`Saved account (optional)`}
                       value={account}
                       onChangeText={setAccount}
                       editable={!busy}
@@ -265,21 +271,21 @@ export function CrewSheet(props: CrewSheetProps) {
                 <View className="min-w-0 flex-1 flex-row flex-wrap items-center gap-2">
                   <ControlPill
                     variant={connected ? "pill" : "primary"}
-                    label={busy ? "Working…" : connected ? "Disconnect" : "Connect"}
+                    label={busy ? gt`Working…` : connected ? gt`Disconnect` : gt`Connect`}
                     disabled={busy || !snapshot}
                     onPress={() => void changeConnection()}
                   />
                   {!connected && savedScopes.length === 0 ? (
                     <ControlPill
                       variant="pill"
-                      label={accountOpen ? "Hide account" : "Choose account"}
+                      label={accountOpen ? gt`Hide account` : gt`Choose account`}
                       onPress={() => setAccountOpen(!accountOpen)}
                     />
                   ) : null}
                 </View>
                 <ControlPill
                   icon="arrow.clockwise"
-                  accessibilityLabel="Refresh Grok Bot connection and roster"
+                  accessibilityLabel={gt`Refresh Grok Bot connection and roster`}
                   disabled={query.isPending}
                   onPress={query.refresh}
                 />
@@ -288,7 +294,7 @@ export function CrewSheet(props: CrewSheetProps) {
             {!snapshot && query.isPending ? (
               <View className="items-center gap-3 py-8">
                 <ActivityIndicator colorClassName="accent-icon-muted" />
-                <Text className="text-sm text-foreground-muted">Loading Grok Bot…</Text>
+                <Text className="text-sm text-foreground-muted">{gt`Loading Grok Bot…`}</Text>
               </View>
             ) : null}
             {connected && snapshot && snapshot.bots.length > 0 ? (
@@ -296,13 +302,13 @@ export function CrewSheet(props: CrewSheetProps) {
                 <View className="gap-2">
                   <Text className="px-1 text-sm text-foreground-muted">
                     {props.threadId
-                      ? "Choose a bot to ask from this task."
-                      : "Choose a bot or group to open its conversation."}
+                      ? gt`Choose a bot to ask from this task.`
+                      : gt`Choose a bot or group to open its conversation.`}
                   </Text>
                   {snapshot.bots.length > 5 ? (
                     <TextInput
-                      accessibilityLabel="Find a Grok Bot"
-                      placeholder="Find a bot or group"
+                      accessibilityLabel={gt`Find a Grok Bot`}
+                      placeholder={gt`Find a bot or group`}
                       value={search}
                       onChangeText={setSearch}
                       autoCorrect={false}
@@ -318,7 +324,7 @@ export function CrewSheet(props: CrewSheetProps) {
                   return (
                     <View key={String(isGroup)} className="gap-2">
                       <Text className="px-1 text-xs font-t3-medium uppercase tracking-wide text-foreground-muted">
-                        {isGroup ? "Groups" : "Bots"} · {group.length}
+                        {isGroup ? gt`Groups` : gt`Bots`} · {group.length}
                       </Text>
                       <View className="overflow-hidden rounded-[22px] border border-border bg-card">
                         {group.map((item, index) => (
@@ -344,10 +350,10 @@ export function CrewSheet(props: CrewSheetProps) {
                               </Text>
                               <Text numberOfLines={1} className="text-xs text-foreground-muted">
                                 {item.unavailableReason
-                                  ? "Continue in Grok Bot"
+                                  ? gt`Continue in Grok Bot`
                                   : item.isGroup
-                                    ? `${item.memberIds.length} members`
-                                    : "Open conversation"}
+                                    ? gt`${plural({ count: item.memberIds.length }, { one: part`${{ count: item.memberIds.length }} member`, other: part`${{ count: item.memberIds.length }} members` })}`
+                                    : gt`Open conversation`}
                               </Text>
                             </View>
                             <SymbolView
@@ -363,18 +369,18 @@ export function CrewSheet(props: CrewSheetProps) {
                 })}
                 {visibleBots.length === 0 ? (
                   <EmptyState
-                    title="No matching bots"
-                    detail="Try another name."
-                    actionLabel="Clear search"
+                    title={gt`No matching bots`}
+                    detail={gt`Try another name.`}
+                    actionLabel={gt`Clear search`}
                     onAction={() => setSearch("")}
                   />
                 ) : null}
               </>
             ) : connected && snapshot ? (
               <EmptyState
-                title="No bots yet"
-                detail="Create a bot in Grok Bot, then refresh this list."
-                actionLabel="Refresh bots"
+                title={gt`No bots yet`}
+                detail={gt`Create a bot in Grok Bot, then refresh this list.`}
+                actionLabel={gt`Refresh bots`}
                 onAction={query.refresh}
               />
             ) : null}
@@ -388,6 +394,8 @@ export function CrewSheet(props: CrewSheetProps) {
 function Conversation(
   props: CrewSheetProps & { bot: CrewBot; snapshot: CrewSnapshot; refreshSnapshot: () => void },
 ) {
+  const gt = useGT();
+  const messages = useMessages();
   const [text, setText] = useState("");
   const [nonce, setNonce] = useState(randomUUID);
   const [context, setContext] = useState<CrewDraftContext | undefined>(undefined);
@@ -462,8 +470,11 @@ function Conversation(
   });
   const contextSources = useMemo(
     () =>
-      crewTaskContextSources(visibleOriginThreadId ? crewTaskContextThread(sourceTurnItems) : null),
-    [sourceTurnItems, visibleOriginThreadId],
+      crewTaskContextSources(
+        visibleOriginThreadId ? crewTaskContextThread(sourceTurnItems) : null,
+        messages,
+      ),
+    [sourceTurnItems, visibleOriginThreadId, messages],
   );
   const pendingDraft = {
     text,
@@ -474,12 +485,12 @@ function Conversation(
     nonce: "",
     origin: null,
   };
-  const draftError = text.trim() ? crewDraftValidationError(pendingDraft) : null;
+  const draftError = text.trim() ? crewDraftValidationError(pendingDraft, messages) : null;
   const originLabel = visibleOriginThreadId
     ? visibleOriginThreadId === props.threadId
       ? "Linked to this task"
       : "Linked to another task"
-    : "Direct message";
+    : gt`Direct message`;
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Loads persisted Crew intent for this thread and ignores reads after the sheet unmounts.
   useEffect(() => {
@@ -496,12 +507,12 @@ function Conversation(
         setLoadedScopeKey(scopeKey);
       })
       .catch(() => {
-        if (active) setError("Could not read the previous send. Reopen Grok Bot before sending.");
+        if (active) setError(gt`Could not read the previous send. Reopen Grok Bot before sending.`);
       });
     return () => {
       active = false;
     };
-  }, [scope, scopeKey]);
+  }, [scope, scopeKey, gt]);
 
   async function sendMessage() {
     if (sending.current || intent || !ready || !text.trim() || draftError) return;
@@ -526,23 +537,25 @@ function Conversation(
         const result = await send({ environmentId: props.environmentId, input });
         if (result._tag === "Failure") {
           const error = Cause.squash(result.cause);
-          const failure = classifyCrewSendFailure(error);
+          const failure = classifyCrewSendFailure(error, messages);
           if (failure.disposition === "rejected") {
             try {
               if (await releaseRejectedCrewIntent(scope, input.nonce, error)) {
                 setIntent(null);
-                setError(`${failure.message} Your draft is available to edit.`);
+                setError(gt`${{ message: failure.message }} Your draft is available to edit.`);
               } else {
-                setError(`${failure.message} Reopen Grok Bot to review the saved message.`);
+                setError(
+                  gt`${{ message: failure.message }} Reopen Grok Bot to review the saved message.`,
+                );
               }
             } catch {
               setError(
-                `${failure.message} Could not release the saved message. It remains locked to prevent another send.`,
+                gt`${{ message: failure.message }} Could not release the saved message. It remains locked to prevent another send.`,
               );
             }
           } else {
             setError(
-              `${failure.message} Delivery is uncertain. Refresh to inspect the handoff; this message will not be resent.`,
+              gt`${{ message: failure.message }} Delivery is uncertain. Refresh to inspect the handoff; this message will not be resent.`,
             );
           }
         }
@@ -551,7 +564,9 @@ function Conversation(
       })
       .catch((failure) => {
         setError(
-          failure instanceof Error ? failure.message : "Could not save the message before sending.",
+          failure instanceof Error
+            ? failure.message
+            : gt`Could not save the message before sending.`,
         );
       })
       .finally(() => {
@@ -576,7 +591,7 @@ function Conversation(
         setReceiptOpen(false);
       })
       .catch(() => {
-        setError("Could not clear the previous message.");
+        setError(gt`Could not clear the previous message.`);
       })
       .finally(() => setOperation(null));
   }
@@ -588,10 +603,10 @@ function Conversation(
     });
     if (result._tag === "Failure") {
       const failure = Cause.squash(result.cause);
-      setError(failure instanceof Error ? failure.message : "Could not stop automatic delivery.");
+      setError(failure instanceof Error ? failure.message : gt`Could not stop automatic delivery.`);
     } else
       setNotice(
-        "Future delivery stopped. This does not cancel the bot or coding work already started.",
+        gt`Future delivery stopped. This does not cancel the bot or coding work already started.`,
       );
     refreshConversation();
   }
@@ -635,19 +650,19 @@ function Conversation(
         <View className="min-w-0 flex-1 flex-row items-center gap-2">
           <StatusPill {...connectionTone("connected")} size="compact" />
           <Text numberOfLines={1} className="min-w-0 flex-1 text-xs text-foreground-muted">
-            {props.bot.isGroup ? "Group conversation" : "Conversation"}
+            {props.bot.isGroup ? gt`Group conversation` : gt`Conversation`}
           </Text>
         </View>
         <View className="flex-row gap-2">
           <ControlPill
             icon="arrow.down.circle"
-            accessibilityLabel="Go to latest messages"
+            accessibilityLabel={gt`Go to latest messages`}
             disabled={entries.length === 0}
             onPress={() => scrollRef.current?.scrollToEnd({ animated: true })}
           />
           <ControlPill
             icon="arrow.clockwise"
-            accessibilityLabel="Refresh conversation and delivery"
+            accessibilityLabel={gt`Refresh conversation and delivery`}
             disabled={query.isPending}
             onPress={refreshConversation}
           />
@@ -673,19 +688,19 @@ function Conversation(
         {query.isPending && !query.data ? (
           <View className="items-center gap-3 py-8">
             <ActivityIndicator colorClassName="accent-icon-muted" />
-            <Text className="text-sm text-foreground-muted">Loading conversation…</Text>
+            <Text className="text-sm text-foreground-muted">{gt`Loading conversation…`}</Text>
           </View>
         ) : null}
         {!query.isPending && !query.error && entries.length === 0 ? (
           <EmptyState
-            title="Start a conversation"
-            detail={`Write a message to ${props.bot.name}. Only the text you choose is shared.`}
+            title={gt`Start a conversation`}
+            detail={gt`Write a message to ${{ name: props.bot.name }}. Only the text you choose is shared.`}
             variant="plain"
           />
         ) : null}
         {query.data?.nextBeforeSeq != null ? (
           <Text className="px-2 text-center text-xs leading-normal text-foreground-muted">
-            Recent messages · older history is available in the web Grok Bot panel.
+            {gt`Recent messages · older history is available in the web Grok Bot panel.`}
           </Text>
         ) : null}
         {scopedHandoffs
@@ -694,17 +709,19 @@ function Conversation(
           .reverse()
           .map((item) => (
             <View key={item.id} className="gap-2 rounded-xl border border-border bg-card p-3">
-              <Text className="text-xs font-t3-medium">{crewHandoffStatus(item)}</Text>
+              <Text className="text-xs font-t3-medium">{crewHandoffStatus(item, messages)}</Text>
               <Text numberOfLines={2} className="text-sm text-foreground-muted">
                 {item.text}
               </Text>
               <Text className="text-xs text-foreground-muted">
-                {item.originThreadId === props.threadId ? "This task" : "Another task"} ·{" "}
+                {item.originThreadId === props.threadId ? gt`This task` : gt`Another task`} ·{" "}
                 {item.replies.length} replies
               </Text>
               <ControlPill
                 variant="pill"
-                label={expandedHandoffId === item.id ? "Hide sent context" : "View sent context"}
+                label={
+                  expandedHandoffId === item.id ? gt`Hide sent context` : gt`View sent context`
+                }
                 onPress={() => setExpandedHandoffId(expandedHandoffId === item.id ? null : item.id)}
               />
               {expandedHandoffId === item.id ? (
@@ -724,7 +741,7 @@ function Conversation(
               {canStopCrewDelivery(item) ? (
                 <ControlPill
                   variant="pill"
-                  label="Stop automatic delivery"
+                  label={gt`Stop automatic delivery`}
                   onPress={() => void stopAutomaticDelivery(item)}
                 />
               ) : null}
@@ -790,7 +807,7 @@ function Conversation(
           </View>
           {visibleOriginThreadId && (!intent || (canStartNew && !busy)) ? (
             <ControlPill
-              label="Unlink from task"
+              label={gt`Unlink from task`}
               variant="pill"
               disabled={!ready || busy}
               onPress={() => {
@@ -800,14 +817,14 @@ function Conversation(
                   setContext(undefined);
                   setAutomaticDelivery(false);
                   setNotice(
-                    "Question kept. Attached task context removed and automatic delivery disabled.",
+                    gt`Question kept. Attached task context removed and automatic delivery disabled.`,
                   );
                 }
               }}
             />
           ) : !intent && props.threadId ? (
             <ControlPill
-              label="Link to this task"
+              label={gt`Link to this task`}
               variant="pill"
               disabled={!ready || busy}
               onPress={() => {
@@ -821,7 +838,7 @@ function Conversation(
         </View>
         {intent && visibleOriginThreadId && canStartNew ? (
           <Text className="text-xs leading-normal text-foreground-muted">
-            Unlink starts an empty direct message. The submitted message stays linked.
+            {gt`Unlink starts an empty direct message. The submitted message stays linked.`}
           </Text>
         ) : null}
         {intent ? (
@@ -830,24 +847,24 @@ function Conversation(
               <StatusPill {...deliveryTone} label={deliveryLabel} size="compact" />
               <ControlPill
                 icon={receiptOpen ? "chevron.up" : "chevron.down"}
-                label="Message details"
+                label={gt`Message details`}
                 variant="pill"
                 onPress={() => setReceiptOpen(!receiptOpen)}
               />
             </View>
             <Text className="text-sm text-foreground-muted">
               {sendingIntent
-                ? "Sending this message once…"
+                ? gt`Sending this message once…`
                 : handoff?.acceptance === "accepted"
-                  ? crewHandoffStatus(handoff)
+                  ? crewHandoffStatus(handoff, messages)
                   : handoff?.acceptance === "rejected"
-                    ? "The message was rejected. You can compose a new one."
-                    : "Delivery could not be confirmed. Check its status before composing another message."}
+                    ? gt`The message was rejected. You can compose a new one.`
+                    : gt`Delivery could not be confirmed. Check its status before composing another message.`}
             </Text>
             {handoff && canStopCrewDelivery(handoff) ? (
               <ControlPill
                 variant="pill"
-                label="Stop automatic delivery"
+                label={gt`Stop automatic delivery`}
                 onPress={() => void stopAutomaticDelivery(handoff)}
               />
             ) : null}
@@ -863,10 +880,15 @@ function Conversation(
                     {handoff?.wireText ?? crewDraftPreview(intent)}
                   </Text>
                   <Text selectable className="mt-3 text-xs text-foreground-muted">
-                    {intent.originThreadId ? `Task: ${intent.originThreadId}` : "Direct message"}
-                    {"\n"}Receipt: {intent.nonce}
-                    {"\n"}Account: {scope.accountScope}
-                    {"\n"}Session: {scope.sessionId || "Default"}
+                    {intent.originThreadId
+                      ? gt`Task: ${{ threadId: intent.originThreadId }}`
+                      : gt`Direct message`}
+                    {"\n"}
+                    {gt`Receipt: ${{ receipt: intent.nonce }}`}
+                    {"\n"}
+                    {gt`Account: ${{ account: scope.accountScope }}`}
+                    {"\n"}
+                    {gt`Session: ${{ session: scope.sessionId || gt`Default` }}`}
                   </Text>
                 </ScrollView>
               </View>
@@ -874,19 +896,19 @@ function Conversation(
             <View className="flex-row items-center justify-between gap-3">
               <Text className="min-w-0 flex-1 text-xs leading-normal text-foreground-muted">
                 {handoff?.replies.length
-                  ? `${handoff.replies.length} replies received. ${handoff.delegation ? crewHandoffStatus(handoff) : "Use a reply in your task draft."}`
-                  : "A reply does not mark the coding task complete."}
+                  ? gt`${plural({ count: handoff.replies.length }, { one: part`${{ count: handoff.replies.length }} reply received.`, other: part`${{ count: handoff.replies.length }} replies received.` })} ${{ status: handoff.delegation ? crewHandoffStatus(handoff, messages) : gt`Use a reply in your task draft.` }}`
+                  : gt`A reply does not mark the coding task complete.`}
               </Text>
               {canStartNew ? (
                 <ControlPill
-                  label="New message"
+                  label={gt`New message`}
                   variant="primary"
                   disabled={busy}
                   onPress={() => void newMessage()}
                 />
               ) : (
                 <ControlPill
-                  label="Check delivery"
+                  label={gt`Check delivery`}
                   icon="arrow.clockwise"
                   variant="pill"
                   disabled={busy}
@@ -900,9 +922,9 @@ function Conversation(
             {pendingOriginThreadId ? (
               <View className="gap-2">
                 <View className="flex-row items-center justify-between gap-2">
-                  <Text className="min-w-0 flex-1 text-xs">Return reply to coding agent</Text>
+                  <Text className="min-w-0 flex-1 text-xs">{gt`Return reply to coding agent`}</Text>
                   <ThemedSwitch
-                    accessibilityLabel="Return reply to coding agent"
+                    accessibilityLabel={gt`Return reply to coding agent`}
                     value={automaticDelivery}
                     disabled={!ready || busy}
                     onValueChange={setAutomaticDelivery}
@@ -910,13 +932,13 @@ function Conversation(
                 </View>
                 {automaticDelivery ? (
                   <Text className="text-xs text-foreground-muted">
-                    The reply can continue this task when the agent is available.
+                    {gt`The reply can continue this task when the agent is available.`}
                   </Text>
                 ) : null}
                 <View className="flex-row flex-wrap gap-2">
                   <ControlPill
                     variant="pill"
-                    label={context ? "Edit task context" : "Attach task context"}
+                    label={context ? gt`Edit task context` : gt`Attach task context`}
                     disabled={!ready || busy}
                     onPress={() => {
                       setContext(context ?? {});
@@ -926,7 +948,7 @@ function Conversation(
                   {context ? (
                     <ControlPill
                       variant="pill"
-                      label="Remove context"
+                      label={gt`Remove context`}
                       onPress={() => setContext(undefined)}
                     />
                   ) : null}
@@ -934,11 +956,11 @@ function Conversation(
               </View>
             ) : null}
             <TextInput
-              accessibilityLabel="Message to Grok Bot"
+              accessibilityLabel={gt`Message to Grok Bot`}
               placeholder={
                 pendingOriginThreadId
-                  ? "Ask a question and include the context to share…"
-                  : "Write a message…"
+                  ? gt`Ask a question and include the context to share…`
+                  : gt`Write a message…`
               }
               multiline
               maxLength={32000}
@@ -956,7 +978,7 @@ function Conversation(
                   <ControlPill
                     variant="pill"
                     label={`${contextTokenBudget.toLocaleString()} limit`}
-                    accessibilityLabel="Change message token budget"
+                    accessibilityLabel={gt`Change message token budget`}
                     onPress={() =>
                       setContextTokenBudget(
                         contextTokenBudget === 1000
@@ -969,7 +991,7 @@ function Conversation(
                   />
                   <ControlPill
                     variant="pill"
-                    label={previewOpen ? "Hide preview" : "Preview message"}
+                    label={previewOpen ? gt`Hide preview` : gt`Preview message`}
                     onPress={() => setPreviewOpen(!previewOpen)}
                   />
                 </View>
@@ -982,8 +1004,7 @@ function Conversation(
                       </Text>
                       {automaticDelivery ? (
                         <Text className="mt-2 text-xs text-foreground-muted">
-                          A reply reference and routing instruction are added on send; their size is
-                          included above.
+                          {gt`A reply reference and routing instruction are added on send; their size is included above.`}
                         </Text>
                       ) : null}
                     </ScrollView>
@@ -993,12 +1014,12 @@ function Conversation(
             ) : null}
             <View className="flex-row items-center justify-between gap-4">
               <Text className="min-w-0 flex-1 text-xs leading-normal text-foreground-muted">
-                Only your question and attached context are shared. 1,000–2,000 tokens suggested.
+                {gt`Only your question and attached context are shared. 1,000–2,000 tokens suggested.`}
               </Text>
               <ControlPill
                 icon="arrow.up"
-                label="Send"
-                accessibilityLabel={`Send message to ${props.bot.name}`}
+                label={gt`Send`}
+                accessibilityLabel={gt`Send message to ${{ name: props.bot.name }}`}
                 variant="primary"
                 disabled={!ready || busy || !text.trim() || !!draftError}
                 onPress={() => void sendMessage()}

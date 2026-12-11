@@ -3,11 +3,24 @@ import { act } from "react";
 import { create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { registerAppCommands, runAppCommand } from "../../appCommands";
-import { useChatCommands } from "./useChatCommands";
+import { useChatCommandDispatcher, useChatCommands } from "./useChatCommands";
+
+vi.mock("../../lib/terminalFocus", () => ({ getTerminalFocusOwner: () => null }));
 
 let renderer: ReactTestRenderer | undefined;
 const releases: (() => void)[] = [];
-beforeEach(() => vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true));
+beforeEach(() => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.stubGlobal(
+    "KeyboardEvent",
+    class {
+      constructor(
+        _type: string,
+        readonly options: { repeat: boolean },
+      ) {}
+    },
+  );
+});
 afterEach(async () => {
   await act(() => renderer?.unmount());
   renderer = undefined;
@@ -60,5 +73,36 @@ describe("chat action integration", () => {
     });
     expect(runAppCommand("thread.pin")).toBe(true);
     expect(execute).toHaveBeenCalledExactlyOnceWith("thread.pin", false);
+  });
+  it("dispatches the current chat commands and commit action", async () => {
+    const executed: string[] = [];
+    function Chat({ thread }: { thread: string }) {
+      useChatCommandDispatcher({
+        commands: {
+          "thread.pin": () => {
+            executed.push(thread);
+            return true;
+          },
+        },
+        composerRef: { current: null },
+        branchToolbarRef: { current: null },
+        fallback: () => undefined,
+        commit: () => {
+          executed.push(`commit:${thread}`);
+          return true;
+        },
+        focusReview: () => false,
+        embedded: false,
+      });
+      return null;
+    }
+    await act(() => {
+      renderer = create(<Chat thread="first" />);
+    });
+    expect(runAppCommand("thread.pin")).toBe(true);
+    await act(() => renderer?.update(<Chat thread="second" />));
+    expect(runAppCommand("thread.pin")).toBe(true);
+    expect(runAppCommand("git.commit")).toBe(true);
+    expect(executed).toEqual(["first", "second", "commit:second"]);
   });
 });

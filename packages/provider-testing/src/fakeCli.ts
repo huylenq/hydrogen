@@ -42,9 +42,12 @@ export function writeFakeCli(options: FakeCliOptions): string {
   }
 
   const launcherPath = NodePath.join(options.directory, options.name);
+  const nodePath = "'" + process.execPath.replaceAll("'", "'\\''") + "'";
   NodeFS.writeFileSync(
     launcherPath,
-    ["#!/bin/sh", `exec node "$(dirname "$0")/${options.name}-stub.mjs" "$@"`, ""].join("\n"),
+    ["#!/bin/sh", `exec ${nodePath} "$(dirname "$0")/${options.name}-stub.mjs" "$@"`, ""].join(
+      "\n",
+    ),
     "utf8",
   );
   NodeFS.chmodSync(launcherPath, 0o755);

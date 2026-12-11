@@ -1,3 +1,4 @@
+import { T, useGT, useMessages } from "gt-react";
 import { registerAppCommands, type AppCommand } from "../appCommands";
 import { getClientSettings } from "../hooks/useSettings";
 import { requestModalFocus, useModalKeyboardStore } from "../modalKeyboardStore";
@@ -31,6 +32,7 @@ import { formatRelativeTimeLabel } from "../timestampFormat";
 import { cn } from "../lib/utils";
 import {
   FLOW_BENCH_COLUMN_GAP,
+  FLOW_STATUS_MESSAGES,
   flowNavigationTarget,
   flowThreadKey,
   isFlowSessionInspection,
@@ -60,6 +62,8 @@ function projectKey(thread: EnvironmentThreadShell): string {
 }
 
 export function FlowBar() {
+  const gt = useGT();
+  const messages = useMessages();
   const projects = useProjects();
   const { environments } = useEnvironments();
   const keybindings = useAtomValue(primaryServerKeybindingsAtom);
@@ -189,7 +193,7 @@ export function FlowBar() {
 
   return (
     <section
-      aria-label="Flow bar"
+      aria-label={gt`Flow bar`}
       className="flex h-full min-w-0 flex-1 items-stretch gap-3 py-2"
       data-flow=""
       data-modal-surface="flow"
@@ -202,7 +206,7 @@ export function FlowBar() {
           onClick={returnToFlowOverview}
         >
           <ArrowLeftIcon className="size-4" aria-hidden />
-          Back to previews
+          <T>Back to previews</T>
         </button>
       ) : null}
       <div
@@ -229,7 +233,9 @@ export function FlowBar() {
                 data-modal-key={threadKey}
                 data-flow-session-key={threadKey}
                 data-flow-session-name={entry.thread.title}
-                aria-label={important ? `${entry.thread.title} · Important` : undefined}
+                aria-label={
+                  important ? gt`${{ title: entry.thread.title }} · Important` : undefined
+                }
                 aria-current={isActive ? "page" : undefined}
                 className={cn(
                   "relative flex w-[300px] shrink-0 flex-col justify-center gap-1.5 rounded-md border border-border/70 bg-background/50 px-3 py-2 text-left backdrop-blur-xl backdrop-saturate-150 outline-hidden hover:bg-background/65 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
@@ -263,10 +269,12 @@ export function FlowBar() {
                 </div>
                 <div className="flex min-w-0 items-center gap-2 text-2xs leading-3">
                   <span className={cn("shrink-0 font-medium", FLOW_STATUS_CLASS[entry.status])}>
-                    {entry.status}
+                    {messages(FLOW_STATUS_MESSAGES[entry.status])}
                   </span>
                   {threadKey === nextThreadKey ? (
-                    <span className="shrink-0 text-muted-foreground">Next</span>
+                    <span className="shrink-0 text-muted-foreground">
+                      <T>Next</T>
+                    </span>
                   ) : null}
                   <span aria-hidden className="text-muted-foreground/40">
                     ·
@@ -286,7 +294,7 @@ export function FlowBar() {
       {model.bench.length > 0 ? (
         <aside
           ref={setBenchElement}
-          aria-label="Working sessions"
+          aria-label={gt`Working sessions`}
           className={cn(
             "relative ml-auto min-w-0 overflow-hidden",
             model.attention.length > 0 ? "max-w-[50%]" : "max-w-full",

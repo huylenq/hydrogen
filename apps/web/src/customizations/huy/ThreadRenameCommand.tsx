@@ -1,3 +1,4 @@
+import { T, useGT } from "gt-react";
 import { useEffect, useRef, useState } from "react";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
@@ -29,6 +30,7 @@ export function ThreadRenameCommand({
   routeThreadKey: string | null;
   rename: (ref: ScopedThreadRef, title: string) => void;
 }) {
+  const gt = useGT();
   const [request, setRequest] = useState<{ thread: RenameThread; title: string } | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Registers the rename command while its current environment and thread are mounted.
@@ -77,12 +79,14 @@ export function ThreadRenameCommand({
             }}
           >
             <DialogHeader>
-              <DialogTitle>Rename thread</DialogTitle>
+              <DialogTitle>
+                <T>Rename thread</T>
+              </DialogTitle>
             </DialogHeader>
             <DialogPanel>
               <Input
                 ref={inputRef}
-                aria-label="Thread title"
+                aria-label={gt`Thread title`}
                 value={request.title}
                 onFocus={(event) => event.currentTarget.select()}
                 onChange={(event) => setRequest({ ...request, title: event.target.value })}
@@ -90,10 +94,10 @@ export function ThreadRenameCommand({
             </DialogPanel>
             <DialogFooter variant="bare">
               <Button type="button" variant="outline" onClick={() => setRequest(null)}>
-                Cancel
+                <T>Cancel</T>
               </Button>
               <Button type="submit" disabled={!request.title.trim()}>
-                Rename
+                <T>Rename</T>
               </Button>
             </DialogFooter>
           </form>

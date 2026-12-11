@@ -7,7 +7,7 @@ import {
 } from "@t3tools/client-runtime/state/thread-settled";
 import type { EnvironmentId, ScopedThreadRef } from "@t3tools/contracts";
 import type { AppCommand } from "../../appCommands";
-import { requestCustomSnooze } from "../../components/CustomSnoozeDialog";
+import { requestCustomSnooze } from "../../components/customSnoozeDialogStore";
 import { flowSessionActionTarget } from "../../modalKeyboardDom";
 import { showModalFeedback } from "../../modalKeyboardStore";
 

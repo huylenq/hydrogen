@@ -1,3 +1,4 @@
+import { mFallback, msg, type M } from "gt-i18n";
 import {
   CrewError,
   EnvironmentAuthorizationError,
@@ -47,7 +48,10 @@ const decodeCrewSendError = Schema.decodeUnknownOption(
 );
 
 /** Only typed authorization or service rejections prove this attempt did not reach dispatch. */
-export function classifyCrewSendFailure(error: unknown): {
+export function classifyCrewSendFailure(
+  error: unknown,
+  resolve: M = mFallback,
+): {
   readonly disposition: "rejected" | "uncertain";
   readonly message: string;
 } {
@@ -69,7 +73,7 @@ export function classifyCrewSendFailure(error: unknown): {
   }
   return {
     disposition: "uncertain",
-    message: error instanceof Error ? error.message : "The Grok Bot request failed.",
+    message: error instanceof Error ? error.message : resolve(msg("The Grok Bot request failed.")),
   };
 }
 
@@ -195,15 +199,16 @@ export function crewDraftBudgetText(
   });
 }
 
-export function crewDraftValidationError(draft: CrewDraft): string | null {
+export function crewDraftValidationError(draft: CrewDraft, resolve: M = mFallback): string | null {
   if ((draft.context?.constraints?.length ?? 0) > 20)
-    return "Keep constraints to 20 lines or fewer.";
+    return resolve(msg("Keep constraints to 20 lines or fewer."));
   return validateCrewMessage(crewDraftBudgetText(draft), draft.contextTokenBudget ?? 2000);
 }
 
 export interface CrewContextSource {
   readonly id: string;
   readonly label: string;
+  readonly displayLabel: string;
   readonly text: string;
 }
 
@@ -258,6 +263,7 @@ export function crewTaskContextThread(
 /** Offer bounded, explicit selections from the loaded task; never include attachments or tool payloads. */
 export function crewTaskContextSources(
   thread: CrewTaskContextThread | null,
+  resolve: M = mFallback,
 ): ReadonlyArray<CrewContextSource> {
   if (!thread) return [];
   const excerpt = (text: string) =>
@@ -268,24 +274,36 @@ export function crewTaskContextSources(
     .filter((message) => !message.streaming && message.role !== "system" && message.text.trim())
     .slice(-12)
     .reverse()
-    .map((message) => ({
-      id: `message:${message.id}`,
-      label: `${message.role === "user" ? "User" : "Agent"} message · ${message.createdAt}`,
-      text: excerpt(message.text),
-    }));
+    .map((message) => {
+      // The evidence label is sent to the bot; keep that payload in English.
+      const label = `${message.role === "user" ? "User" : "Agent"} message · ${message.createdAt}`;
+      return {
+        id: `message:${message.id}`,
+        label,
+        displayLabel:
+          message.role === "user"
+            ? resolve(msg`User message · ${{ createdAt: message.createdAt }}`)
+            : resolve(msg`Agent message · ${{ createdAt: message.createdAt }}`),
+        text: excerpt(message.text),
+      };
+    });
   for (const plan of thread.proposedPlans.slice(-2).reverse()) {
+    const label = `Proposed plan · ${plan.updatedAt}`;
     sources.push({
       id: `plan:${plan.id}`,
-      label: `Proposed plan · ${plan.updatedAt}`,
+      label,
+      displayLabel: resolve(msg`Proposed plan · ${{ updatedAt: plan.updatedAt }}`),
       text: excerpt(plan.planMarkdown),
     });
   }
   const checkpoint = thread.checkpoints.at(-1);
   if (checkpoint?.files.length) {
     const files = checkpoint.files.slice(0, 30);
+    const label = "Latest changed-file summary (no file contents)";
     sources.push({
       id: `changes:${checkpoint.turnId}`,
-      label: "Latest changed-file summary (no file contents)",
+      label,
+      displayLabel: resolve(msg("Latest changed-file summary (no file contents)")),
       text: [
         "Changed-file statistics only; file contents and patches are not included.",
         ...files.map((file) => `${file.path}: ${file.kind}, +${file.additions} -${file.deletions}`),
@@ -298,22 +316,22 @@ export function crewTaskContextSources(
   return sources;
 }
 
-export function crewHandoffStatus(handoff: CrewHandoff): string {
+export function crewHandoffStatus(handoff: CrewHandoff, resolve: M = mFallback): string {
   const status = handoff.delegation?.delivery.status;
-  if (status === "stopped") return "Future delivery stopped";
+  if (status === "stopped") return resolve(msg("Future delivery stopped"));
   if (
     handoff.delegation?.correlation === "needs_attention" ||
     status === "failed" ||
     status === "uncertain"
   )
-    return "Needs attention";
-  if (status === "delivered") return "Delivered to coding agent";
-  if (status === "claimed" || status === "accepted") return "Queued for coding agent";
-  if (status === "ready") return "Reply received · queued for coding agent";
-  if (handoff.acceptance === "pending") return "Sending…";
-  if (handoff.acceptance === "uncertain") return "Delivery unconfirmed";
-  if (handoff.acceptance === "rejected") return "Message rejected";
-  return handoff.replies.length ? "Reply received" : "Awaiting reply";
+    return resolve(msg("Needs attention"));
+  if (status === "delivered") return resolve(msg("Delivered to coding agent"));
+  if (status === "claimed" || status === "accepted") return resolve(msg("Queued for coding agent"));
+  if (status === "ready") return resolve(msg("Reply received · queued for coding agent"));
+  if (handoff.acceptance === "pending") return resolve(msg("Sending…"));
+  if (handoff.acceptance === "uncertain") return resolve(msg("Delivery unconfirmed"));
+  if (handoff.acceptance === "rejected") return resolve(msg("Message rejected"));
+  return handoff.replies.length ? resolve(msg("Reply received")) : resolve(msg("Awaiting reply"));
 }
 
 export function canStopCrewDelivery(handoff: CrewHandoff): boolean {

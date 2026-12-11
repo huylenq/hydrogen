@@ -1,3 +1,4 @@
+import { useGT } from "gt-react";
 /* Evidence rows are controlled and positional; keep their keys stable while labels and text are edited. */
 /* oxlint-disable react/no-array-index-key */
 import type { CrewDraftContext, CrewContextSource } from "@t3tools/client-runtime/crew-draft";
@@ -6,6 +7,9 @@ import { Button } from "./ui/button";
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "./ui/collapsible";
 import { Input } from "./ui/input";
 import { Textarea } from "./ui/textarea";
+
+// Sent to the bot as evidence, so this label remains English.
+const DEFAULT_EVIDENCE_LABEL = "Selected evidence";
 
 export function CrewContextEditor({
   context,
@@ -18,14 +22,19 @@ export function CrewContextEditor({
   disabled: boolean;
   onChange: (context: CrewDraftContext) => void;
 }) {
+  const gt = useGT();
   const evidence = context.evidence ?? [];
   return (
     <div className="space-y-3 rounded-lg border border-border/60 bg-muted/10 p-2.5">
       {(
         [
-          ["goal", "Task goal", "What are we trying to achieve?"],
-          ["currentState", "Current state", "What is implemented, failing, or undecided?"],
-          ["expectedResult", "Expected result", "For example: the three most important findings"],
+          ["goal", gt`Task goal`, gt`What are we trying to achieve?`],
+          ["currentState", gt`Current state`, gt`What is implemented, failing, or undecided?`],
+          [
+            "expectedResult",
+            gt`Expected result`,
+            gt`For example: the three most important findings`,
+          ],
         ] as const
       ).map(([field, label, placeholder]) => (
         <label key={field} className="block space-y-1 text-xs text-muted-foreground">
@@ -42,7 +51,7 @@ export function CrewContextEditor({
         </label>
       ))}
       <label className="block space-y-1 text-xs text-muted-foreground">
-        <span>Constraints (one per line)</span>
+        <span>{gt`Constraints (one per line)`}</span>
         <Textarea
           size="sm"
           className="**:data-[slot=textarea]:max-h-32"
@@ -66,20 +75,19 @@ export function CrewContextEditor({
               />
             }
           >
-            <PlusIcon /> Choose task excerpts
+            <PlusIcon /> {gt`Choose task excerpts`}
             <ChevronDownIcon className="ml-auto size-3 group-data-panel-open:rotate-180" />
           </CollapsibleTrigger>
           <CollapsiblePanel>
             <p className="py-2 text-2xs text-muted-foreground">
-              Recent loaded messages, plans, and change statistics. Nothing is included until you
-              add it.
+              {gt`Recent loaded messages, plans, and change statistics. Nothing is included until you add it.`}
             </p>
             <div className="max-h-56 space-y-2 overflow-y-auto">
               {sources.map((source) => (
                 <div key={source.id} className="space-y-1 rounded-md border border-border/60 p-2">
                   <div className="flex items-center gap-2">
                     <span className="min-w-0 flex-1 truncate text-2xs text-muted-foreground">
-                      {source.label}
+                      {source.displayLabel}
                     </span>
                     <Button
                       type="button"
@@ -99,7 +107,7 @@ export function CrewContextEditor({
                         })
                       }
                     >
-                      Add
+                      {gt`Add`}
                     </Button>
                   </div>
                   <p className="line-clamp-3 whitespace-pre-wrap break-words text-xs">
@@ -116,7 +124,7 @@ export function CrewContextEditor({
           <div className="flex items-center gap-2">
             <Input
               size="sm"
-              aria-label={`Evidence ${index + 1} label`}
+              aria-label={gt`Evidence ${{ number: index + 1 }} label`}
               value={item.label}
               maxLength={256}
               disabled={disabled}
@@ -133,7 +141,7 @@ export function CrewContextEditor({
               type="button"
               size="icon-xs"
               variant="ghost-muted"
-              aria-label={`Remove evidence ${index + 1}`}
+              aria-label={gt`Remove evidence ${{ number: index + 1 }}`}
               disabled={disabled}
               onClick={() =>
                 onChange({
@@ -147,7 +155,7 @@ export function CrewContextEditor({
           </div>
           <Textarea
             size="sm"
-            aria-label={`Evidence ${index + 1} text`}
+            aria-label={gt`Evidence ${{ number: index + 1 }} text`}
             className="**:data-[slot=textarea]:max-h-40"
             value={item.text}
             maxLength={16000}
@@ -171,11 +179,11 @@ export function CrewContextEditor({
         onClick={() =>
           onChange({
             ...context,
-            evidence: [...evidence, { label: "Selected evidence", text: "" }],
+            evidence: [...evidence, { label: DEFAULT_EVIDENCE_LABEL, text: "" }],
           })
         }
       >
-        <PlusIcon /> Paste code, a diff, or logs
+        <PlusIcon /> {gt`Paste code, a diff, or logs`}
       </Button>
     </div>
   );

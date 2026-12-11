@@ -1,3 +1,5 @@
+import { msg } from "gt-react";
+import { m } from "../../i18n/messages";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import { FolderGitIcon, GitBranchIcon } from "lucide-react";
 import { memo } from "react";
@@ -29,7 +31,7 @@ export const FlowSessionCheckoutStrip = memo(function FlowSessionCheckoutStrip({
 }) {
   const gt = useGT();
   const worktreePath = thread.worktreePath?.trim();
-  const worktreeLabel = worktreePath ? gt("Worktree: {path}", { path: worktreePath }) : null;
+  const worktreeLabel = worktreePath ? gt`Worktree: ${{ path: worktreePath }}` : null;
   const openLink = useOpenLink(null);
   // Like sidebar rows, only tiles near the viewport keep a live PR summary subscription.
   const { leaseLiveStatus, rowRef } = useSidebarRowSubscriptionLease(false);
@@ -78,8 +80,9 @@ export const FlowSessionCheckoutStrip = memo(function FlowSessionCheckoutStrip({
                     toastManager.add(
                       stackedThreadToast({
                         type: "error",
-                        title: "Unable to open pull request link",
-                        description: error instanceof Error ? error.message : "An error occurred.",
+                        title: m(msg("Unable to open pull request link")),
+                        description:
+                          error instanceof Error ? error.message : m(msg("An error occurred.")),
                       }),
                     );
                   });

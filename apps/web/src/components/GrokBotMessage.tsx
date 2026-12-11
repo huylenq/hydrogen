@@ -1,3 +1,4 @@
+import { T, useGT } from "gt-react";
 import type { CrewBot, CrewEntry, EnvironmentId } from "@t3tools/contracts";
 import { ChevronRightIcon } from "lucide-react";
 import type { ReactElement, ReactNode } from "react";
@@ -24,6 +25,7 @@ export function GrokBotMessage({
   accountScope: string | null;
   actions?: ReactNode;
 }) {
+  const gt = useGT();
   const timestamp =
     entry.createdAt && Number.isFinite(Date.parse(entry.createdAt))
       ? new Date(entry.createdAt).toLocaleString()
@@ -33,23 +35,23 @@ export function GrokBotMessage({
       {entry.text ? <GrokBotMarkdown text={entry.text} /> : null}
       {entry.unsupportedKind ? (
         <p className="text-xs text-muted-foreground">
-          Open Grok Bot to view or act on this content.
+          <T>Open Grok Bot to view or act on this content.</T>
         </p>
       ) : null}
       {entry.streaming ? (
-        <p className="mt-1 text-xs text-muted-foreground">Receiving reply…</p>
+        <p className="mt-1 text-xs text-muted-foreground">
+          <T>Receiving reply…</T>
+        </p>
       ) : null}
     </>
   );
 
   if (entry.interBot) {
     const peer = bots.find((item) => item.id === entry.interBot?.botId);
+    const peerName = peer?.name ?? entry.interBot.botName ?? gt`another bot`;
     return (
       <Collapsible className="">
         <CollapsibleTrigger className="group mx-auto flex max-w-full items-center justify-center gap-1.5 rounded-md px-2 py-1.5 text-xs text-muted-foreground hover:bg-muted/50 hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring">
-          <span className="shrink-0">
-            {entry.interBot.direction === "incoming" ? "Message from" : "Messaged"}
-          </span>
           {peer ? (
             <GrokBotAvatar
               bot={peer}
@@ -60,7 +62,11 @@ export function GrokBotMessage({
           ) : (
             <GrokBotIcon className="size-4 shrink-0" />
           )}
-          <span className="truncate">{peer?.name ?? entry.interBot.botName ?? "another bot"}</span>
+          <span className="truncate">
+            {entry.interBot.direction === "incoming"
+              ? gt`Message from ${{ name: peerName }}`
+              : gt`Messaged ${{ name: peerName }}`}
+          </span>
           <ChevronRightIcon className="size-3 shrink-0 transition-transform group-data-panel-open:rotate-90" />
         </CollapsibleTrigger>
         <CollapsiblePanel>

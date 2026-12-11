@@ -70,6 +70,7 @@ function thread(
     deletedAt: null,
     workflowRun: null,
     source: {} as EnvironmentThreadShell["source"],
+    handoff: null,
     ...overrides,
   };
 }

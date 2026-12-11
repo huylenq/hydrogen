@@ -1,3 +1,4 @@
+import { msg, useGT, useMessages } from "gt-react-native";
 import { SegmentedControl } from "../../components/ui/SegmentedControl";
 import { Column, OutlinedTextField, useNativeState, Text } from "@expo/ui/jetpack-compose";
 import { padding, fillMaxWidth, testID } from "@expo/ui/jetpack-compose/modifiers";
@@ -13,12 +14,13 @@ import { useState } from "react";
 import { useScaledTextRole } from "../../features/settings/appearance/useScaledTextRole";
 
 const units = [
-  { value: "minutes", label: "Minutes" },
-  { value: "hours", label: "Hours" },
-  { value: "days", label: "Days" },
+  { value: "minutes", label: msg("Minutes") },
+  { value: "hours", label: msg("Hours") },
+  { value: "days", label: msg("Days") },
 ] as const;
 
 export function useSnoozeForm() {
+  const gt = useGT();
   const [mode, setMode] = useState<CustomSnoozeInput["mode"]>("duration");
   const [date, setDate] = useState(() => new Date(Date.now() + 3_600_000));
   const [picker, setPicker] = useState<"date" | "time">("date");
@@ -45,7 +47,9 @@ export function useSnoozeForm() {
       const snoozedUntil = resolveCustomSnooze(input, new Date());
       if (!snoozedUntil) {
         setError(
-          mode === "date" ? "Choose a date and time in the future." : "Enter a positive duration.",
+          mode === "date"
+            ? gt`Choose a date and time in the future.`
+            : gt`Enter a positive duration.`,
         );
         return null;
       }
@@ -56,6 +60,8 @@ export function useSnoozeForm() {
 
 export function SnoozeDurationFields({ form }: { form: ReturnType<typeof useSnoozeForm> }) {
   const { amount, unit, setUnit, setError } = form;
+  const gt = useGT();
+  const messages = useMessages();
   const bodyTypography = useScaledTextRole("footnote");
   return (
     <Column
@@ -69,10 +75,14 @@ export function SnoozeDurationFields({ form }: { form: ReturnType<typeof useSnoo
         modifiers={[fillMaxWidth(), testID("snooze-duration")]}
       >
         <OutlinedTextField.Label>
-          <Text style={bodyTypography}>Snooze for</Text>
+          <Text style={bodyTypography}>{gt`Snooze for`}</Text>
         </OutlinedTextField.Label>
       </OutlinedTextField>
-      <SegmentedControl options={units} selected={unit} onSelect={setUnit} />
+      <SegmentedControl
+        options={units.map((option) => ({ ...option, label: messages(option.label) }))}
+        selected={unit}
+        onSelect={setUnit}
+      />
     </Column>
   );
 }

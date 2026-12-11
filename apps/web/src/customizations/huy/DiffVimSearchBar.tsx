@@ -1,3 +1,4 @@
+import { useGT } from "gt-react";
 import { useState } from "react";
 
 import { Input } from "~/components/ui/input";
@@ -8,6 +9,7 @@ export function DiffVimSearchBar({
 }: {
   onClose: (query: string | null, refocus: boolean) => void;
 }) {
+  const gt = useGT();
   const [query, setQuery] = useState("");
   return (
     <div className="absolute inset-x-2 bottom-2 z-10 flex items-center gap-2 rounded-md border bg-popover px-2 py-1 shadow-sm">
@@ -17,8 +19,8 @@ export function DiffVimSearchBar({
       <Input
         size="compact"
         autoFocus
-        aria-label="Search diff"
-        placeholder="Search lines and file paths"
+        aria-label={gt`Search diff`}
+        placeholder={gt`Search lines and file paths`}
         value={query}
         onChange={(event) => setQuery(event.target.value)}
         onBlur={() => onClose(null, false)}

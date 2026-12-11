@@ -1,3 +1,4 @@
+import { useGT } from "gt-react-native";
 import type { CrewBot, CrewEntry, EnvironmentId } from "@t3tools/contracts";
 import { memo, useMemo, useState } from "react";
 import { Pressable, View } from "react-native";
@@ -9,7 +10,6 @@ import { GrokBotIcon } from "../../components/GrokBotIcon";
 import { resolveNativeMarkdownTypography } from "../../lib/appearancePreferences";
 import { cn } from "../../lib/cn";
 import { tryOpenExternalUrl } from "../../lib/openExternalUrl";
-import { FONT_FAMILIES } from "../../lib/fontFamilies";
 import { useUniwindTheme } from "../../lib/useUniwindTheme";
 import {
   SelectableMarkdownText,
@@ -31,6 +31,7 @@ interface CrewConversationMessageProps {
 export const CrewConversationMessage = memo(function CrewConversationMessage(
   props: CrewConversationMessageProps,
 ) {
+  const gt = useGT();
   const { entry, roster, bot } = props;
   const [expanded, setExpanded] = useState(false);
 
@@ -83,10 +84,10 @@ export const CrewConversationMessage = memo(function CrewConversationMessage(
   const bubble = (
     <Pressable
       accessibilityHint={
-        props.onUseReply ? "Long press to use this reply in the coding task draft." : undefined
+        props.onUseReply ? gt`Long press to use this reply in the coding task draft.` : undefined
       }
       accessibilityActions={
-        props.onUseReply ? [{ name: "use-in-draft", label: "Use in draft" }] : undefined
+        props.onUseReply ? [{ name: "use-in-draft", label: gt`Use in draft` }] : undefined
       }
       onAccessibilityAction={(event) => {
         if (event.nativeEvent.actionName === "use-in-draft") props.onUseReply?.();
@@ -99,7 +100,7 @@ export const CrewConversationMessage = memo(function CrewConversationMessage(
       {entry.text ? <CrewMarkdown text={entry.text} user={isUser} /> : null}
       <CrewMessageStatus entry={entry} user={isUser} />
       {props.linkedToAnotherTask ? (
-        <Text className="text-xs text-foreground-muted">Reply linked to another task.</Text>
+        <Text className="text-xs text-foreground-muted">{gt`Reply linked to another task.`}</Text>
       ) : null}
     </Pressable>
   );
@@ -118,7 +119,7 @@ export const CrewConversationMessage = memo(function CrewConversationMessage(
             />
           ) : null}
           <Text numberOfLines={1} className="shrink text-xs font-t3-medium text-foreground-muted">
-            {author?.name || entry.author || (isUser ? "You" : bot.name)}
+            {author?.name || entry.author || (isUser ? gt`You` : bot.name)}
           </Text>
         </View>
       ) : null}
@@ -126,7 +127,7 @@ export const CrewConversationMessage = memo(function CrewConversationMessage(
         {props.onUseReply ? (
           <Menu
             shouldOpenOnLongPress
-            actions={[{ id: "use-in-draft", title: "Use in draft" }]}
+            actions={[{ id: "use-in-draft", title: gt`Use in draft` }]}
             onPressAction={({ nativeEvent }) => {
               if (nativeEvent.event === "use-in-draft") props.onUseReply?.();
             }}
@@ -142,6 +143,7 @@ export const CrewConversationMessage = memo(function CrewConversationMessage(
 });
 
 function CrewMessageStatus({ entry, user = false }: { entry: CrewEntry; user?: boolean }) {
+  const gt = useGT();
   const className = cn(
     "text-xs leading-normal",
     user ? "text-user-bubble-foreground-muted" : "text-foreground-muted",
@@ -149,9 +151,11 @@ function CrewMessageStatus({ entry, user = false }: { entry: CrewEntry; user?: b
   return (
     <>
       {entry.unsupportedKind ? (
-        <Text className={className}>Open Grok Bot to view {entry.unsupportedKind}.</Text>
+        <Text
+          className={className}
+        >{gt`Open Grok Bot to view ${{ kind: entry.unsupportedKind }}.`}</Text>
       ) : null}
-      {entry.streaming ? <Text className={className}>Receiving reply…</Text> : null}
+      {entry.streaming ? <Text className={className}>{gt`Receiving reply…`}</Text> : null}
     </>
   );
 }
@@ -163,9 +167,9 @@ function openMarkdownLink(href: string) {
 
 function CrewMarkdown({ text, user = false }: { text: string; user?: boolean }) {
   const theme = useUniwindTheme();
-  const { appearance } = useAppearancePreferences();
-  const regularFontFamily = FONT_FAMILIES.regular;
-  const boldFontFamily = FONT_FAMILIES.bold;
+  const { appearance, fontFamilies, monoFontFamily } = useAppearancePreferences();
+  const regularFontFamily = fontFamilies.regular;
+  const boldFontFamily = fontFamilies.bold;
   const styles = useMemo(() => {
     const typography = resolveNativeMarkdownTypography(appearance.baseFontSize);
     const body = theme[user ? "--color-user-bubble-foreground" : "--color-md-body"];
@@ -192,9 +196,10 @@ function CrewMarkdown({ text, user = false }: { text: string; user?: boolean }) 
       fontFamily: regularFontFamily,
       headingFontFamily: boldFontFamily,
       boldFontFamily,
+      monoFontFamily,
     };
     return { native };
-  }, [appearance.baseFontSize, boldFontFamily, regularFontFamily, theme, user]);
+  }, [appearance.baseFontSize, boldFontFamily, regularFontFamily, monoFontFamily, theme, user]);
 
   return (
     <SelectableMarkdownText

@@ -1,3 +1,4 @@
+import { useGT } from "gt-react-native";
 /* Evidence rows are controlled and positional; keep their keys stable while labels and text are edited. */
 /* oxlint-disable react/no-array-index-key */
 import type { CrewContextSource, CrewDraftContext } from "@t3tools/client-runtime/crew-draft";
@@ -5,6 +6,9 @@ import { useState } from "react";
 import { KeyboardAvoidingView, Modal, Platform, ScrollView, View } from "react-native";
 import { AppText as Text, AppTextInput as TextInput } from "../../components/ui/AppText";
 import { ControlPill } from "../../components/ui/ControlPill";
+
+// Sent to the bot as evidence, so this label remains English.
+const DEFAULT_EVIDENCE_LABEL = "Selected evidence";
 
 export function CrewContextEditor({
   context,
@@ -18,6 +22,7 @@ export function CrewContextEditor({
   onClose: () => void;
 }) {
   const [showSources, setShowSources] = useState(false);
+  const gt = useGT();
   const evidence = context.evidence ?? [];
   return (
     <Modal animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
@@ -26,8 +31,8 @@ export function CrewContextEditor({
         className="flex-1 bg-sheet pt-4"
       >
         <View className="flex-row items-center justify-between border-b border-border px-4 py-3">
-          <Text className="text-lg font-t3-bold">Task context</Text>
-          <ControlPill label="Done" variant="primary" onPress={onClose} />
+          <Text className="text-lg font-t3-bold">{gt`Task context`}</Text>
+          <ControlPill label={gt`Done`} variant="primary" onPress={onClose} />
         </View>
         <ScrollView
           keyboardShouldPersistTaps="handled"
@@ -35,17 +40,16 @@ export function CrewContextEditor({
           contentContainerStyle={{ padding: 16, gap: 16, paddingBottom: 40 }}
         >
           <Text className="text-xs leading-normal text-foreground-muted">
-            Choose what the bot needs. Full history and file contents are not included
-            automatically.
+            {gt`Choose what the bot needs. Full history and file contents are not included automatically.`}
           </Text>
           {(
             [
-              ["goal", "Task goal", "What are we trying to achieve?"],
-              ["currentState", "Current state", "What is implemented, failing, or undecided?"],
+              ["goal", gt`Task goal`, gt`What are we trying to achieve?`],
+              ["currentState", gt`Current state`, gt`What is implemented, failing, or undecided?`],
               [
                 "expectedResult",
-                "Expected result",
-                "For example: the three most important findings",
+                gt`Expected result`,
+                gt`For example: the three most important findings`,
               ],
             ] as const
           ).map(([field, label, placeholder]) => (
@@ -64,10 +68,10 @@ export function CrewContextEditor({
           ))}
           <View className="gap-2">
             <Text className="text-xs font-t3-medium text-foreground-muted">
-              Constraints (one per line)
+              {gt`Constraints (one per line)`}
             </Text>
             <TextInput
-              accessibilityLabel="Constraints"
+              accessibilityLabel={gt`Constraints`}
               multiline
               maxLength={16000}
               value={context.constraints?.join("\n") ?? ""}
@@ -78,20 +82,20 @@ export function CrewContextEditor({
           {sources.length ? (
             <ControlPill
               variant="pill"
-              label={showSources ? "Hide task excerpts" : "Choose task excerpts"}
+              label={showSources ? gt`Hide task excerpts` : gt`Choose task excerpts`}
               onPress={() => setShowSources(!showSources)}
             />
           ) : null}
           {showSources
             ? sources.map((source) => (
                 <View key={source.id} className="gap-2 rounded-xl border border-border bg-card p-3">
-                  <Text className="text-xs text-foreground-muted">{source.label}</Text>
+                  <Text className="text-xs text-foreground-muted">{source.displayLabel}</Text>
                   <Text numberOfLines={4} className="text-sm">
                     {source.text}
                   </Text>
                   <ControlPill
                     variant="pill"
-                    label="Add excerpt"
+                    label={gt`Add excerpt`}
                     disabled={
                       evidence.length >= 20 ||
                       evidence.some(
@@ -111,7 +115,7 @@ export function CrewContextEditor({
           {evidence.map((item, index) => (
             <View key={index} className="gap-2 rounded-xl border border-border bg-card p-3">
               <TextInput
-                accessibilityLabel={`Evidence ${index + 1} label`}
+                accessibilityLabel={gt`Evidence ${{ number: index + 1 }} label`}
                 maxLength={256}
                 value={item.label}
                 className="text-xs font-t3-medium"
@@ -125,7 +129,7 @@ export function CrewContextEditor({
                 }
               />
               <TextInput
-                accessibilityLabel={`Evidence ${index + 1} text`}
+                accessibilityLabel={gt`Evidence ${{ number: index + 1 }} text`}
                 multiline
                 maxLength={16000}
                 value={item.text}
@@ -141,7 +145,7 @@ export function CrewContextEditor({
               />
               <ControlPill
                 variant="pill"
-                label="Remove excerpt"
+                label={gt`Remove excerpt`}
                 onPress={() =>
                   onChange({
                     ...context,
@@ -153,12 +157,12 @@ export function CrewContextEditor({
           ))}
           <ControlPill
             variant="pill"
-            label="Paste code, a diff, or logs"
+            label={gt`Paste code, a diff, or logs`}
             disabled={evidence.length >= 20}
             onPress={() =>
               onChange({
                 ...context,
-                evidence: [...evidence, { label: "Selected evidence", text: "" }],
+                evidence: [...evidence, { label: DEFAULT_EVIDENCE_LABEL, text: "" }],
               })
             }
           />

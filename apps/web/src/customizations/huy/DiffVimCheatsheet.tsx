@@ -1,3 +1,4 @@
+import { T, useGT, useMessages } from "gt-react";
 import { KeyboardIcon } from "lucide-react";
 
 import { Button } from "~/components/ui/button";
@@ -23,6 +24,8 @@ export function DiffVimCheatsheet({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
+  const gt = useGT();
+  const messages = useMessages();
   return (
     <Popover open={open} onOpenChange={onOpenChange}>
       <Tooltip>
@@ -30,14 +33,16 @@ export function DiffVimCheatsheet({
           render={
             <PopoverTrigger
               render={
-                <Button type="button" size="icon-sm" variant="ghost" aria-label="Diff keys" />
+                <Button type="button" size="icon-sm" variant="ghost" aria-label={gt`Diff keys`} />
               }
             />
           }
         >
           <KeyboardIcon className="size-3.5" />
         </TooltipTrigger>
-        <TooltipPopup side="top">Diff keys (?)</TooltipPopup>
+        <TooltipPopup side="top">
+          <T>Diff keys (?)</T>
+        </TooltipPopup>
       </Tooltip>
       <PopoverPopup
         side="bottom"
@@ -45,19 +50,23 @@ export function DiffVimCheatsheet({
         padding="compact"
         className="w-[min(40rem,calc(100vw-2rem))]"
       >
-        <PopoverTitle>Diff keys</PopoverTitle>
+        <PopoverTitle>
+          <T>Diff keys</T>
+        </PopoverTitle>
         <p className="mt-2 mb-3 text-xs text-muted-foreground">
-          Normal mode, with focus anywhere in the diff panel. App keys the diff doesn't use, such as{" "}
-          <Kbd>w h</Kbd>, <Kbd>H</Kbd>/<Kbd>L</Kbd>, and <Kbd>q</Kbd>, still work.
+          <T>
+            Normal mode, with focus anywhere in the diff panel. App keys the diff doesn't use, such
+            as <Kbd>w h</Kbd>, <Kbd>H</Kbd>/<Kbd>L</Kbd>, and <Kbd>q</Kbd>, still work.
+          </T>
         </p>
         <div className="columns-2 gap-6 text-xs">
           {DIFF_VIM_CHEATSHEET.map((section) => (
             <section key={section.title} className="mb-3 break-inside-avoid">
-              <h3 className="mb-1 font-medium text-muted-foreground">{section.title}</h3>
+              <h3 className="mb-1 font-medium text-muted-foreground">{messages(section.title)}</h3>
               <dl>
                 {section.commands.map((command) => (
                   <div key={command} className="flex items-baseline justify-between gap-3 py-0.5">
-                    <dt>{labelOf(command)}</dt>
+                    <dt>{messages(labelOf(command))}</dt>
                     <dd className="flex shrink-0 gap-1">
                       {diffVimKeyLabels(command).map((keys) => (
                         <Kbd key={keys}>{keys}</Kbd>

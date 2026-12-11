@@ -39,6 +39,7 @@ vi.mock("../hooks/useFlowModel", () => ({ useFlowModel: () => state.model }));
 vi.mock("../hooks/useTheme", () => ({ useTheme: () => ({ resolvedTheme: "dark" }) }));
 vi.mock("../state/entities", () => ({
   readThreadShells: () => [],
+  useReopenedRemoteTasks: () => new Set(),
   useAnyEnvironmentHiding: () => false,
   useHiddenThreadKeys: () => new Set(),
   useQuietThreadShell: () => null,
@@ -51,7 +52,7 @@ vi.mock("../state/entities", () => ({
   useProjects: () => [],
 }));
 vi.mock("../state/environments", () => ({
-  useEnvironment: () => ({ label: "Linked environment" }),
+  useEnvironment: () => ({ label: "Linked environment", connection: { phase: "connected" } }),
   useEnvironments: () => ({ environments: [] }),
   useEnvironmentProviders: () => new Map(),
 }));
@@ -63,9 +64,17 @@ vi.mock("../state/threads", () => ({
   threadEnvironment: { mergeBack: {}, stopSession: {}, interruptTurn: {} },
 }));
 vi.mock("../state/orchestration", () => ({
-  orchestrationEnvironment: { stopWorkflow: { permissionAtom: () => "permission" } },
+  orchestrationEnvironment: {
+    stopWorkflow: { permissionAtom: () => "permission" },
+    threadTitles: () => "threadTitles",
+  },
   threadTitlesRead: "threadTitlesRead",
 }));
+vi.mock("../state/peerLinks", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../state/peerLinks")>()),
+  useLinkedEnvironments: () => new Map(),
+}));
+vi.mock("../state/query", () => ({ useEnvironmentQuery: () => ({ data: null }) }));
 vi.mock("../state/use-atom-command", () => ({
   useAtomCommand: () => async (input: { input: { threadIds: string[] } }) => ({
     _tag: "Success",
@@ -79,6 +88,7 @@ vi.mock("./ui/toast", () => ({ toastManager: { add: vi.fn() } }));
 vi.mock("./ui/tooltip", async () => {
   const { cloneElement } = await import("react");
   return {
+    TooltipProvider: ({ children }: { children: ReactNode }) => children,
     Tooltip: ({ children }: { children: ReactNode }) => children,
     TooltipTrigger: ({ render, children }: { render: React.ReactElement; children: ReactNode }) =>
       cloneElement(render, {}, children),

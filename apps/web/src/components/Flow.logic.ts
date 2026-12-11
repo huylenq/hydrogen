@@ -1,3 +1,4 @@
+import { msg } from "gt-react";
 import { effectiveSnoozed } from "@t3tools/client-runtime/state/thread-settled";
 import {
   type EnvironmentThreadShell,
@@ -13,6 +14,17 @@ import type { EnvironmentId } from "@t3tools/contracts";
 
 export type FlowAttentionStatus = "Approval" | "Input" | "Failed" | "Plan ready" | "Review";
 export type FlowBenchStatus = "Connecting" | "Working" | "Monitoring";
+
+export const FLOW_STATUS_MESSAGES = {
+  Approval: msg("Approval"),
+  Input: msg("Input"),
+  Failed: msg("Failed"),
+  "Plan ready": msg("Plan ready"),
+  Review: msg("Review"),
+  Connecting: msg("Connecting"),
+  Working: msg("Working"),
+  Monitoring: msg("Monitoring"),
+} as const;
 
 export interface FlowAttentionEntry {
   readonly kind: "attention";
@@ -131,11 +143,12 @@ function hasFailed(thread: EnvironmentThreadShell): boolean {
 /** Same precedence as the sidebar status pill, so a card never disagrees with it. */
 function benchStatus(thread: EnvironmentThreadShell): FlowBenchStatus | null {
   const status = thread.runtime?.status;
-  if (status === "running" || status === "waiting") return "Working";
-  if (status === "preparing" || status === "starting" || status === "queued") return "Connecting";
+  if (status === "running" || status === "waiting") return msg("Working") as "Working";
+  if (status === "preparing" || status === "starting" || status === "queued")
+    return msg("Connecting") as "Connecting";
   // A failed run must not be hidden by background work that died with it.
   if (hasFailed(thread)) return null;
-  if (thread.pendingBackgroundTasks.length > 0) return "Monitoring";
+  if (thread.pendingBackgroundTasks.length > 0) return msg("Monitoring") as "Monitoring";
   return null;
 }
 

@@ -1,3 +1,4 @@
+import { useGT } from "gt-react";
 import { XIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { cn } from "../../lib/utils";
@@ -24,11 +25,12 @@ function PreviewIcon({
   failed = false,
   ...icon
 }: Parameters<typeof ToolActivityIconView>[0] & { failed?: boolean }) {
+  const gt = useGT();
   return (
     <span
       className="flex size-4 shrink-0 items-center justify-center"
       role={failed ? "img" : undefined}
-      aria-label={failed ? "Tool call failed" : undefined}
+      aria-label={failed ? gt`Tool call failed` : undefined}
     >
       <ToolActivityIconView
         {...icon}

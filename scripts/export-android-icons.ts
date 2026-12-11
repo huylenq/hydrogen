@@ -13,6 +13,7 @@ import sharp from "sharp";
 
 type IconVariant = "dev" | "nightly" | "prod";
 
+const PRODUCTION_BACKGROUND_COLOR = "#000000";
 const ADAPTIVE_CANVAS = 432;
 const SPLASH_CANVAS = 1152;
 // Icon Composer's layer sources use a 128pt viewBox; the wordmark path spans this box.
@@ -24,7 +25,6 @@ const WORDMARK_FRACTION = 0.48;
 const COMPOSER_CANVAS_PT = 1024;
 const SVG_DENSITY = 300;
 const OUTPUT_DIRECTORY = "apps/mobile/assets";
-const PRODUCTION_BACKGROUND_COLOR = "#000000";
 
 export class AndroidIconRenderError extends Schema.TaggedError<AndroidIconRenderError>()(
   "AndroidIconRenderError",
@@ -191,9 +191,10 @@ const exportAndroidIcons = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const repositoryRoot = path.resolve(import.meta.dirname, "..");
+  const wordmark = yield* renderForeground(repositoryRoot, ADAPTIVE_CANVAS);
   const outputs = [
-    ["android-icon-foreground.png", yield* renderForeground(repositoryRoot, ADAPTIVE_CANVAS)],
-    ["android-icon-mark.png", yield* renderForeground(repositoryRoot, ADAPTIVE_CANVAS)],
+    ["android-icon-foreground.png", wordmark],
+    ["android-icon-mark.png", wordmark],
     ["android-notification-icon.png", yield* renderForeground(repositoryRoot, 96)],
     [
       "android-icon-background-dev.png",

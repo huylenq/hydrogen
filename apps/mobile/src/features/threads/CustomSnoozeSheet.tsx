@@ -77,11 +77,11 @@ function SnoozePopoverNavigation(props: {
         <View style={{ width: props.width, height: props.height }}>
           <StandaloneStack>
             <SheetHeader
-              title={gt("Custom snooze")}
+              title={gt`Custom snooze`}
               onCancel={props.onClose}
-              accessibilityLabel={gt("Cancel custom snooze")}
+              accessibilityLabel={gt`Cancel custom snooze`}
               confirm={{
-                label: gt("Snooze", { $context: "verb, confirm button" }),
+                label: gt({ context: "verb, confirm button" })`Snooze`,
                 onPress: props.onSubmit,
               }}
             />

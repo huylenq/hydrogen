@@ -1,3 +1,4 @@
+import { useGT } from "gt-react";
 import ReactMarkdown, { type Components } from "react-markdown";
 import { CHAT_MARKDOWN_REMARK_PLUGINS_WITH_BREAKS } from "@t3tools/shared/markdownPipeline";
 
@@ -37,7 +38,7 @@ const components: Components = {
         className="max-h-80 max-w-full rounded-lg object-contain"
       />
     ) : (
-      <span className="text-xs text-muted-foreground">{alt || "Image in Grok Bot"}</span>
+      <GrokBotImageFallback alt={alt} />
     ),
   table: ({ children }) => (
     <div className="chat-markdown-table-container overflow-x-auto">
@@ -45,6 +46,10 @@ const components: Components = {
     </div>
   ),
 };
+function GrokBotImageFallback({ alt }: { alt?: string | undefined }) {
+  const gt = useGT();
+  return <span className="text-xs text-muted-foreground">{alt || gt`Image in Grok Bot`}</span>;
+}
 // Quarantined: reuse the chat's GFM + line-break remark pipeline (remark-breaks now lives in shared).
 const plugins = CHAT_MARKDOWN_REMARK_PLUGINS_WITH_BREAKS;
 

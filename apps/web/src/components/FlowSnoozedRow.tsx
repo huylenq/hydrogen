@@ -1,3 +1,4 @@
+import { useGT } from "gt-react";
 import {
   scopeProjectRef,
   scopeThreadRef,
@@ -30,13 +31,14 @@ const CLUSTER_PREVIEW = 3;
 
 /** Snoozed threads under the Flow overview grid, clustered by project; clusters wrap onto further lines. */
 export function FlowSnoozedRow({ threads }: { threads: ReadonlyArray<EnvironmentThreadShell> }) {
+  const gt = useGT();
   const nowMinute = useNowMinute();
   if (threads.length === 0) return null;
   const now = `${nowMinute}:00.000Z`;
 
   return (
     <ul
-      aria-label="Snoozed sessions"
+      aria-label={gt`Snoozed sessions`}
       className="flex w-full min-w-0 flex-wrap items-center justify-center gap-1.5 p-0.5 text-xs text-muted-foreground"
     >
       {clusterSnoozedByProject(threads).map((cluster) => (
@@ -47,6 +49,7 @@ export function FlowSnoozedRow({ threads }: { threads: ReadonlyArray<Environment
 }
 
 function SnoozedCluster({ cluster, now }: { cluster: FlowSnoozedCluster; now: string }) {
+  const gt = useGT();
   const project = useProject(scopeProjectRef(cluster.environmentId, cluster.projectId));
   const [expanded, setExpanded] = useState(false);
   const collapsed = !expanded && cluster.threads.length > CLUSTER_COLLAPSE_AFTER;
@@ -56,7 +59,7 @@ function SnoozedCluster({ cluster, now }: { cluster: FlowSnoozedCluster; now: st
 
   return (
     <li
-      aria-label={`${name} · ${cluster.threads.length} snoozed`}
+      aria-label={gt`${{ name }} · ${{ count: cluster.threads.length }} snoozed`}
       className="flex min-w-0 flex-wrap items-center gap-1 rounded-lg border border-border/50 bg-foreground/[0.04] py-0.5 pr-0.5 pl-2"
     >
       <span className="flex min-w-0 items-center gap-1.5 pr-0.5 font-medium text-foreground">
@@ -72,7 +75,7 @@ function SnoozedCluster({ cluster, now }: { cluster: FlowSnoozedCluster; now: st
             <button
               type="button"
               data-modal-item=""
-              aria-label={`Show ${hidden} more snoozed in ${name}`}
+              aria-label={gt`Show ${{ hidden }} more snoozed in ${{ name }}`}
               className="rounded-md border border-dashed border-border/60 px-2 py-1 outline-hidden hover:bg-accent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
               onClick={() => setExpanded(true)}
             >
@@ -92,6 +95,7 @@ const SnoozedChip = memo(function SnoozedChip({
   thread: EnvironmentThreadShell;
   now: string;
 }) {
+  const gt = useGT();
   const navigate = useNavigate();
   const running = threadRuntimeIsActive(thread.runtime);
 
@@ -113,7 +117,7 @@ const SnoozedChip = memo(function SnoozedChip({
         data-modal-key={scopedThreadKey(ref)}
         data-flow-session-key={scopedThreadKey(ref)}
         data-flow-session-name={thread.title}
-        aria-label={important ? `${thread.title} · Important` : undefined}
+        aria-label={important ? gt`${{ title: thread.title }} · Important` : undefined}
         className={cn(
           "flex max-w-64 items-center gap-1.5 rounded-md border border-transparent bg-background/70 px-2 py-1 opacity-70 outline-hidden hover:bg-accent hover:opacity-100 focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
           important && IMPORTANT_SESSION_SURFACE_CLASS,
@@ -129,7 +133,7 @@ const SnoozedChip = memo(function SnoozedChip({
           {thread.title}
         </span>
         {running ? (
-          <span aria-label="Working" className="size-1.5 shrink-0 rounded-full bg-info" />
+          <span aria-label={gt`Working`} className="size-1.5 shrink-0 rounded-full bg-info" />
         ) : null}
         {thread.snoozedUntil ? (
           <span className="shrink-0 tabular-nums text-info-foreground">

@@ -1,3 +1,9 @@
+import { composerShortcutCommands } from "../../components/chat/composerShortcuts";
+import type {
+  ChatShortcutCommands,
+  ChatShortcutHandler,
+} from "../../components/chat/useChatShortcuts";
+import { getTerminalFocusOwner } from "../../lib/terminalFocus";
 import { useStableCallback } from "~/hooks/useStableCallback";
 import { useEffect, useLayoutEffect, useRef } from "react";
 import type { KeybindingCommand } from "@t3tools/contracts";
@@ -33,4 +39,32 @@ export function useChatCommands(
     [executeCurrent],
   );
   return executeCurrent;
+}
+
+// The dispatcher is created in this scope, rather than in ChatView's render, so its
+// long-lived command binding does not retain the render's thread projection.
+export function useChatCommandDispatcher(input: {
+  commands: ChatShortcutCommands;
+  composerRef: Parameters<typeof composerShortcutCommands>[0];
+  branchToolbarRef: Parameters<typeof composerShortcutCommands>[1];
+  fallback: (command: KeybindingCommand) => ChatShortcutHandler | undefined;
+  commit: () => boolean;
+  focusReview: () => boolean;
+  embedded: boolean;
+}) {
+  useChatCommands((command, repeat) => {
+    if (input.embedded) return false;
+    if (command === "git.commit" && input.commit()) return true;
+    const handler =
+      input.commands[command] ??
+      composerShortcutCommands(input.composerRef, input.branchToolbarRef)[command] ??
+      input.fallback(command);
+    if (!handler) return false;
+    return (
+      handler({
+        event: new KeyboardEvent("keydown", { repeat }),
+        terminalFocusOwner: getTerminalFocusOwner(),
+      }) !== false
+    );
+  }, input.focusReview);
 }

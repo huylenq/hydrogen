@@ -80,7 +80,7 @@ export function QuickSnoozeDialog({
               </Label>
               {invalid && (
                 <p role="alert" className="text-destructive">
-                  {gt("Enter a positive duration.")}
+                  {gt`Enter a positive duration.`}
                 </p>
               )}
             </div>

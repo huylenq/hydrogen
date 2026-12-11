@@ -6,6 +6,7 @@ import type {
   ServerProvider,
   ThreadId,
 } from "@t3tools/contracts";
+import { useGT, useMessages } from "gt-react";
 import * as DateTime from "effect/DateTime";
 
 import { AgentElapsed } from "../../components/chat/AgentElapsed";
@@ -61,7 +62,9 @@ function FlowSubagentRow({
 }) {
   const provider = providers.find((entry) => entry.instanceId === agent.providerInstanceId);
   const title = formatSubagentDisplayTitle(agent.title ?? "Subagent");
-  const statusLabel = subagentStatusVisual(agent.status).label;
+  const gt = useGT();
+  const messages = useMessages();
+  const statusLabel = messages(subagentStatusVisual(agent.status).label);
   const detail = subagentDetail(agent.status, agent.result?.trim(), agent.progress?.trim());
   // Shines like the tile's live tool row; queued and waiting work holds still.
   const live = agent.status === "running";
@@ -109,7 +112,7 @@ function FlowSubagentRow({
           ) : (
             <button
               type="button"
-              aria-label={`Open ${title}`}
+              aria-label={gt`Open ${{ title }}`}
               aria-description={statusLabel}
               onClick={() => onOpenThread(threadId)}
               className={cn(

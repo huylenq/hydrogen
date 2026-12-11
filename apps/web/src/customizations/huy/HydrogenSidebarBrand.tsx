@@ -1,3 +1,4 @@
+import { useGT } from "gt-react";
 import { Link } from "@tanstack/react-router";
 
 import { APP_BASE_NAME } from "../../branding";
@@ -16,9 +17,10 @@ export function HydrogenSidebarBrand({
   onBackdrop: boolean;
   centered: boolean;
 }) {
+  const gt = useGT();
   const link = (
     <Link
-      aria-label="Go to threads"
+      aria-label={gt`Go to threads`}
       className={cn(
         "relative z-10 hidden h-7 w-fit min-w-0 shrink-0 items-center overflow-hidden rounded-md outline-hidden ring-ring focus-visible:ring-2 focus-visible:ring-inset md:flex",
         // The mark's padding sits in the gap after the titlebar controls, so the mark

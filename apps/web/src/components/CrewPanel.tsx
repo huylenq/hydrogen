@@ -1,3 +1,5 @@
+import { T, msg, plural, part, useGT, useMessages } from "gt-react";
+import { m } from "../i18n/messages";
 import { GrokBotIcon } from "./GrokBotIcon";
 import type {
   CrewBot,
@@ -71,10 +73,11 @@ function commandError(result: {
   readonly cause: Parameters<typeof squashAtomCommandFailure>[0]["cause"];
 }): string {
   const error = squashAtomCommandFailure(result);
-  return error instanceof Error ? error.message : "The Grok Bot request failed.";
+  return error instanceof Error ? error.message : m(msg("The Grok Bot request failed."));
 }
 
 export function CrewPanel() {
+  const gt = useGT();
   const open = useCrewStore((state) => state.open);
   const chatOpen = useCrewStore((state) => state.chatOpen);
   const params = useParams({ strict: false });
@@ -86,12 +89,12 @@ export function CrewPanel() {
   if (!open) return null;
   const supported = environment?.serverConfig?.environment.capabilities.crew === true;
   const unavailableMessage = environment?.serverConfig
-    ? "Update this environment’s T3 server to connect your bots."
-    : "Connect to a T3 environment to use Grok Bot.";
+    ? gt`Update this environment’s T3 server to connect your bots.`
+    : gt`Connect to a T3 environment to use Grok Bot.`;
 
   return (
     <aside
-      aria-label="Grok Bot"
+      aria-label={gt`Grok Bot`}
       data-crew-panel=""
       style={{ paddingTop: "calc(var(--workspace-controls-top) + var(--workspace-topbar-height))" }}
       className={cn(
@@ -104,18 +107,21 @@ export function CrewPanel() {
         <ConnectedCrewPanel
           key={environmentId}
           environmentId={environmentId}
-          environmentLabel={environment?.label ?? "this environment"}
+          environmentLabel={environment?.label ?? gt`this environment`}
           routeRef={routeRef}
         />
       ) : (
         <>
           {chatOpen ? (
             <CrewChatShell>
-              <CrewUnavailableChat title="Grok Bot unavailable" description={unavailableMessage} />
+              <CrewUnavailableChat
+                title={gt`Grok Bot unavailable`}
+                description={unavailableMessage}
+              />
             </CrewChatShell>
           ) : null}
           <div className="flex w-(--crew-rail-width) flex-col items-center border-l border-border px-1.5 py-2">
-            <Button size="icon-xl" variant="ghost-muted" disabled aria-label="Search bots">
+            <Button size="icon-xl" variant="ghost-muted" disabled aria-label={gt`Search bots`}>
               <SearchIcon />
             </Button>
             <div className="flex-1" />
@@ -125,8 +131,8 @@ export function CrewPanel() {
                   <Button
                     size="icon-xl"
                     variant="ghost-muted"
-                    aria-label="Grok Bot unavailable"
-                    title="Grok Bot unavailable"
+                    aria-label={gt`Grok Bot unavailable`}
+                    title={gt`Grok Bot unavailable`}
                   />
                 }
               >
@@ -134,7 +140,9 @@ export function CrewPanel() {
                 <CrewConnectionDot status="disconnected" />
               </PopoverTrigger>
               <PopoverPopup side="left" align="end" className="w-72">
-                <PopoverTitle className="">Grok Bot unavailable</PopoverTitle>
+                <PopoverTitle className="">
+                  <T>Grok Bot unavailable</T>
+                </PopoverTitle>
                 <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
                   {unavailableMessage}
                 </p>
@@ -148,9 +156,10 @@ export function CrewPanel() {
 }
 
 function CrewChatShell({ children }: { children: ReactNode }) {
+  const gt = useGT();
   return (
     <section
-      aria-label="Grok Bot chat"
+      aria-label={gt`Grok Bot chat`}
       data-crew-chat=""
       className="flex min-h-0 w-(--crew-chat-width) min-w-0 shrink-0 flex-col border-l border-border bg-background"
     >
@@ -160,6 +169,7 @@ function CrewChatShell({ children }: { children: ReactNode }) {
 }
 
 function CloseCrewChatButton() {
+  const gt = useGT();
   return (
     <Tooltip>
       <TooltipTrigger
@@ -167,14 +177,16 @@ function CloseCrewChatButton() {
           <Button
             size="icon-sm"
             variant="ghost-muted"
-            aria-label="Close bot chat"
+            aria-label={gt`Close bot chat`}
             onClick={() => useCrewStore.getState().collapseChat()}
           />
         }
       >
         <XIcon className="size-3.5" />
       </TooltipTrigger>
-      <TooltipPopup>Close bot chat</TooltipPopup>
+      <TooltipPopup>
+        <T>Close bot chat</T>
+      </TooltipPopup>
     </Tooltip>
   );
 }
@@ -232,6 +244,7 @@ function ConnectedCrewPanel({
   environmentLabel: string;
   routeRef: ScopedThreadRef | null;
 }) {
+  const gt = useGT();
   const snapshotQuery = useEnvironmentQuery(
     crewEnvironment.snapshot({ environmentId, input: undefined }),
   );
@@ -254,14 +267,14 @@ function ConnectedCrewPanel({
   const connectionStatus = snapshot?.connection.status ?? "disconnected";
   const statusLabel =
     snapshotQuery.isPending && !snapshot
-      ? "Loading…"
+      ? gt`Loading…`
       : connectionStatus === "connected"
-        ? "Connected"
+        ? gt`Connected`
         : connectionStatus === "connecting"
-          ? "Connecting…"
+          ? gt`Connecting…`
           : connectionError
-            ? "Connection error"
-            : "Disconnected";
+            ? gt`Connection error`
+            : gt`Disconnected`;
   const filteredBots =
     snapshot?.bots.filter((item) =>
       item.name.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()),
@@ -319,20 +332,20 @@ function ConnectedCrewPanel({
             />
           ) : (
             <CrewUnavailableChat
-              title={bot?.name ?? (connected ? "Choose a bot" : "Grok Bot disconnected")}
+              title={bot?.name ?? (connected ? gt`Choose a bot` : gt`Grok Bot disconnected`)}
               description={
                 bot?.unavailableReason
-                  ? `${bot.unavailableReason} Continue in the Grok Bot app.`
+                  ? gt`${{ reason: bot.unavailableReason }} Continue in the Grok Bot app.`
                   : connected
-                    ? "Select a bot from the rail to open its conversation."
-                    : "Use the connection button at the bottom of the rail to reconnect your bots."
+                    ? gt`Select a bot from the rail to open its conversation.`
+                    : gt`Use the connection button at the bottom of the rail to reconnect your bots.`
               }
             />
           )}
         </CrewChatShell>
       ) : null}
       <nav
-        aria-label="Grok Bot bots"
+        aria-label={gt`Grok Bot bots`}
         data-crew-rail=""
         className="relative flex w-(--crew-rail-width) min-h-0 shrink-0 flex-col items-center border-l border-border bg-background py-2"
       >
@@ -345,7 +358,7 @@ function ConnectedCrewPanel({
                     <Button
                       size="icon-xl"
                       variant="ghost-muted"
-                      aria-label="Search bots"
+                      aria-label={gt`Search bots`}
                       disabled={!connected}
                     />
                   }
@@ -354,19 +367,21 @@ function ConnectedCrewPanel({
             >
               <SearchIcon />
             </TooltipTrigger>
-            <TooltipPopup side="left">Search bots</TooltipPopup>
+            <TooltipPopup side="left">
+              <T>Search bots</T>
+            </TooltipPopup>
           </Tooltip>
           <PopoverPopup side="left" align="start" sideOffset={8} className="w-80" padding="none">
             <div className="space-y-2 border-b border-border/60 p-3">
               <PopoverTitle className="">
-                Bots and groups{" "}
+                <T>Bots and groups</T>{" "}
                 <span className="ml-1 text-muted-foreground/60">{snapshot?.bots.length}</span>
               </PopoverTitle>
               <Input
                 size="compact"
                 type="search"
-                aria-label="Search bots and groups"
-                placeholder="Search bots…"
+                aria-label={gt`Search bots and groups`}
+                placeholder={gt`Search bots…`}
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
               />
@@ -389,12 +404,14 @@ function ConnectedCrewPanel({
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-sm font-medium">{item.name}</span>
                       <span className="block text-xs font-normal text-muted-foreground">
-                        {item.isGroup ? `${item.memberIds.length} members` : "Bot"}
+                        {item.isGroup
+                          ? gt`${plural({ count: item.memberIds.length }, { one: part`${{ count: item.memberIds.length }} member`, other: part`${{ count: item.memberIds.length }} members` })}`
+                          : gt`Bot`}
                       </span>
                     </span>
                     {item.unavailableReason ? (
                       <Badge variant="secondary" size="sm">
-                        App only
+                        <T>App only</T>
                       </Badge>
                     ) : null}
                     <ChevronRightIcon className="size-3.5 text-muted-foreground/60" />
@@ -403,8 +420,8 @@ function ConnectedCrewPanel({
                 {filteredBots.length === 0 ? (
                   <p className="px-3 py-8 text-center text-xs text-muted-foreground">
                     {search.trim()
-                      ? `No bots match “${search}”.`
-                      : "Create a bot in Grok Bot, then refresh."}
+                      ? gt`No bots match “${{ search }}”.`
+                      : gt`Create a bot in Grok Bot, then refresh.`}
                   </p>
                 ) : null}
               </div>
@@ -447,9 +464,9 @@ function ConnectedCrewPanel({
                       </TooltipTrigger>
                       <TooltipPopup side="left" sideOffset={8}>
                         {item.name}
-                        {item.isGroup ? " · Group" : ""}
-                        {item.unavailableReason ? " · App only" : ""}
-                        {needsAttention ? " · Delivery needs attention" : ""}
+                        {item.isGroup ? gt` · Group` : ""}
+                        {item.unavailableReason ? gt` · App only` : ""}
+                        {needsAttention ? gt` · Delivery needs attention` : ""}
                       </TooltipPopup>
                     </Tooltip>
                   );
@@ -457,7 +474,7 @@ function ConnectedCrewPanel({
               : null}
             {connected && snapshot?.bots.length === 0 ? (
               <span className="px-1 pt-3 text-center text-3xs leading-relaxed text-muted-foreground">
-                No bots yet
+                <T>No bots yet</T>
               </span>
             ) : null}
           </div>
@@ -473,7 +490,7 @@ function ConnectedCrewPanel({
                         size="icon-xl"
                         variant="ghost-muted"
                         className="h-auto flex-col sm:h-auto"
-                        aria-label={`Grok Bot connection: ${statusLabel}`}
+                        aria-label={gt`Grok Bot connection: ${{ statusLabel }}`}
                       />
                     }
                   />
@@ -483,7 +500,11 @@ function ConnectedCrewPanel({
                   <GrokBotIcon />
                   <CrewConnectionDot status={connectionError ? "error" : connectionStatus} />
                 </span>
-                {!connected ? <span className="text-3xs font-normal">Connect</span> : null}
+                {!connected ? (
+                  <span className="text-3xs font-normal">
+                    <T>Connect</T>
+                  </span>
+                ) : null}
               </TooltipTrigger>
               <TooltipPopup side="left">
                 {statusLabel} · {environmentLabel}
@@ -492,7 +513,9 @@ function ConnectedCrewPanel({
             <PopoverPopup side="left" align="end" sideOffset={8} className="w-80">
               <div className="space-y-4">
                 <div>
-                  <PopoverTitle className="">Grok Bot</PopoverTitle>
+                  <PopoverTitle className="">
+                    <T>Grok Bot</T>
+                  </PopoverTitle>
                   <p className="mt-1 truncate text-xs text-muted-foreground">{environmentLabel}</p>
                 </div>
                 <div className="flex items-center gap-2 text-xs">
@@ -501,8 +524,8 @@ function ConnectedCrewPanel({
                   <Button
                     size="icon-xs"
                     variant="ghost-muted"
-                    aria-label="Refresh Grok Bot"
-                    title="Refresh bots and connection"
+                    aria-label={gt`Refresh Grok Bot`}
+                    title={gt`Refresh bots and connection`}
                     onClick={snapshotQuery.refresh}
                     disabled={busy}
                   >
@@ -511,13 +534,15 @@ function ConnectedCrewPanel({
                 </div>
                 {connected ? (
                   <div className="space-y-1 text-xs">
-                    <p className="text-muted-foreground">Connected account</p>
+                    <p className="text-muted-foreground">
+                      <T>Connected account</T>
+                    </p>
                     <p className="select-text break-all">{activeAccountScope}</p>
                   </div>
                 ) : (
                   <>
                     <p className="text-xs leading-relaxed text-muted-foreground">
-                      Connect the Grok Bot account saved on {environmentLabel} to see your bots.
+                      {gt`Connect the Grok Bot account saved on ${{ environmentLabel }} to see your bots.`}
                     </p>
                     {accountScopes.length > 0 ? (
                       <Select
@@ -525,11 +550,17 @@ function ConnectedCrewPanel({
                         onValueChange={(value) => setAccountScope(value ?? "")}
                         disabled={busy}
                       >
-                        <SelectTrigger size="sm" className="w-full" aria-label="Grok Bot account">
-                          <SelectValue>{accountScope || "Saved account"}</SelectValue>
+                        <SelectTrigger
+                          size="sm"
+                          className="w-full"
+                          aria-label={gt`Grok Bot account`}
+                        >
+                          <SelectValue>{accountScope || gt`Saved account`}</SelectValue>
                         </SelectTrigger>
                         <SelectPopup>
-                          <SelectItem value="">Saved account</SelectItem>
+                          <SelectItem value="">
+                            <T>Saved account</T>
+                          </SelectItem>
                           {accountScopes.map((scope) => (
                             <SelectItem key={scope} value={scope}>
                               {scope}
@@ -548,22 +579,22 @@ function ConnectedCrewPanel({
                             />
                           }
                         >
-                          Choose another account
+                          <T>Choose another account</T>
                           <ChevronDownIcon className="ml-auto size-3 transition-transform group-data-panel-open:rotate-180" />
                         </CollapsibleTrigger>
                         <CollapsiblePanel>
                           <div className="space-y-1.5 pt-2">
                             <Input
                               size="sm"
-                              aria-label="Grok Bot account"
+                              aria-label={gt`Grok Bot account`}
                               value={accountScope}
                               maxLength={256}
                               disabled={busy}
                               onChange={(event) => setAccountScope(event.target.value)}
-                              placeholder="Account ID (optional)"
+                              placeholder={gt`Account ID (optional)`}
                             />
                             <p className="text-xs text-muted-foreground">
-                              Leave blank to use your saved account.
+                              <T>Leave blank to use your saved account.</T>
                             </p>
                           </div>
                         </CollapsiblePanel>
@@ -591,11 +622,11 @@ function ConnectedCrewPanel({
                   {connected ? <UnplugIcon /> : <GrokBotIcon />}
                   {busy
                     ? connected
-                      ? "Disconnecting…"
-                      : "Connecting…"
+                      ? gt`Disconnecting…`
+                      : gt`Connecting…`
                     : connected
-                      ? "Disconnect"
-                      : "Connect Grok Bot"}
+                      ? gt`Disconnect`
+                      : gt`Connect Grok Bot`}
                 </Button>
               </div>
             </PopoverPopup>
@@ -619,6 +650,8 @@ function CrewConversationView({
   snapshot: CrewSnapshot;
   refreshSnapshot: () => void;
 }) {
+  const gt = useGT();
+  const messages = useMessages();
   const connected = snapshot.connection.status === "connected";
   const input = {
     botId: bot.id,
@@ -676,8 +709,8 @@ function CrewConversationView({
     origin ? { environmentId: origin.environmentId, threadId: origin.threadId } : null)();
   const sourceTurnItems = useThreadVisibleTurnItems(sourceRef);
   const contextSources = (() =>
-    crewTaskContextSources(sourceRef ? crewTaskContextThread(sourceTurnItems) : null))();
-  const draftError = draft?.text.trim() ? crewDraftValidationError(draft) : null;
+    crewTaskContextSources(sourceRef ? crewTaskContextThread(sourceTurnItems) : null, messages))();
+  const draftError = draft?.text.trim() ? crewDraftValidationError(draft, messages) : null;
   const receipt = handoffs.find((handoff) => handoff.nonce === draft?.nonce);
   const canStartNew = receipt?.acceptance === "accepted" || receipt?.acceptance === "rejected";
   const entries = [
@@ -741,12 +774,12 @@ function CrewConversationView({
     const result = await send({ environmentId, input: request });
     if (result._tag === "Failure") {
       const error = squashAtomCommandFailure(result);
-      const failure = classifyCrewSendFailure(error);
+      const failure = classifyCrewSendFailure(error, messages);
       useCrewStore.getState().recoverRejectedDraft(scope, request.nonce, error);
       setNotice(
         failure.disposition === "rejected"
-          ? `${failure.message} Your draft is available to edit.`
-          : `${failure.message} Delivery could not be confirmed. Refresh the conversation and check its receipt before composing another message.`,
+          ? gt`${{ message: failure.message }} Your draft is available to edit.`
+          : gt`${{ message: failure.message }} Delivery could not be confirmed. Refresh the conversation and check its receipt before composing another message.`,
       );
     }
     refreshSnapshot();
@@ -761,8 +794,8 @@ function CrewConversationView({
     store.unlinkDraft(scope);
     setNotice(
       draft?.attempted
-        ? "New messages are unlinked. Sent messages keep their originating task."
-        : "Question kept. Attached task context removed and automatic delivery disabled.",
+        ? gt`New messages are unlinked. Sent messages keep their originating task.`
+        : gt`Question kept. Attached task context removed and automatic delivery disabled.`,
     );
   }
 
@@ -774,7 +807,7 @@ function CrewConversationView({
     setNotice(
       result._tag === "Failure"
         ? commandError(result)
-        : "Future delivery stopped. This does not cancel the bot or coding work already started.",
+        : gt`Future delivery stopped. This does not cancel the bot or coding work already started.`,
     );
     refreshSnapshot();
   }
@@ -788,8 +821,8 @@ function CrewConversationView({
     );
     setNotice(
       inserted
-        ? "Reply added to the coding task draft. Review it before sending."
-        : "Open the coding task composer to use this reply.",
+        ? gt`Reply added to the coding task draft. Review it before sending.`
+        : gt`Open the coding task composer to use this reply.`,
     );
   }
 
@@ -809,11 +842,11 @@ function CrewConversationView({
           })
         }
       >
-        Open originating task
+        <T>Open originating task</T>
       </Button>
     ) : routeRef?.environmentId === environmentId ? (
       <Button size="xs" variant="ghost-muted" onClick={() => applyReply(entry, handoff)}>
-        <CornerDownLeftIcon className="size-3" /> Use this reply
+        <CornerDownLeftIcon className="size-3" /> <T>Use this reply</T>
       </Button>
     ) : null;
   }
@@ -833,18 +866,20 @@ function CrewConversationView({
           <h3 className="truncate text-sm font-medium">{bot.name}</h3>
           <Tooltip>
             <TooltipTrigger render={<p className="truncate text-xs text-muted-foreground" />}>
-              {bot.isGroup ? `Group · ${bot.memberIds.length} members` : "Bot conversation"}
+              {bot.isGroup
+                ? gt`Group · ${plural({ count: bot.memberIds.length }, { one: part`${{ count: bot.memberIds.length }} member`, other: part`${{ count: bot.memberIds.length }} members` })}`
+                : gt`Bot conversation`}
             </TooltipTrigger>
             <TooltipPopup>
-              Session: {(scope?.sessionId ?? bot.sessionId ?? "Loading") || "Default"}
+              {gt`Session: ${{ session: (scope?.sessionId ?? bot.sessionId ?? gt`Loading`) || gt`Default` }}`}
             </TooltipPopup>
           </Tooltip>
         </div>
         <Button
           size="icon-sm"
           variant="ghost"
-          aria-label="Refresh conversation"
-          title="Refresh conversation"
+          aria-label={gt`Refresh conversation`}
+          title={gt`Refresh conversation`}
           onClick={() => {
             conversationQuery.refresh();
             refreshSnapshot();
@@ -877,7 +912,7 @@ function CrewConversationView({
                 }
               >
                 <LinkIcon className="size-3.5" />
-                Task delegations
+                <T>Task delegations</T>
                 <Badge variant="secondary" size="sm">
                   {handoffs.filter((handoff) => handoff.originThreadId).length}
                 </Badge>
@@ -895,7 +930,7 @@ function CrewConversationView({
                         className="space-y-1 border-t border-border pt-2 text-xs"
                       >
                         <p className="font-medium">
-                          {crewHandoffStatus(handoff)} · {handoff.replies.length} replies
+                          {gt`${{ status: crewHandoffStatus(handoff, messages) }} · ${plural({ count: handoff.replies.length }, { one: part`${{ count: handoff.replies.length }} reply`, other: part`${{ count: handoff.replies.length }} replies` })}`}
                         </p>
                         {handoff.delegation?.delivery.error ? (
                           <p className="text-destructive">{handoff.delegation.delivery.error}</p>
@@ -907,14 +942,14 @@ function CrewConversationView({
                             variant="outline"
                             onClick={() => void stopAutomaticDelivery(handoff)}
                           >
-                            Stop automatic delivery
+                            <T>Stop automatic delivery</T>
                           </Button>
                         ) : null}
                         <Collapsible>
                           <CollapsibleTrigger
                             render={<Button type="button" size="xs" variant="ghost-muted" />}
                           >
-                            View sent context
+                            <T>View sent context</T>
                           </CollapsibleTrigger>
                           <CollapsiblePanel>
                             <p className="max-h-64 overflow-auto whitespace-pre-wrap break-words rounded bg-muted/50 p-2">
@@ -933,7 +968,7 @@ function CrewConversationView({
                             })
                           }
                         >
-                          Open originating task
+                          <T>Open originating task</T>
                         </Button>
                         {handoff.replies.map((reply) => (
                           <GrokBotMessage
@@ -960,7 +995,7 @@ function CrewConversationView({
               disabled={loadingOlder}
               onClick={() => void loadOlder()}
             >
-              {loadingOlder ? "Loading…" : "Load older messages"}
+              {loadingOlder ? gt`Loading…` : gt`Load older messages`}
             </Button>
           ) : null}
           {conversationQuery.error ? (
@@ -1001,15 +1036,17 @@ function CrewConversationView({
           })}
           {conversationQuery.isPending && entries.length === 0 ? (
             <p role="status" className="py-8 text-center text-xs text-muted-foreground">
-              Loading conversation…
+              <T>Loading conversation…</T>
             </p>
           ) : null}
           {!conversationQuery.isPending && !conversationQuery.error && entries.length === 0 ? (
             <Empty className="">
               <EmptyHeader>
-                <EmptyTitle className="">Start a conversation</EmptyTitle>
+                <EmptyTitle className="">
+                  <T>Start a conversation</T>
+                </EmptyTitle>
                 <EmptyDescription className="">
-                  Send {bot.name} a question or share context from your task.
+                  {gt`Send ${{ name: bot.name }} a question or share context from your task.`}
                 </EmptyDescription>
               </EmptyHeader>
             </Empty>
@@ -1034,12 +1071,12 @@ function CrewConversationView({
                 >
                   <LinkIcon className="size-3 shrink-0" />
                   <span className="truncate">
-                    {draft?.attempted ? "Originating task: " : "Linked to: "}
+                    {draft?.attempted ? gt`Originating task: ` : gt`Linked to: `}
                     {origin.title}
                   </span>
                 </TooltipTrigger>
                 <TooltipPopup>
-                  {draft?.attempted ? "Originating task" : "Linked to task"}: {origin.title}
+                  {draft?.attempted ? gt`Originating task` : gt`Linked to task`}: {origin.title}
                 </TooltipPopup>
               </Tooltip>
               <Tooltip>
@@ -1049,7 +1086,7 @@ function CrewConversationView({
                       type="button"
                       size="icon-xs"
                       variant="ghost-muted"
-                      aria-label="Unlink from task"
+                      aria-label={gt`Unlink from task`}
                       disabled={!scope || busy || (draft?.attempted && !canStartNew)}
                       onClick={unlinkTask}
                     />
@@ -1060,14 +1097,16 @@ function CrewConversationView({
                 <TooltipPopup>
                   {draft?.attempted
                     ? canStartNew
-                      ? "Unlink from task and start a new message"
-                      : "Check delivery before starting an unlinked message"
-                    : "Unlink from task"}
+                      ? gt`Unlink from task and start a new message`
+                      : gt`Check delivery before starting an unlinked message`
+                    : gt`Unlink from task`}
                 </TooltipPopup>
               </Tooltip>
             </>
           ) : (
-            <p className="text-xs text-muted-foreground">Direct message</p>
+            <p className="text-xs text-muted-foreground">
+              <T>Direct message</T>
+            </p>
           )}
         </div>
         {scope &&
@@ -1083,19 +1122,21 @@ function CrewConversationView({
               useCrewStore.getState().linkDraft(scope, currentOrigin);
               setNotice(
                 draft?.context
-                  ? "Linked task changed. Question kept; attached context removed and automatic delivery disabled."
+                  ? gt`Linked task changed. Question kept; attached context removed and automatic delivery disabled.`
                   : null,
               );
             }}
           >
             <LinkIcon />
-            <span className="truncate">Link to {currentOrigin.title}</span>
+            <span className="truncate">{gt`Link to ${{ title: currentOrigin.title }}`}</span>
           </Button>
         ) : null}
         {origin && scope && !draft?.attempted ? (
           <div className="space-y-2">
             <label className="flex items-center justify-between gap-2 text-xs">
-              <span>Return reply to coding agent</span>
+              <span>
+                <T>Return reply to coding agent</T>
+              </span>
               <Switch
                 size="sm"
                 checked={draft?.automaticDelivery ?? false}
@@ -1107,8 +1148,10 @@ function CrewConversationView({
             </label>
             {draft?.automaticDelivery ? (
               <p className="text-2xs leading-relaxed text-muted-foreground">
-                The reply can continue this task when the agent is available. You can stop automatic
-                delivery after sending.
+                <T>
+                  The reply can continue this task when the agent is available. You can stop
+                  automatic delivery after sending.
+                </T>
               </p>
             ) : null}
             <div className="flex items-center justify-between gap-2">
@@ -1123,7 +1166,7 @@ function CrewConversationView({
                     .updateDraftOptions(scope, { context: draft?.context ? null : {} })
                 }
               >
-                {draft?.context ? "Remove task context" : "Attach task context"}
+                {draft?.context ? gt`Remove task context` : gt`Attach task context`}
               </Button>
               {draft?.context ? (
                 <span className="text-2xs text-muted-foreground">
@@ -1146,8 +1189,14 @@ function CrewConversationView({
         <InputGroup className="**:data-[slot=textarea]:max-h-44">
           <Textarea
             unstyled
-            aria-label={origin ? "Question and selected task context for bot" : "Message to bot"}
-            placeholder={origin ? `Ask ${bot.name} and add context…` : `Message ${bot.name}…`}
+            aria-label={
+              origin ? gt`Question and selected task context for bot` : gt`Message to bot`
+            }
+            placeholder={
+              origin
+                ? gt`Ask ${{ name: bot.name }} and add context…`
+                : gt`Message ${{ name: bot.name }}…`
+            }
             value={draft?.text ?? ""}
             maxLength={32000}
             disabled={!scope || draft?.attempted}
@@ -1157,7 +1206,7 @@ function CrewConversationView({
           />
           <InputGroupAddon align="block-end" className="">
             <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
-              To {bot.name}
+              {gt`To ${{ name: bot.name }}`}
             </span>
             {scope && !draft?.attempted && draft?.text ? (
               <Button
@@ -1169,7 +1218,7 @@ function CrewConversationView({
                   setNotice(null);
                 }}
               >
-                Clear
+                <T>Clear</T>
               </Button>
             ) : null}
             {scope && draft?.attempted && canStartNew ? (
@@ -1182,7 +1231,7 @@ function CrewConversationView({
                   setNotice(null);
                 }}
               >
-                New message
+                <T>New message</T>
               </Button>
             ) : (
               <Tooltip>
@@ -1192,7 +1241,7 @@ function CrewConversationView({
                       type="submit"
                       size="icon-sm"
                       className=""
-                      aria-label={`Send to ${bot.name}`}
+                      aria-label={gt`Send to ${{ name: bot.name }}`}
                       disabled={
                         !connected ||
                         !scope ||
@@ -1206,7 +1255,7 @@ function CrewConversationView({
                 >
                   <ArrowUpIcon />
                 </TooltipTrigger>
-                <TooltipPopup>Send to {bot.name}</TooltipPopup>
+                <TooltipPopup>{gt`Send to ${{ name: bot.name }}`}</TooltipPopup>
               </Tooltip>
             )}
           </InputGroupAddon>
@@ -1215,8 +1264,7 @@ function CrewConversationView({
           <div className="space-y-1">
             <div className="flex items-center justify-between gap-2 text-2xs text-muted-foreground">
               <span>
-                ~{estimateCrewTokens(crewDraftBudgetText(draft)).toLocaleString()} tokens ·
-                1,000–2,000 suggested
+                {gt`~${{ count: estimateCrewTokens(crewDraftBudgetText(draft)).toLocaleString() }} tokens · 1,000–2,000 suggested`}
               </span>
               <Select
                 value={String(draft.contextTokenBudget ?? 2000)}
@@ -1227,7 +1275,7 @@ function CrewConversationView({
                       .updateDraftOptions(scope, { contextTokenBudget: Number(value) });
                 }}
               >
-                <SelectTrigger size="sm" aria-label="Message token budget" className="w-auto">
+                <SelectTrigger size="sm" aria-label={gt`Message token budget`} className="w-auto">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectPopup>
@@ -1248,7 +1296,7 @@ function CrewConversationView({
               <CollapsibleTrigger
                 render={<Button type="button" size="xs" variant="ghost-muted" className="group" />}
               >
-                Preview outgoing message
+                <T>Preview outgoing message</T>
                 <ChevronDownIcon className="size-3 group-data-panel-open:rotate-180" />
               </CollapsibleTrigger>
               <CollapsiblePanel>
@@ -1257,8 +1305,10 @@ function CrewConversationView({
                 </p>
                 {draft.automaticDelivery ? (
                   <p className="pt-1 text-2xs text-muted-foreground">
-                    A reply reference and routing instruction are added when sent. The estimate
-                    includes them; the full sent message is available in delivery details.
+                    <T>
+                      A reply reference and routing instruction are added when sent. The estimate
+                      includes them; the full sent message is available in delivery details.
+                    </T>
                   </p>
                 ) : null}
               </CollapsiblePanel>
@@ -1269,10 +1319,10 @@ function CrewConversationView({
           <div className="space-y-1">
             <p role="status" className="text-xs text-muted-foreground">
               {busy
-                ? "Sending…"
+                ? gt`Sending…`
                 : receipt
-                  ? crewHandoffStatus(receipt)
-                  : "Delivery unconfirmed. This message will not be resent."}
+                  ? crewHandoffStatus(receipt, messages)
+                  : gt`Delivery unconfirmed. This message will not be resent.`}
             </p>
             {receipt && canStopCrewDelivery(receipt) ? (
               <Button
@@ -1281,7 +1331,7 @@ function CrewConversationView({
                 variant="outline"
                 onClick={() => void stopAutomaticDelivery(receipt)}
               >
-                Stop automatic delivery
+                <T>Stop automatic delivery</T>
               </Button>
             ) : null}
             {receipt?.delegation?.delivery.error ? (
@@ -1291,12 +1341,12 @@ function CrewConversationView({
               <CollapsibleTrigger
                 render={<Button size="xs" variant="ghost-muted" className="group -ml-1" />}
               >
-                Delivery details
+                <T>Delivery details</T>
                 <ChevronDownIcon className="size-3 transition-transform group-data-panel-open:rotate-180" />
               </CollapsibleTrigger>
               <CollapsiblePanel>
                 <p className="select-all break-all py-1 text-xs text-muted-foreground">
-                  Receipt ID: {draft.nonce}
+                  {gt`Receipt ID: ${{ receipt: draft.nonce }}`}
                 </p>
                 <p className="max-h-64 overflow-auto whitespace-pre-wrap break-words rounded-md bg-muted/50 p-2 text-xs">
                   {receipt?.wireText ?? crewDraftPreview(draft)}
@@ -1306,8 +1356,10 @@ function CrewConversationView({
           </div>
         ) : (
           <p className="px-1 text-2xs text-muted-foreground">
-            Only your question and attached context are shared. File contents and full task history
-            are not included automatically.
+            <T>
+              Only your question and attached context are shared. File contents and full task
+              history are not included automatically.
+            </T>
           </p>
         )}
         {notice ? (

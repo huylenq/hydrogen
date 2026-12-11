@@ -1,3 +1,5 @@
+import { msg } from "gt-react";
+import { m } from "../../i18n/messages";
 import { useParams } from "@tanstack/react-router";
 import { scopeThreadRef, scopedThreadKey } from "@t3tools/client-runtime/environment";
 import {
@@ -38,8 +40,8 @@ export function ThreadRenameCommandHost() {
             const error = squashAtomCommandFailure(result);
             toastManager.add({
               type: "error",
-              title: "Failed to rename thread",
-              description: error instanceof Error ? error.message : "An error occurred.",
+              title: m(msg("Failed to rename thread")),
+              description: error instanceof Error ? error.message : m(msg("An error occurred.")),
             });
           }
         });

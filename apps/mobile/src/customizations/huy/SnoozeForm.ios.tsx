@@ -1,3 +1,4 @@
+import { msg, useGT, useMessages } from "gt-react-native";
 import {
   DatePicker,
   HStack,
@@ -29,16 +30,17 @@ import { useState } from "react";
 import { useAppearancePreferences } from "../../features/settings/appearance/AppearancePreferencesProvider";
 
 const modes = [
-  { value: "date", label: "Date and time" },
-  { value: "duration", label: "Duration" },
+  { value: "date", label: msg("Date and time") },
+  { value: "duration", label: msg("Duration") },
 ] as const;
 const units = [
-  { value: "minutes", label: "Minutes" },
-  { value: "hours", label: "Hours" },
-  { value: "days", label: "Days" },
+  { value: "minutes", label: msg("Minutes") },
+  { value: "hours", label: msg("Hours") },
+  { value: "days", label: msg("Days") },
 ] as const;
 
 export function useSnoozeForm() {
+  const gt = useGT();
   const [mode, setMode] = useState<CustomSnoozeInput["mode"]>("duration");
   const [date, setDate] = useState(() => new Date(Date.now() + 3_600_000));
   const amount = useNativeState("30");
@@ -58,7 +60,9 @@ export function useSnoozeForm() {
     const snoozedUntil = resolveCustomSnooze(input, new Date());
     if (!snoozedUntil) {
       setError(
-        mode === "date" ? "Choose a date and time in the future." : "Enter a positive duration.",
+        mode === "date"
+          ? gt`Choose a date and time in the future.`
+          : gt`Enter a positive duration.`,
       );
       return null;
     }
@@ -82,13 +86,15 @@ export function useSnoozeForm() {
 
 export function SnoozeFormFields({ form }: { form: ReturnType<typeof useSnoozeForm> }) {
   const { mode, setMode, date, amount, unit, setUnit, error, setError, colors, updateDate } = form;
+  const gt = useGT();
+  const messages = useMessages();
   return (
     <VStack
       spacing={16}
       modifiers={[padding({ all: 16 }), foregroundStyle(colors["--color-foreground"])]}
     >
       <Picker
-        label="Snooze mode"
+        label={gt`Snooze mode`}
         selection={mode}
         onSelectionChange={(value: CustomSnoozeInput["mode"]) => {
           setMode(value);
@@ -98,13 +104,13 @@ export function SnoozeFormFields({ form }: { form: ReturnType<typeof useSnoozeFo
       >
         {modes.map((option) => (
           <Text key={option.value} modifiers={[tag(option.value)]}>
-            {option.label}
+            {messages(option.label)}
           </Text>
         ))}
       </Picker>
       {mode === "date" ? (
         <DatePicker
-          title="Snooze until"
+          title={gt`Snooze until`}
           selection={date}
           displayedComponents={["date", "hourAndMinute"]}
           onDateChange={updateDate}
@@ -118,12 +124,12 @@ export function SnoozeFormFields({ form }: { form: ReturnType<typeof useSnoozeFo
         <HStack spacing={0}>
           <TextField
             text={amount}
-            placeholder="Duration amount"
+            placeholder={gt`Duration amount`}
             onTextChange={() => setError(null)}
             modifiers={[frame({ minWidth: 0, maxWidth: Infinity })]}
           />
           <Picker
-            label="Duration unit"
+            label={gt`Duration unit`}
             selection={unit}
             onSelectionChange={(value: typeof unit) => {
               setUnit(value);
@@ -141,7 +147,7 @@ export function SnoozeFormFields({ form }: { form: ReturnType<typeof useSnoozeFo
                 key={option.value}
                 modifiers={[tag(option.value), foregroundStyle(colors["--color-foreground"])]}
               >
-                {option.label}
+                {messages(option.label)}
               </Text>
             ))}
           </Picker>

@@ -1,3 +1,5 @@
+import { msg } from "gt-react";
+import { m } from "../i18n/messages";
 import { scopeThreadRef, scopedThreadKey } from "@t3tools/client-runtime/environment";
 import type { MessageId, RuntimeRequestId, ScopedThreadRef } from "@t3tools/contracts";
 import { useRouter } from "@tanstack/react-router";
@@ -153,9 +155,11 @@ export function useFlowAutoJump() {
             toastManager.add(
               stackedThreadToast({
                 type: "error",
-                title: "Could not open the next Flow thread",
+                title: m(msg("Could not open the next Flow thread")),
                 description:
-                  error instanceof Error ? error.message : "Try opening it from the Flow bar.",
+                  error instanceof Error
+                    ? error.message
+                    : m(msg("Try opening it from the Flow bar.")),
               }),
             );
           });

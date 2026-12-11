@@ -1,3 +1,4 @@
+import { GTProvider, getTranslationsSnapshot } from "gt-react";
 import { fakeTimers } from "../../../test/render";
 /* oxlint-disable t3code/require-disposable-render -- These fixtures reset synthetic globals and any mounted root together in teardown to exercise keyboard and focus lifetimes. */
 import { act } from "react";
@@ -74,12 +75,15 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 async function render(routeThreadKey = "env:open") {
+  await getTranslationsSnapshot("en");
   await act(() =>
     root.render(
-      <>
-        <ModalKeyboard hasThread={false} />
-        <ThreadRenameCommand threads={threads} routeThreadKey={routeThreadKey} rename={rename} />
-      </>,
+      <GTProvider locale="en">
+        <>
+          <ModalKeyboard hasThread={false} />
+          <ThreadRenameCommand threads={threads} routeThreadKey={routeThreadKey} rename={rename} />
+        </>
+      </GTProvider>,
     ),
   );
 }
@@ -152,11 +156,11 @@ it("renames the open thread from a conversation, and Escape cancels editing", as
   });
   await act(() =>
     root.render(
-      <>
+      <GTProvider locale="en">
         <main tabIndex={-1} data-modal-surface="conversation" />
         <ModalKeyboard hasThread />
         <ThreadRenameCommand threads={threads} routeThreadKey="env:open" rename={rename} />
-      </>,
+      </GTProvider>,
     ),
   );
   await act(() => host.querySelector("main")!.focus());

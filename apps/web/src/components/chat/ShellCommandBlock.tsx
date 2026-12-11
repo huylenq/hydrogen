@@ -92,7 +92,7 @@ export function ShellCommandBlock({ command }: { command: string }) {
       </div>
       <MessageCopyButton
         text={command}
-        label={gt("Copy original command")}
+        label={gt`Copy original command`}
         size="icon-xs"
         variant="ghost"
       />

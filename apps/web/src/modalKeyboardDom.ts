@@ -1,3 +1,5 @@
+import { msg } from "gt-react";
+import { m } from "./i18n/messages";
 import { runAppCommand } from "./appCommands";
 import { enterPanelContent } from "./customizations/huy/panelFocus";
 import {
@@ -110,7 +112,7 @@ export function flowSessionActionTarget(openThread: { key: string; title: string
   const focused = document.activeElement;
   const session = focused?.closest<HTMLElement>("[data-flow-session-key]");
   const key = session?.dataset.flowSessionKey;
-  if (key) return { key, title: session.dataset.flowSessionName ?? "Session" };
+  if (key) return { key, title: session.dataset.flowSessionName ?? m(msg("Session")) };
   // A grid root or the bench's +N control does not stand for the hidden route's thread.
   if (focused?.closest('[data-modal-surface="flow"], [data-modal-grid="working-sessions"]'))
     return null;

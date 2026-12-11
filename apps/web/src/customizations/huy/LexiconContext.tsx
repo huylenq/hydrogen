@@ -1,3 +1,4 @@
+import { T } from "gt-react";
 import { useState } from "react";
 import { ChevronRightIcon } from "lucide-react";
 import { Button } from "../../components/ui/button";
@@ -16,7 +17,7 @@ export function LexiconContext({ prompt }: { prompt: LexiconPrompt }) {
         onClick={() => setExpanded((value) => !value)}
       >
         <ChevronRightIcon className={expanded ? "rotate-90" : undefined} />
-        Lexicon context
+        <T>Lexicon context</T>
       </Button>
       {expanded ? (
         <div className="mt-2 text-xs text-muted-foreground">
@@ -25,7 +26,9 @@ export function LexiconContext({ prompt }: { prompt: LexiconPrompt }) {
           </pre>
           {prompt.attachments !== undefined ? (
             <div className="mt-3">
-              <p className="mb-1">Runtime attachments</p>
+              <p className="mb-1">
+                <T>Runtime attachments</T>
+              </p>
               <pre className="whitespace-pre-wrap break-words font-mono select-text">
                 {prompt.attachments}
               </pre>

@@ -1,3 +1,4 @@
+import { T, useGT } from "gt-react";
 import { scopeThreadRef, scopedThreadKey } from "@t3tools/client-runtime/environment";
 import { useEffect, useState, type ReactNode } from "react";
 import { useMatches, useNavigate, useParams } from "@tanstack/react-router";
@@ -28,6 +29,7 @@ import { useFlowOverviewTransition } from "../customizations/huy/flowOverviewTra
 
 /** Keep chat effects and editing shortcuts unmounted while watching the working bench. */
 export function FlowOverviewBoundary({ children }: { children: ReactNode }) {
+  const gt = useGT();
   const navigate = useNavigate();
   // State, not a ref: the region mounts after the grid, which must re-measure once it exists.
   const [snoozedRegion, setSnoozedRegion] = useState<HTMLElement | null>(null);
@@ -95,7 +97,7 @@ export function FlowOverviewBoundary({ children }: { children: ReactNode }) {
     <SidebarInset className="relative h-svh min-h-0 overflow-hidden md:h-dvh">
       {isElectron ? <WorkspacePageHeader electron className="absolute inset-x-0 top-0" /> : null}
       <main
-        aria-label="Working session previews"
+        aria-label={gt`Working session previews`}
         className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-6 outline-none"
         data-modal-grid="working-sessions"
         data-modal-surface="conversation"
@@ -105,7 +107,7 @@ export function FlowOverviewBoundary({ children }: { children: ReactNode }) {
           <div className="flex w-full flex-1 items-center justify-center">
             {entries.length === 0 ? (
               <p className="py-16 text-center text-sm text-muted-foreground">
-                No sessions are working right now.
+                <T>No sessions are working right now.</T>
               </p>
             ) : (
               <WorkingSessionGrid reserveBelow={snoozedRegion}>

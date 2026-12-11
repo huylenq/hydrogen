@@ -1,3 +1,4 @@
+import { msg, useGT, useMessages } from "gt-react";
 import { serverEnvironment } from "../state/server";
 import {
   scopeProjectRef,
@@ -31,7 +32,7 @@ import {
   stripIconRedundantModelPrefix,
 } from "./chat/providerIconUtils";
 import { buildThreadRouteParams } from "../threadRoutes";
-import type { FlowAttentionEntry, FlowBenchEntry } from "./Flow.logic";
+import { FLOW_STATUS_MESSAGES, type FlowAttentionEntry, type FlowBenchEntry } from "./Flow.logic";
 import { FLOW_STATUS_CLASS } from "./FlowBar";
 import { ProjectFavicon } from "./ProjectFavicon";
 import {
@@ -61,7 +62,7 @@ const BACKGROUND_WORK_ICON = {
   background_task: "zap",
 } as const satisfies Record<OrchestrationV2PendingBackgroundTask["kind"], WorkEntryIconName>;
 
-const THINKING_STATUS: LiveStatus = { label: "Thinking", iconName: "brain", sweeping: true };
+const THINKING_STATUS: LiveStatus = { label: msg("Thinking"), iconName: "brain", sweeping: true };
 
 /**
  * Work a finished turn left running, titled as in the chat's composer banner; only work that will
@@ -129,6 +130,8 @@ export const FlowSessionPreview = memo(function FlowSessionPreview({
 }: {
   entry: FlowAttentionEntry | FlowBenchEntry;
 }) {
+  const gt = useGT();
+  const translate = useMessages();
   const { thread } = entry;
   const { resolvedTheme } = useTheme();
   const navigate = useNavigate();
@@ -257,7 +260,11 @@ export const FlowSessionPreview = memo(function FlowSessionPreview({
         tabIndex={0}
         data-modal-item=""
         data-modal-key={scopedThreadKey(ref)}
-        aria-label={`Open ${thread.title}${important ? " · Important" : ""}`}
+        aria-label={
+          important
+            ? gt`Open ${{ title: thread.title }} · Important`
+            : gt`Open ${{ title: thread.title }}`
+        }
         onClick={(event) => {
           if (window.getSelection()?.isCollapsed === false) return;
           // Markdown links and code-block controls keep their own action.
@@ -299,14 +306,14 @@ export const FlowSessionPreview = memo(function FlowSessionPreview({
                 <span
                   className={cn("shrink-0 text-xs font-medium", FLOW_STATUS_CLASS[entry.status])}
                 >
-                  {entry.status}
+                  {translate(FLOW_STATUS_MESSAGES[entry.status])}
                 </span>
               ) : null}
             </div>
             <p className="flex min-w-0 items-center gap-3 text-xs text-muted-foreground">
               <span className="min-w-0 shrink truncate">
                 {environments.length > 1 ? `${environment?.label ?? "Unknown environment"} · ` : ""}
-                {project?.title ?? "Unknown project"}
+                {project?.title ?? gt`Unknown project`}
               </span>
               <span className="ml-auto flex min-w-0 shrink-[2] items-center gap-1">
                 {providerEntry ? (
@@ -325,7 +332,7 @@ export const FlowSessionPreview = memo(function FlowSessionPreview({
                       ["reasoningEffort", "effort", "reasoning", "variant"].includes(option.id),
                     )?.value ?? "Default effort",
                   )}
-                  {disconnected ? " · Disconnected" : ""}
+                  {disconnected ? gt` · Disconnected` : ""}
                 </span>
               </span>
             </p>
@@ -370,10 +377,10 @@ export const FlowSessionPreview = memo(function FlowSessionPreview({
             {!prompt && messages.length === 0 && activities.length === 0 && !liveStatus ? (
               <p className="text-xs text-muted-foreground">
                 {disconnected
-                  ? "Waiting for connection…"
+                  ? gt`Waiting for connection…`
                   : loaded
-                    ? "Waiting for agent activity…"
-                    : "Loading session…"}
+                    ? gt`Waiting for agent activity…`
+                    : gt`Loading session…`}
               </p>
             ) : null}
           </div>
@@ -391,7 +398,14 @@ export const FlowSessionPreview = memo(function FlowSessionPreview({
                 ))}
                 {liveStatus ? (
                   <li>
-                    <LiveStatusPreview {...liveStatus} />
+                    <LiveStatusPreview
+                      {...liveStatus}
+                      label={
+                        liveStatus === THINKING_STATUS
+                          ? translate(THINKING_STATUS.label)
+                          : liveStatus.label
+                      }
+                    />
                   </li>
                 ) : null}
               </ul>

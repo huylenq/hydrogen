@@ -148,6 +148,7 @@ beforeEach(() => {
       deletedAt: null,
       workflowRun: null,
       source: {} as EnvironmentThreadShell["source"],
+      handoff: null,
     },
   ];
 });

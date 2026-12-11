@@ -1,3 +1,4 @@
+import { msg, useGT, useMessages } from "gt-react";
 import { describeModalCommand } from "../modalKeyboardCommands";
 import { useAtomValue } from "@effect/atom-react";
 import {
@@ -58,11 +59,11 @@ import {
 } from "../customizations/huy/sessionImportance";
 
 const GROUP_LABELS: Record<string, string> = {
-  g: "Go",
-  w: "Workspace",
-  t: "Thread actions",
-  f: "Find",
-  y: "Copy",
+  g: msg("Go"),
+  w: msg("Workspace"),
+  t: msg("Thread actions"),
+  f: msg("Find"),
+  y: msg("Copy"),
 };
 const keyLabel = (key: string) => (key === " " ? "Space" : key);
 
@@ -88,6 +89,8 @@ export function ModalKeyboard({
   const importantKeys = useSessionImportanceStore((state) => state.keys);
   const [hintPrefix, setHintPrefix] = useState<readonly string[] | null>(null);
 
+  const gt = useGT();
+  const messages = useMessages();
   const sessionTarget = () =>
     flowSessionActionTarget(
       openThreadKey && state.threadContext?.isServer
@@ -535,7 +538,7 @@ export function ModalKeyboard({
     const key = state.help ? binding.keys.map(keyLabel).join(" ") : keyLabel(rest[0] ?? "");
     const description = isDiffVimCommand(binding.command)
       ? {
-          label: binding.label,
+          label: messages(binding.label),
           reason:
             diffHost?.available(binding.command) === false ? "Select lines with v first" : null,
         }
@@ -543,8 +546,8 @@ export function ModalKeyboard({
     groups.set(key, {
       label:
         !state.help && rest.length > 1
-          ? (GROUP_LABELS[rest[0] ?? ""] ?? "Commands")
-          : description.label,
+          ? messages(GROUP_LABELS[rest[0] ?? ""] ?? msg("Commands"))
+          : messages(description.label),
       reason: !state.help && rest.length > 1 ? null : description.reason,
       matching: state.pending.every((part, index) => binding.keys[index] === part),
     });
@@ -572,24 +575,24 @@ export function ModalKeyboard({
           <div
             className="pointer-events-auto mb-2 max-h-[60vh] w-[min(34rem,90vw)] overflow-y-auto rounded-xl border bg-popover p-4 text-popover-foreground shadow-lg"
             role="region"
-            aria-label="Modal keyboard help"
+            aria-label={gt`Modal keyboard help`}
           >
             <div className="mb-3 flex justify-between text-sm font-medium">
               <span>
-                {state.help ? "Keyboard reference" : state.pending.map(keyLabel).join(" → ")}
+                {state.help ? gt`Keyboard reference` : state.pending.map(keyLabel).join(" → ")}
               </span>
               <button
                 type="button"
                 className="text-muted-foreground"
                 onClick={state.help ? closeModalHelp : clearModalSequence}
-                aria-label="Close keyboard help"
+                aria-label={gt`Close keyboard help`}
               >
-                Esc to cancel
+                {gt`Esc to cancel`}
               </button>
             </div>
             {state.threadContext && hasThread ? (
               <p className="mb-3 break-words text-xs text-muted-foreground">
-                Thread actions target: {state.threadContext.title}
+                {gt`Thread actions target: ${{ title: state.threadContext.title }}`}
               </p>
             ) : null}
             <div className="grid grid-cols-2 gap-x-5 gap-y-2 text-xs">
@@ -612,9 +615,7 @@ export function ModalKeyboard({
             </div>
             {state.help ? (
               <p className="mt-3 text-xs text-muted-foreground">
-                {shortcutLabelForCommand(keybindings, "keyboard.normal")} returns control from the
-                terminal. Shortcuts stay active while this reference is open. Text fields keep
-                native editing.
+                {gt`${{ shortcut: shortcutLabelForCommand(keybindings, "keyboard.normal") }} returns control from the terminal. Shortcuts stay active while this reference is open. Text fields keep native editing.`}
               </p>
             ) : null}
           </div>

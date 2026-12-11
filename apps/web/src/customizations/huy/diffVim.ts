@@ -1,3 +1,4 @@
+import { msg } from "gt-react";
 import {
   layerModalBindings,
   MODAL_COMMANDS,
@@ -13,67 +14,87 @@ import { showModalFeedback } from "~/modalKeyboardStore";
  * keep working while the diff has focus.
  */
 export const DIFF_VIM_BINDINGS = [
-  { keys: ["j"], command: "diff.next", label: "Next line", repeatable: true },
-  { keys: ["k"], command: "diff.previous", label: "Previous line", repeatable: true },
-  { keys: ["g", "g"], command: "diff.first", label: "First file" },
-  { keys: ["G"], command: "diff.last", label: "Last line" },
-  { keys: ["Ctrl+j"], command: "diff.section.next", label: "Next file or hunk", repeatable: true },
+  { keys: ["j"], command: "diff.next", label: msg("Next line"), repeatable: true },
+  { keys: ["k"], command: "diff.previous", label: msg("Previous line"), repeatable: true },
+  { keys: ["g", "g"], command: "diff.first", label: msg("First file") },
+  { keys: ["G"], command: "diff.last", label: msg("Last line") },
+  {
+    keys: ["Ctrl+j"],
+    command: "diff.section.next",
+    label: msg("Next file or hunk"),
+    repeatable: true,
+  },
   {
     keys: ["Ctrl+k"],
     command: "diff.section.previous",
-    label: "Previous file or hunk",
+    label: msg("Previous file or hunk"),
     repeatable: true,
   },
-  { keys: ["]"], command: "diff.sibling.next", label: "Next hunk / file", repeatable: true },
+  { keys: ["]"], command: "diff.sibling.next", label: msg("Next hunk / file"), repeatable: true },
   {
     keys: ["["],
     command: "diff.sibling.previous",
-    label: "Previous hunk / file",
+    label: msg("Previous hunk / file"),
     repeatable: true,
   },
-  { keys: ["^"], command: "diff.parent", label: "File header" },
-  { keys: ["g", "h"], command: "diff.parent", label: "File header" },
-  { keys: ["h"], command: "diff.left", label: "Old side / file header / collapse" },
-  { keys: ["l"], command: "diff.right", label: "New side / expand / enter file" },
-  { keys: ["ArrowLeft"], command: "diff.left", label: "Old side / file header / collapse" },
-  { keys: ["ArrowRight"], command: "diff.right", label: "New side / expand / enter file" },
-  { keys: [" "], command: "diff.page.down", label: "Scroll a page down", repeatable: true },
-  { keys: ["Shift+Space"], command: "diff.page.up", label: "Scroll a page up", repeatable: true },
-  { keys: ["Ctrl+f"], command: "diff.page.down", label: "Scroll a page down", repeatable: true },
-  { keys: ["Ctrl+b"], command: "diff.page.up", label: "Scroll a page up", repeatable: true },
+  { keys: ["^"], command: "diff.parent", label: msg("File header") },
+  { keys: ["g", "h"], command: "diff.parent", label: msg("File header") },
+  { keys: ["h"], command: "diff.left", label: msg("Old side / file header / collapse") },
+  { keys: ["l"], command: "diff.right", label: msg("New side / expand / enter file") },
+  { keys: ["ArrowLeft"], command: "diff.left", label: msg("Old side / file header / collapse") },
+  { keys: ["ArrowRight"], command: "diff.right", label: msg("New side / expand / enter file") },
+  { keys: [" "], command: "diff.page.down", label: msg("Scroll a page down"), repeatable: true },
+  {
+    keys: ["Shift+Space"],
+    command: "diff.page.up",
+    label: msg("Scroll a page up"),
+    repeatable: true,
+  },
+  {
+    keys: ["Ctrl+f"],
+    command: "diff.page.down",
+    label: msg("Scroll a page down"),
+    repeatable: true,
+  },
+  { keys: ["Ctrl+b"], command: "diff.page.up", label: msg("Scroll a page up"), repeatable: true },
   {
     keys: ["Ctrl+d"],
     command: "diff.half.down",
-    label: "Scroll half a page down",
+    label: msg("Scroll half a page down"),
     repeatable: true,
   },
-  { keys: ["Ctrl+u"], command: "diff.half.up", label: "Scroll half a page up", repeatable: true },
-  { keys: ["Tab"], command: "diff.fold.toggle", label: "Collapse / expand file" },
-  { keys: ["Shift+Tab"], command: "diff.fold.all", label: "Collapse / expand all files" },
+  {
+    keys: ["Ctrl+u"],
+    command: "diff.half.up",
+    label: msg("Scroll half a page up"),
+    repeatable: true,
+  },
+  { keys: ["Tab"], command: "diff.fold.toggle", label: msg("Collapse / expand file") },
+  { keys: ["Shift+Tab"], command: "diff.fold.all", label: msg("Collapse / expand all files") },
   // magit's section levels: digits act on the cursor's file, Alt+digits on every file. Pierre
   // cannot fold single hunks, so a diff has two levels: file headers, then everything.
-  { keys: ["1"], command: "diff.level.hide", label: "This file: header only" },
-  { keys: ["2"], command: "diff.level.show", label: "This file: show all" },
-  { keys: ["Alt+1"], command: "diff.level.files", label: "All files: headers only" },
-  { keys: ["Alt+2"], command: "diff.level.all", label: "All files: show all" },
-  { keys: ["z", "t"], command: "diff.view.top", label: "Scroll line to top" },
-  { keys: ["z", "z"], command: "diff.view.center", label: "Scroll line to center" },
-  { keys: ["z", "b"], command: "diff.view.bottom", label: "Scroll line to bottom" },
-  { keys: ["+"], command: "diff.context.more", label: "More context in this file" },
-  { keys: ["v"], command: "diff.visual", label: "Select lines" },
-  { keys: ["V"], command: "diff.visual", label: "Select lines" },
+  { keys: ["1"], command: "diff.level.hide", label: msg("This file: header only") },
+  { keys: ["2"], command: "diff.level.show", label: msg("This file: show all") },
+  { keys: ["Alt+1"], command: "diff.level.files", label: msg("All files: headers only") },
+  { keys: ["Alt+2"], command: "diff.level.all", label: msg("All files: show all") },
+  { keys: ["z", "t"], command: "diff.view.top", label: msg("Scroll line to top") },
+  { keys: ["z", "z"], command: "diff.view.center", label: msg("Scroll line to center") },
+  { keys: ["z", "b"], command: "diff.view.bottom", label: msg("Scroll line to bottom") },
+  { keys: ["+"], command: "diff.context.more", label: msg("More context in this file") },
+  { keys: ["v"], command: "diff.visual", label: msg("Select lines") },
+  { keys: ["V"], command: "diff.visual", label: msg("Select lines") },
   // Available only while selecting, so `y y` and `y s` stay reachable otherwise.
-  { keys: ["y"], command: "diff.yank.selection", label: "Copy selected lines" },
-  { keys: ["y", "y"], command: "diff.yank.line", label: "Copy line" },
-  { keys: ["y", "s"], command: "diff.yank.section", label: "Copy hunk / file path" },
-  { keys: ["c"], command: "diff.comment", label: "Comment on line or selection" },
-  { keys: ["/"], command: "diff.search", label: "Search diff" },
-  { keys: ["n"], command: "diff.search.next", label: "Next match", repeatable: true },
-  { keys: ["N"], command: "diff.search.previous", label: "Previous match", repeatable: true },
-  { keys: ["Enter"], command: "diff.visit", label: "Open file at line" },
-  { keys: ["g", "r"], command: "diff.refresh", label: "Refresh diff" },
-  { keys: ["?"], command: "diff.help", label: "Show diff keys" },
-  { keys: ["Escape"], command: "diff.escape", label: "End selection / focus conversation" },
+  { keys: ["y"], command: "diff.yank.selection", label: msg("Copy selected lines") },
+  { keys: ["y", "y"], command: "diff.yank.line", label: msg("Copy line") },
+  { keys: ["y", "s"], command: "diff.yank.section", label: msg("Copy hunk / file path") },
+  { keys: ["c"], command: "diff.comment", label: msg("Comment on line or selection") },
+  { keys: ["/"], command: "diff.search", label: msg("Search diff") },
+  { keys: ["n"], command: "diff.search.next", label: msg("Next match"), repeatable: true },
+  { keys: ["N"], command: "diff.search.previous", label: msg("Previous match"), repeatable: true },
+  { keys: ["Enter"], command: "diff.visit", label: msg("Open file at line") },
+  { keys: ["g", "r"], command: "diff.refresh", label: msg("Refresh diff") },
+  { keys: ["?"], command: "diff.help", label: msg("Show diff keys") },
+  { keys: ["Escape"], command: "diff.escape", label: msg("End selection / focus conversation") },
 ] as const satisfies readonly ModalBinding[];
 
 export type DiffVimCommand = (typeof DIFF_VIM_BINDINGS)[number]["command"];
@@ -84,7 +105,7 @@ export const DIFF_VIM_CHEATSHEET: ReadonlyArray<{
   commands: readonly DiffVimCommand[];
 }> = [
   {
-    title: "Move",
+    title: msg("Move"),
     commands: [
       "diff.next",
       "diff.previous",
@@ -100,7 +121,7 @@ export const DIFF_VIM_CHEATSHEET: ReadonlyArray<{
     ],
   },
   {
-    title: "Scroll",
+    title: msg("Scroll"),
     commands: [
       "diff.page.down",
       "diff.page.up",
@@ -112,7 +133,7 @@ export const DIFF_VIM_CHEATSHEET: ReadonlyArray<{
     ],
   },
   {
-    title: "Fold",
+    title: msg("Fold"),
     commands: [
       "diff.fold.toggle",
       "diff.fold.all",
@@ -123,9 +144,9 @@ export const DIFF_VIM_CHEATSHEET: ReadonlyArray<{
       "diff.context.more",
     ],
   },
-  { title: "Search", commands: ["diff.search", "diff.search.next", "diff.search.previous"] },
+  { title: msg("Search"), commands: ["diff.search", "diff.search.next", "diff.search.previous"] },
   {
-    title: "Select, copy, comment",
+    title: msg("Select, copy, comment"),
     commands: [
       "diff.visual",
       "diff.yank.selection",
@@ -134,7 +155,7 @@ export const DIFF_VIM_CHEATSHEET: ReadonlyArray<{
       "diff.comment",
     ],
   },
-  { title: "Other", commands: ["diff.visit", "diff.refresh", "diff.help", "diff.escape"] },
+  { title: msg("Other"), commands: ["diff.visit", "diff.refresh", "diff.help", "diff.escape"] },
 ];
 
 /** A command's key sequences as the cheatsheet shows them. */
