@@ -66,34 +66,54 @@ it("wakes a Flow snoozed chip absent from the collapsed sidebar without opening 
   expect(snooze).not.toHaveBeenCalled();
 });
 
-it.each(["approval", "input", "queued", "unsupported"])(
-  "keeps the %s snooze restriction for focused sessions",
-  (blocked) => {
-    const blockedThread = {
-      ...thread,
-      hasPendingApprovals: blocked === "approval",
-      hasPendingUserInput: blocked === "input",
-      ...(blocked === "queued" ? { latestUserMessageAt: "2026-10-14T03:00:00.000Z" } : {}),
-    };
-    const snooze = vi.fn();
-    const wake = vi.fn();
-    const run = createThreadSnoozeCommand({
-      readTarget: () => ({ thread: blockedThread, ref }),
-      supportsSnooze: () => blocked !== "unsupported",
-      snooze,
-      unsnooze: wake,
-    });
-    expect(run("thread.snooze")).toBe(true);
-    expect(requestCustomSnooze).not.toHaveBeenCalled();
-    expect(snooze).not.toHaveBeenCalled();
-    expect(wake).not.toHaveBeenCalled();
-    expect(useModalKeyboardStore.getState().feedback).toBe(
-      blocked === "unsupported"
-        ? "This environment does not support snoozing"
-        : "This thread cannot be snoozed in its current state",
-    );
+it("snoozes the selected thread when its own question is waiting for the user", async () => {
+  const choice = { snoozedUntil: "2026-10-14T03:30:00.000Z" };
+  vi.mocked(requestCustomSnooze).mockResolvedValueOnce(choice);
+  const snooze = vi.fn();
+  const wake = vi.fn();
+  const run = createThreadSnoozeCommand({
+    readTarget: () => ({ thread: { ...thread, hasPendingUserInput: true }, ref }),
+    supportsSnooze: () => true,
+    snooze,
+    unsnooze: wake,
+  });
+  expect(run("thread.snooze")).toBe(true);
+  expect(requestCustomSnooze).toHaveBeenCalledExactlyOnceWith(true);
+  await vi.mocked(requestCustomSnooze).mock.results[0]!.value;
+  expect(snooze).toHaveBeenCalledExactlyOnceWith(ref, choice);
+  expect(wake).not.toHaveBeenCalled();
+  expect(useModalKeyboardStore.getState().feedback).toBeNull();
+});
+
+it.each([
+  { reason: "approval", state: { hasPendingApprovals: true } },
+  {
+    reason: "approval alongside a user question",
+    state: { hasPendingApprovals: true, hasPendingUserInput: true },
   },
-);
+  { reason: "subagent approval", state: { pendingSubagentRequest: "approval" } },
+  { reason: "subagent question", state: { pendingSubagentRequest: "user_input" } },
+  { reason: "queued", state: { latestUserMessageAt: "2026-10-14T03:00:00.000Z" } },
+  { reason: "unsupported", state: {} },
+] as const)("keeps the $reason snooze restriction for focused sessions", ({ reason, state }) => {
+  const snooze = vi.fn();
+  const wake = vi.fn();
+  const run = createThreadSnoozeCommand({
+    readTarget: () => ({ thread: { ...thread, ...state }, ref }),
+    supportsSnooze: () => reason !== "unsupported",
+    snooze,
+    unsnooze: wake,
+  });
+  expect(run("thread.snooze")).toBe(true);
+  expect(requestCustomSnooze).not.toHaveBeenCalled();
+  expect(snooze).not.toHaveBeenCalled();
+  expect(wake).not.toHaveBeenCalled();
+  expect(useModalKeyboardStore.getState().feedback).toBe(
+    reason === "unsupported"
+      ? "This environment does not support snoozing"
+      : "This thread cannot be snoozed in its current state",
+  );
+});
 
 it("cancelling the snooze dialog leaves the session unchanged", async () => {
   const snooze = vi.fn();
