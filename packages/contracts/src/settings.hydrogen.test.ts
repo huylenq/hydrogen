@@ -7,13 +7,19 @@ import {
   ServerSettingsPatch,
 } from "./settings.ts";
 
+const decodeServerSettings = Schema.decodeSync(ServerSettings);
+const encodeServerSettings = Schema.encodeSync(ServerSettings);
+const decodeServerSettingsPatch = Schema.decodeSync(ServerSettingsPatch);
+const decodeClientSettings = Schema.decodeSync(ClientSettingsSchema);
+const decodeClientSettingsPatch = Schema.decodeUnknownSync(ClientSettingsPatch);
+
 describe("legacy server settings", () => {
   it("ignores the retired Crew preference and preserves disabled browser access", () => {
     const old = { enableAgentBrowserAccess: false, enableAgentCrewAccess: true };
-    const settings = Schema.decodeSync(ServerSettings)(old);
+    const settings = decodeServerSettings(old);
     expect(settings.enableAgentBrowserAccess).toBe(false);
-    expect(Schema.encodeSync(ServerSettings)(settings)).not.toHaveProperty("enableAgentCrewAccess");
-    expect(Schema.decodeSync(ServerSettingsPatch)(old)).toEqual({
+    expect(encodeServerSettings(settings)).not.toHaveProperty("enableAgentCrewAccess");
+    expect(decodeServerSettingsPatch(old)).toEqual({
       enableAgentBrowserAccess: false,
     });
   });
@@ -21,12 +27,10 @@ describe("legacy server settings", () => {
 
 describe("ClientSettings modal keyboard", () => {
   it("is opt-in and accepts a client-local toggle", () => {
-    expect(Schema.decodeSync(ClientSettingsSchema)({}).modalKeyboardEnabled).toBe(false);
-    expect(
-      Schema.decodeSync(ClientSettingsPatch)({ modalKeyboardEnabled: true }).modalKeyboardEnabled,
-    ).toBe(true);
-    expect(() =>
-      Schema.decodeUnknownSync(ClientSettingsPatch)({ modalKeyboardEnabled: "vim" }),
-    ).toThrow();
+    expect(decodeClientSettings({}).modalKeyboardEnabled).toBe(false);
+    expect(decodeClientSettingsPatch({ modalKeyboardEnabled: true }).modalKeyboardEnabled).toBe(
+      true,
+    );
+    expect(() => decodeClientSettingsPatch({ modalKeyboardEnabled: "vim" })).toThrow();
   });
 });
