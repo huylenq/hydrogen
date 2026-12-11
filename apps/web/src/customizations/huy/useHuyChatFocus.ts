@@ -1,7 +1,6 @@
 import { useEffect, useLayoutEffect } from "react";
 import { shouldRefocusComposerOnWindowFocus } from "../../components/ChatView.logic";
 import { useLocation } from "@tanstack/react-router";
-import { useFocusComposerOnThreadOpen } from "../../components/chat/useFocusComposerOnThreadOpen";
 import type { ScopedThreadRef, ThreadId } from "@t3tools/contracts";
 import { useSidebar } from "../../components/ui/sidebar";
 import { getClientSettings } from "../../hooks/useSettings";
@@ -92,14 +91,7 @@ export function useHuyChatFocus({
   });
 }
 
-export function useThreadEntryFocus(
-  threadId: ThreadId | undefined,
-  threadRef: ScopedThreadRef | null,
-  root: HTMLElement | null,
-  embedded: boolean,
-  terminalOpen: boolean,
-  focusComposer: () => void,
-) {
+export function useComposerEntryFocusEnabled(threadId: ThreadId | undefined, embedded: boolean) {
   const arrivedByFlowJump = useLocation({
     select: (location) => location.state.flowAutoJump === true,
   });
@@ -109,13 +101,7 @@ export function useThreadEntryFocus(
     if (getClientSettings().modalKeyboardEnabled) requestModalFocus("conversation");
     else if (arrivedByFlowJump) focusModalSurface("conversation");
   }, [threadId, arrivedByFlowJump, embedded]);
-  useFocusComposerOnThreadOpen(
-    threadRef,
-    root,
-    !embedded && !arrivedByFlowJump && !getClientSettings().modalKeyboardEnabled,
-    terminalOpen,
-    focusComposer,
-  );
+  return !embedded && !arrivedByFlowJump && !getClientSettings().modalKeyboardEnabled;
 }
 
 export function canRestoreComposerWindowFocus(

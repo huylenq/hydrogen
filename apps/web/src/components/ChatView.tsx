@@ -1,13 +1,13 @@
 import type { ComposerDispatchMode } from "@t3tools/client-runtime/state/composer-dispatch";
 import type { ComposerSubmissionIntent } from "../composer-logic";
 import { useHuyChatIntegration } from "../customizations/huy/useHuyChatIntegration";
-import { useRightPanelSheet } from "../customizations/huy/useHuyWorkspaceGeometry";
+import { useNarrowWorkspace } from "../customizations/huy/useHuyWorkspaceGeometry";
 import { HuyChatHeader } from "../customizations/huy/HuyFlowHeader";
 import { ModalKeyboard } from "./ModalKeyboard";
 import {
   canRestoreComposerWindowFocus,
   useHuyChatFocus,
-  useThreadEntryFocus,
+  useComposerEntryFocusEnabled,
 } from "../customizations/huy/useHuyChatFocus";
 import { useHydrogenChatShortcuts } from "../customizations/huy/useChatCommands";
 import { requestCommitDialog } from "../customizations/huy/commitDialogRequest";
@@ -27,6 +27,7 @@ import { resolveNewThreadModelSelection } from "@t3tools/shared/usageLimits";
 import { queuedRunEditBlockedReason } from "@t3tools/client-runtime/queued-run-edit";
 import { ScrollToEndButton, WorkspaceFileDropOverlay } from "./chat/TimelineOverlays";
 import { usePasteToFocusComposer } from "./chat/usePasteToFocusComposer";
+import { useFocusComposerOnThreadOpen } from "./chat/useFocusComposerOnThreadOpen";
 import { configuredHostedAppUrl } from "../hostedPairing";
 import {
   announcedRun,
@@ -213,6 +214,7 @@ import { copyThreadReference } from "../lib/copyThreadReference";
 import { subscribeSnapShotComposerFocus } from "../lib/desktopSnapShot";
 import { useMediaQuery } from "../hooks/useMediaQuery";
 import { FileMetadataThreadProvider } from "../hooks/FileMetadataThreadProvider";
+import { RIGHT_PANEL_INLINE_LAYOUT_MEDIA_QUERY } from "../rightPanelLayout";
 import { PopoverCreateHandle } from "./ui/popover";
 import {
   selectActiveRightPanel,
@@ -892,12 +894,12 @@ export default function ChatView(props: ChatViewProps) {
     window.addEventListener("dragend", clearWorkspaceFileDrag);
     return () => window.removeEventListener("dragend", clearWorkspaceFileDrag);
   }, [isWorkspaceFileDragActive]);
+  const prefersPlanSidebarSheet = useMediaQuery(RIGHT_PANEL_INLINE_LAYOUT_MEDIA_QUERY);
   const isMobileViewport = useMediaQuery("max-sm");
   // Focusing the composer without a tap raises the on-screen keyboard on touch devices.
   const isCoarsePointer = useMediaQuery({ pointer: "coarse" });
   const [workspaceLayoutElement, setWorkspaceLayoutElement] = useState<HTMLDivElement | null>(null);
   const threadPanelPopoverAnchorRef = useRef<HTMLElement | null>(null);
-  const prefersPlanSidebarSheet = useRightPanelSheet(workspaceLayoutElement);
   const [terminalUiLaunchContext, setTerminalUiLaunchContext] =
     useState<TerminalLaunchContext | null>(null);
   // Overrides chosen before a server thread's first turn; they belong to that thread only.
@@ -1286,7 +1288,9 @@ export default function ChatView(props: ChatViewProps) {
   const rightPanelState = useRightPanelStore((state) =>
     selectThreadRightPanelState(state.byThreadKey, activeThreadRef),
   );
-  const shouldUsePlanSidebarSheet = prefersPlanSidebarSheet && rightPanelState.maximized !== true;
+  const narrowWorkspace = useNarrowWorkspace(workspaceLayoutElement);
+  const shouldUsePlanSidebarSheet =
+    (prefersPlanSidebarSheet || narrowWorkspace) && rightPanelState.maximized !== true;
   const activeRightPanelSurface = useRightPanelStore((state) =>
     selectActiveRightPanelSurface(state.byThreadKey, activeThreadRef),
   );
@@ -2476,11 +2480,11 @@ export default function ChatView(props: ChatViewProps) {
     setTimelineAnchor,
   });
 
-  useThreadEntryFocus(
-    activeThread?.id,
+  const composerEntryFocusEnabled = useComposerEntryFocusEnabled(activeThread?.id, embedded);
+  useFocusComposerOnThreadOpen(
     activeThreadRef,
     workspaceLayoutElement,
-    embedded,
+    composerEntryFocusEnabled,
     terminalUiState.terminalOpen,
     isCoarsePointer ? ignoreComposerFocus : focusComposerStable,
   );
@@ -2777,6 +2781,36 @@ export default function ChatView(props: ChatViewProps) {
       if (activeThreadRef) useRightPanelStore.getState().setMaximized(activeThreadRef, false);
     },
   });
+
+  useHuyChatIntegration(
+    {
+      title: activeThread?.title ?? gt`New thread`,
+      isServer: isServerThread,
+      isGitRepo,
+      hasProject: activeProject != null,
+      canPin: serverConfig !== null,
+      pinned: activeThreadShell?.pinnedAt != null,
+      canSettle: serverConfig !== null,
+      settled: activeThreadShell?.settledOverride === "settled",
+      rightOpen: rightPanelOpen,
+      maximized: rightPanelMaximized,
+      canMaximize: canMaximizeRightPanel,
+      terminalOpen: terminalUiState.terminalOpen,
+      question: !activePendingUserInput
+        ? "none"
+        : activePendingIsResponding
+          ? "responding"
+          : "ready",
+    },
+    {
+      threadKey: activeThreadKey,
+      getList: () => legendListRef.current,
+      beforeScroll: releaseTimelineForNavigation,
+      composerTop: () => composerOverlayElement?.getBoundingClientRect().top ?? null,
+      cite: citeAssistantTextStable,
+    },
+    !embedded,
+  );
 
   const pullRequestSurfaceAvailable = supportsPullRequests && pullRequestPanelTarget !== null;
   const {
@@ -3101,36 +3135,6 @@ export default function ChatView(props: ChatViewProps) {
   ) {
     setTerminalUiLaunchContext(null);
   }
-
-  useHuyChatIntegration(
-    {
-      title: activeThread?.title ?? gt`New thread`,
-      isServer: isServerThread,
-      isGitRepo,
-      hasProject: activeProject != null,
-      canPin: serverConfig !== null,
-      pinned: activeThreadShell?.pinnedAt != null,
-      canSettle: serverConfig !== null,
-      settled: activeThreadShell?.settledOverride === "settled",
-      rightOpen: rightPanelOpen,
-      maximized: rightPanelMaximized,
-      canMaximize: canMaximizeRightPanel,
-      terminalOpen: terminalUiState.terminalOpen,
-      question: !activePendingUserInput
-        ? "none"
-        : activePendingIsResponding
-          ? "responding"
-          : "ready",
-    },
-    {
-      threadKey: activeThreadKey,
-      getList: () => legendListRef.current,
-      beforeScroll: releaseTimelineForNavigation,
-      composerTop: () => composerOverlayElement?.getBoundingClientRect().top ?? null,
-      cite: citeAssistantTextStable,
-    },
-    !embedded,
-  );
 
   const getShortcutContext = (eventTarget: EventTarget | null = document.activeElement) => ({
     terminalFocus: getTerminalFocusOwner() !== null,
