@@ -1,7 +1,5 @@
 import { overlayModeForCommand } from "./CommandPalette.logic";
-import { GrokBotIcon } from "./GrokBotIcon";
 import { restoreModalReturnFocus } from "../modalKeyboardDom";
-import { useCrewStore } from "../crewStore";
 
 import { registerAppCommands } from "../appCommands";
 import { getClientSettings } from "../hooks/useSettings";
@@ -1590,35 +1588,6 @@ function OpenCommandPaletteDialog(props: {
       icon: <SquarePenIcon className={ITEM_ICON_CLASS} />,
       addonIcon: <SquarePenIcon className={ADDON_ICON_CLASS} />,
       groups: [{ value: NEW_THREAD_IN_GROUP, label: gt`Projects`, items: projectThreadItems }],
-    });
-  }
-
-  actionItems.push({
-    kind: "action",
-    value: "action:toggle-crew",
-    searchTerms: ["crew", "grok", "bots", "panel", "show", "hide"],
-    title: gt`Toggle Grok Bot panel`,
-    icon: <GrokBotIcon className={ITEM_ICON_CLASS} />,
-    shortcutCommand: "crew.toggle",
-    run: async () => {
-      useCrewStore.getState().toggle();
-    },
-  });
-  if (activeThread) {
-    actionItems.push({
-      kind: "action",
-      value: "action:ask-bot",
-      searchTerms: ["crew", "grok", "ask", "bot", "handoff", "delegate"],
-      title: gt`Ask a bot from this task`,
-      description: gt`Write a question and choose the context to send`,
-      icon: <GrokBotIcon className={ITEM_ICON_CLASS} />,
-      run: async () => {
-        useCrewStore.getState().askFrom({
-          environmentId: activeThread.environmentId,
-          threadId: activeThread.id,
-          title: activeThread.title,
-        });
-      },
     });
   }
 

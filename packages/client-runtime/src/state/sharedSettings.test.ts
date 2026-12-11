@@ -5,7 +5,7 @@ import {
 } from "@t3tools/contracts";
 import { describe, expect, it } from "@effect/vitest";
 
-import { filterSharedServerPatch, splitSharedServerPatch } from "./sharedSettings.ts";
+import { filterSharedServerPatch } from "./sharedSettings.ts";
 
 describe("filterSharedServerPatch", () => {
   it.each(["missing", "disabled", "different-driver", "enabled"] as const)(
@@ -40,13 +40,4 @@ describe("filterSharedServerPatch", () => {
       );
     },
   );
-});
-
-it("keeps Crew tool access local to its environment", () => {
-  expect(
-    splitSharedServerPatch({ enableAgentCrewAccess: false, sidebarAutoSettleAfterDays: 7 }),
-  ).toEqual({
-    sharedPatch: { sidebarAutoSettleAfterDays: 7 },
-    localPatch: { enableAgentCrewAccess: false },
-  });
 });

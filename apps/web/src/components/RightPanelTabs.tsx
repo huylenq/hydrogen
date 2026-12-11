@@ -152,7 +152,6 @@ export interface RightPanelTabsProps {
   defaultWidth?: number;
   inlineSize?: PreviewPanelInlineSize;
   layoutControls?: ReactNode;
-  controlsOverlay?: boolean;
   selectionScope?: string | null;
   surfaces: readonly RightPanelSurface[];
   environmentId: EnvironmentId | null;
@@ -1666,6 +1665,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
     const stopObserving = observeResize(
       content ? [strip, viewport, content] : [strip, viewport],
       update,
+      ownsDesktopTitleBar && "wco:pr-(--workspace-native-controls-inset)",
     );
     viewport.addEventListener("scroll", update, { passive: true });
     viewport.addEventListener("wheel", handleWheel, { passive: false });
@@ -1716,22 +1716,11 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
       <div
         className={cn(
           "flex h-[var(--workspace-topbar-height)] min-h-[var(--workspace-topbar-height)] shrink-0 items-center gap-1 pl-2",
-          // The sheet overlays from the viewport top, so its tab bar keeps
-          // the titlebar's height: a compact row re-centers the layout
-          // controls a few pixels higher and the cluster jumps on open.
-          props.mode === "inline" && !props.layoutControls
-            ? "pr-36"
-            : props.controlsOverlay
-              ? "pr-32 sm:pr-28"
-              : "pr-3",
+          props.mode === "inline" && !props.layoutControls ? "pr-28" : "pr-3",
           ownsDesktopTitleBar && "drag-region",
           props.mode === "inline" && props.maximized && COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS,
         )}
         data-right-panel-tabbar
-        data-panel-mode={props.mode}
-        data-has-layout-controls={Boolean(props.layoutControls)}
-        data-controls-overlay={props.controlsOverlay}
-        data-owns-titlebar={ownsDesktopTitleBar}
       >
         <div ref={attachTabStrip} className="flex h-full min-w-0 flex-1 items-center gap-1">
           <ScrollArea
@@ -1940,7 +1929,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
         {ownsDesktopTitleBar ? (
           <span
             aria-hidden
-            className="pointer-events-none fixed top-[var(--workspace-controls-top)] right-[var(--workspace-controls-right)] h-[var(--workspace-topbar-height)] w-36 [-webkit-app-region:no-drag]"
+            className="pointer-events-none fixed top-[var(--workspace-controls-top)] right-[var(--workspace-controls-right)] h-[var(--workspace-topbar-height)] w-28 [-webkit-app-region:no-drag]"
           />
         ) : null}
       </div>

@@ -1,6 +1,3 @@
-import { ControlPill } from "../../components/ui/ControlPill";
-import { GrokBotIcon } from "../../components/GrokBotIcon";
-import { CrewSheet } from "../crew/CrewSheet";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { msg, T, useGT, useMessages } from "gt-react-native";
 import * as Dialog from "../../components/ui/Dialog";
@@ -67,7 +64,6 @@ export function ConnectionEnvironmentRow(props: {
     updates: { readonly displayUrl: string },
   ) => Promise<AtomCommandResult<unknown, unknown>>;
 }) {
-  const [crewOpen, setCrewOpen] = useState(false);
   const gt = useGT();
   const m = useMessages();
   const [localUrl, setLocalUrl] = useState(props.environment.displayUrl);
@@ -276,17 +272,6 @@ export function ConnectionEnvironmentRow(props: {
             />
           )}
 
-          {serverConfig?.environment.capabilities.crew ? (
-            <View className="items-start border-t border-border-subtle pt-3">
-              <ControlPill
-                variant="pill"
-                iconNode={<GrokBotIcon />}
-                label={gt`Grok Bot`}
-                accessibilityLabel={gt`Open Grok Bot on ${{ environment: props.environment.environmentLabel }}`}
-                onPress={() => setCrewOpen(true)}
-              />
-            </View>
-          ) : null}
           {Platform.OS === "android" ? (
             <View className="flex-row items-center justify-end gap-2">
               {props.environment.isRelayManaged ? null : (
@@ -366,13 +351,6 @@ export function ConnectionEnvironmentRow(props: {
             </View>
           )}
         </View>
-      ) : null}
-      {crewOpen ? (
-        <CrewSheet
-          environmentId={props.environment.environmentId}
-          environmentLabel={props.environment.environmentLabel}
-          onClose={() => setCrewOpen(false)}
-        />
       ) : null}
     </View>
   );

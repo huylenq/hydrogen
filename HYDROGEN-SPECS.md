@@ -80,16 +80,9 @@ Emacs is an **Open in** editor on web and desktop. It is found from `emacs` on `
 
 Web, desktop, and mobile snooze menus offer an arbitrary positive custom duration alongside the upstream presets and scheduling. In Vim mode, `s` opens a quick duration input (unit suffixes accepted) and on an already snoozed thread wakes it instead. See [snooze guidance](docs/user/thread-sidebar.md#snooze-until-later) and [dialog browser coverage](apps/web/src/customizations/huy/SnoozeForm.browser.test.tsx).
 
-## Grok Bot / Crew (quarantined)
+## Retired Grok Bot integration
 
-Huy no longer uses Grok Bot but wants to keep it so he can come back to it. Crew is the implementation name.
-
-- Requirement: it must not crash or break the app, server startup, or other features, and must stay out of the way when not configured.
-- Its tests may be skipped or disabled when they create friction for other work. Don't spend merge effort keeping Grok Bot fully working; keep it compiling and inert.
-- Don't delete it without asking Huy.
-- Its top-right toolbar toggle is hidden and `crew.toggle` has no default binding (it collided with upstream's `composer.branch` off Mac); the command palette or a user-assigned keybinding opens it.
-- What still works is the manual panel: connect, chat with bots, attach task context, and use a reply in the composer.
-- Agent delegation over MCP and automatic reply delivery into coding threads were built on the pre-V2 orchestrator. They were removed when rebasing onto upstream's new orchestrator; the old implementation is in commit `5335523848` if it is ever revived.
+Crew has been removed from Hydrogen on all platforms. Historical `crew-handoffs.json` files are left in place and the server never opens them. Older settings and keybindings remain readable. The Grok coding provider and upstream MCP app catalog are independent of this integration.
 
 ## Hermes provider
 

@@ -903,12 +903,8 @@ export default function ChatView(props: ChatViewProps) {
   const isCoarsePointer = useMediaQuery({ pointer: "coarse" });
   const [workspaceLayoutElement, setWorkspaceLayoutElement] = useState<HTMLDivElement | null>(null);
   const threadPanelPopoverAnchorRef = useRef<HTMLElement | null>(null);
-  const {
-    workspaceRef,
-    shouldUseRightPanelSheet: prefersPlanSidebarSheet,
-    grokBotOpen,
-    grokBotChatOpen,
-  } = useHuyWorkspaceGeometry();
+  const { workspaceRef, shouldUseRightPanelSheet: prefersPlanSidebarSheet } =
+    useHuyWorkspaceGeometry();
   // Both refs store the node in state, so an inline callback would re-attach every render and loop.
   const attachWorkspaceRef = useStableCallback((node: HTMLDivElement | null) => {
     setWorkspaceLayoutElement(node);
@@ -1340,8 +1336,8 @@ export default function ChatView(props: ChatViewProps) {
   );
   const rightPanelPresent = rightPanelPresence.present;
   const rightPanelControlsInPanel =
-    shouldUsePlanSidebarSheet && rightPanelPresent && rightPanelOpen && !grokBotOpen;
-  const rightPanelControlsAtRoot = rightPanelPresent && (!shouldUsePlanSidebarSheet || grokBotOpen);
+    shouldUsePlanSidebarSheet && rightPanelPresent && rightPanelOpen;
+  const rightPanelControlsAtRoot = rightPanelPresent && !shouldUsePlanSidebarSheet;
   const renderedRightPanelSurface = rightPanelPresence.value?.activeSurface ?? null;
   const renderedRightPanelSurfaces = rightPanelPresence.value?.surfaces ?? [];
   const previewMiniPlayerVisible = shouldRenderPreviewMiniPlayer(
@@ -4679,7 +4675,6 @@ export default function ChatView(props: ChatViewProps) {
 
       {rightPanelPresent && activeThreadRef && !embedded ? (
         <ChatRightPanel
-          controlsOverlay={grokBotOpen && !grokBotChatOpen}
           ref={rightPanelTabsRef}
           sheet={shouldUsePlanSidebarSheet}
           workspaceLayoutElement={workspaceLayoutElement}

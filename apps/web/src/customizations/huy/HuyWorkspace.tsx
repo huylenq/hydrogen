@@ -1,34 +1,26 @@
 import "./workspace.css";
-import { useEffect, useLayoutEffect, useRef, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 import type { ResolvedKeybindingsConfig } from "@t3tools/contracts";
-import { CrewPanel } from "../../components/CrewPanel";
 import { ModalKeyboard } from "../../components/ModalKeyboard";
-import { GrokBotToggle } from "../../components/chat/PanelLayoutControls";
 import { useSidebar } from "../../components/ui/sidebar";
-import { useCrewStore } from "../../crewStore";
 import { useFlowStore } from "../../flowStore";
 import { useFlowJumpCancellation } from "../../hooks/useFlowAutoJump";
 import { registerAppCommands, runAppCommand } from "../../appCommands";
 import { resolveShortcutCommand } from "../../keybindings";
 import { isTerminalFocused } from "../../lib/terminalFocus";
-import { cn } from "../../lib/utils";
 import { toggleFlowMode, toggleFlowOverview } from "./toggleFlowMode";
 
 export function useHuyWorkspace({
   flowAvailable,
-  viewportWidth,
   isMacosDesktop,
   isWindowFullscreen,
 }: {
   flowAvailable: boolean;
-  viewportWidth: number;
   isMacosDesktop: boolean;
   isWindowFullscreen: boolean;
 }) {
   useFlowJumpCancellation();
   const flowOpen = useFlowStore((state) => state.open);
-  const crewOpen = useCrewStore((state) => state.open);
-  const crewChatOpen = useCrewStore((state) => state.chatOpen);
   const hideWindowButtons =
     isMacosDesktop &&
     flowAvailable &&
@@ -50,52 +42,17 @@ export function useHuyWorkspace({
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- Native fullscreen transitions reset traffic light visibility.
   }, [isMacosDesktop, hideWindowButtons, isWindowFullscreen]);
 
-  const workspaceStyle = {
-    "--crew-rail-width": "56px",
-    "--crew-chat-width":
-      viewportWidth < 768 ? "calc(100vw - var(--crew-rail-width))" : "clamp(18rem, 30vw, 26rem)",
-    "--crew-panel-inline-inset": crewOpen
-      ? crewChatOpen
-        ? "calc(var(--crew-rail-width) + var(--crew-chat-width))"
-        : "var(--crew-rail-width)"
-      : "0px",
-  } as CSSProperties;
-  return { flowOpen, hideWindowButtons, workspaceStyle };
+  return { flowOpen, hideWindowButtons };
 }
 
 /** Custom workspace chrome has one mount independent of upstream sidebar markup. */
-export function HuyWorkspace({
-  children,
-  hasThread,
-  pathname,
-  viewportWidth,
-}: {
-  children: ReactNode;
-  hasThread: boolean;
-  pathname: string;
-  viewportWidth: number;
-}) {
-  const crewOpen = useCrewStore((state) => state.open);
-  const crewChatOpen = useCrewStore((state) => state.chatOpen);
-  const crewChatFocused = crewOpen && crewChatOpen && viewportWidth < 768;
+export function HuyWorkspace({ children, hasThread }: { children: ReactNode; hasThread: boolean }) {
   return (
     <>
       {!hasThread ? <ModalKeyboard hasThread={false} /> : null}
-      <div
-        data-workspace-content=""
-        className={cn("flex min-h-0 min-w-0 flex-1", crewChatFocused && "hidden")}
-      >
+      <div data-workspace-content="" className="flex min-h-0 min-w-0 flex-1">
         {children}
       </div>
-      <CrewPanel />
-      {crewChatFocused || (!hasThread && pathname !== "/pull-requests") ? (
-        <div
-          data-panel-layout-controls
-          className="fixed top-[var(--workspace-controls-top)] right-[var(--workspace-controls-right)] z-70 mr-px flex h-[var(--workspace-topbar-height)] items-center [-webkit-app-region:no-drag]"
-        >
-          <GrokBotToggle />
-        </div>
-      ) : null}
     </>
   );
 }
@@ -114,10 +71,6 @@ export function useHuyWorkspaceCommands(
   useEffect(
     () =>
       registerAppCommands((command) => {
-        if (command === "crew.toggle") {
-          useCrewStore.getState().toggle();
-          return true;
-        }
         if (command === "flow.toggle" && flowAvailable) {
           toggleFlowMode(sidebarRef.current);
           return true;
@@ -142,9 +95,7 @@ export function useHuyWorkspaceCommands(
         context: { terminalFocus: isTerminalFocused() },
       });
       if (
-        (command === "crew.toggle" ||
-          command === "flow.toggle" ||
-          command === "flow.overview.toggle") &&
+        (command === "flow.toggle" || command === "flow.overview.toggle") &&
         runAppCommand(command)
       ) {
         event.preventDefault();

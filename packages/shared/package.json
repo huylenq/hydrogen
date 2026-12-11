@@ -544,10 +544,6 @@
       "types": "./src/cliRelease.ts",
       "import": "./src/cliRelease.ts"
     },
-    "./crewContext": {
-      "types": "./src/crewContext.ts",
-      "import": "./src/crewContext.ts"
-    },
     "./diffCutLines": {
       "types": "./src/diffCutLines.ts",
       "import": "./src/diffCutLines.ts"

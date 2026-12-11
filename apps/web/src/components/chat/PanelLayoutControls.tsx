@@ -13,8 +13,6 @@ import { requestWorkspaceContentFocus } from "~/lib/workspaceFocus";
 
 import type { ThreadPanelPresentation } from "../../rightPanelLayout";
 import { PopoverCreateHandle, PopoverTrigger } from "../ui/popover";
-import { GrokBotIcon } from "../GrokBotIcon";
-import { useCrewStore } from "../../crewStore";
 import { useMobileSidebarSheetMounted } from "../ui/sidebar";
 import { Toggle } from "../ui/toggle";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
@@ -38,7 +36,6 @@ export interface PanelLayoutControlsProps {
   rightPanelOpen: boolean;
   rightPanelShortcutLabel: string | null;
   rightPanelUnavailableLabel?: string;
-  grokBotShortcutLabel?: string | null;
   onToggleTerminal: () => void;
   onToggleThreadPanel: () => void;
   onToggleRightPanel: () => void;
@@ -59,7 +56,6 @@ export const PanelLayoutControls = memo(function PanelLayoutControls({
   rightPanelOpen,
   rightPanelShortcutLabel,
   rightPanelUnavailableLabel,
-  grokBotShortcutLabel,
   onToggleTerminal,
   onToggleThreadPanel,
   onToggleRightPanel,
@@ -167,44 +163,9 @@ export const PanelLayoutControls = memo(function PanelLayoutControls({
           </Toggle>
         </SharedTooltipTrigger>
       ) : null}
-      <GrokBotToggle shortcutLabel={grokBotShortcutLabel} />
     </div>
   );
 });
-
-// Hidden while Grok Bot is quarantined (HYDROGEN-SPECS.md); the keybinding and command palette still toggle it.
-const GROK_BOT_TOGGLE_VISIBLE = false;
-
-export function GrokBotToggle({ shortcutLabel }: { shortcutLabel?: string | null | undefined }) {
-  if (!GROK_BOT_TOGGLE_VISIBLE) return null;
-  return <GrokBotToggleButton shortcutLabel={shortcutLabel} />;
-}
-
-function GrokBotToggleButton({ shortcutLabel }: { shortcutLabel?: string | null | undefined }) {
-  const gt = useGT();
-  const open = useCrewStore((state) => state.open);
-  const toggle = useCrewStore((state) => state.toggle);
-  return (
-    <SharedTooltipTrigger
-      render={<span className="flex shrink-0" />}
-      label={
-        shortcutLabel ? gt`Toggle Grok Bot (${{ shortcut: shortcutLabel }})` : gt`Toggle Grok Bot`
-      }
-      side="bottom"
-    >
-      <Toggle
-        className="shrink-0 [-webkit-app-region:no-drag]"
-        pressed={open}
-        onPressedChange={toggle}
-        aria-label={gt`Toggle Grok Bot`}
-        variant="ghost"
-        size="sm"
-      >
-        <GrokBotIcon className="size-4" />
-      </Toggle>
-    </SharedTooltipTrigger>
-  );
-}
 
 export const RightPanelMaximizeControl = memo(function RightPanelMaximizeControl({
   maximized,

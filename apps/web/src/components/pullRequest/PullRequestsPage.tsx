@@ -1282,7 +1282,7 @@ export function PullRequestsPage() {
   const openPanelControls = (
     <div
       className={cn(
-        "fixed top-[var(--workspace-controls-top)] right-[var(--workspace-controls-right)] z-70 mr-px flex h-[var(--workspace-topbar-height)] items-center gap-1 [-webkit-app-region:no-drag]",
+        "absolute top-[var(--workspace-controls-top)] right-[var(--workspace-controls-right)] z-50 mr-px flex h-[var(--workspace-topbar-height)] items-center gap-1 [-webkit-app-region:no-drag]",
         mobileSidebarSheetMounted && "hidden",
       )}
       data-workspace-titlebar-controls
@@ -1495,9 +1495,7 @@ export function PullRequestsPage() {
         aria-hidden
         className={cn(
           "shrink-0",
-          rightPanelState.isOpen
-            ? "-ml-3 w-0"
-            : "w-[max(0px,calc(3.75rem-var(--crew-panel-inline-inset,0px)))] sm:w-[max(0px,calc(3.25rem-var(--crew-panel-inline-inset,0px)))]",
+          rightPanelState.isOpen ? "-ml-3 w-0" : "w-7 sm:w-5",
           panelAnimationsActive && "transition-[width,margin] ease-out",
         )}
         style={
@@ -1515,7 +1513,7 @@ export function PullRequestsPage() {
         rightPanelPresent ? (
           <span
             aria-hidden
-            className="pointer-events-none fixed top-[var(--workspace-controls-top)] right-[var(--workspace-controls-right)] h-[var(--workspace-topbar-height)] w-20 [-webkit-app-region:no-drag]"
+            className="pointer-events-none absolute inset-y-0 left-full w-7 [-webkit-app-region:no-drag]"
           />
         ) : (
           openPanelControls

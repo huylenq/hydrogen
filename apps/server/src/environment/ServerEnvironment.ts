@@ -227,7 +227,6 @@ export const make = Effect.gen(function* () {
     orchestrationProtocolVersion: ORCHESTRATION_PROTOCOL_VERSION,
     ...(databaseMigration === undefined ? {} : { databaseMigration }),
     capabilities: {
-      crew: true,
       repositoryIdentity: true,
       connectionProbe: true,
       attachmentUploads: true,

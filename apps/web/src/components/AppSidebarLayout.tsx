@@ -483,16 +483,14 @@ export function AppSidebarLayout({
     subscribeToWindowFullscreen,
     readWindowFullscreen,
   );
-  const { flowOpen, hideWindowButtons, workspaceStyle } = useHuyWorkspace({
+  const { flowOpen, hideWindowButtons } = useHuyWorkspace({
     flowAvailable,
-    viewportWidth,
     isMacosDesktop,
     isWindowFullscreen,
   });
 
   const sidebarProviderStyle = {
     "--sidebar-width": `${clampThreadSidebarWidth(sidebarWidth, sidebarMinimumWidth, sidebarMaximumWidth)}px`,
-    ...workspaceStyle,
     "--panel-animation-duration": `${panelAnimationDurationMs}ms`,
     ...(hideWindowButtons
       ? { "--workspace-titlebar-content-left": "calc(env(safe-area-inset-left) + 0.75rem)" }
@@ -546,13 +544,7 @@ export function AppSidebarLayout({
             </Sidebar>
           </>
         ) : null}
-        <HuyWorkspace
-          hasThread={routeTarget !== null}
-          pathname={pathname}
-          viewportWidth={viewportWidth}
-        >
-          {children}
-        </HuyWorkspace>
+        <HuyWorkspace hasThread={routeTarget !== null}>{children}</HuyWorkspace>
         <BackgroundThreadAnnouncer />
         <SidebarControl flowAvailable={flowAvailable} showSidebar={showSidebar} />
         <ThreadRenameCommandHost />

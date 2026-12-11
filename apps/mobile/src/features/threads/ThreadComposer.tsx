@@ -63,7 +63,6 @@ import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
 import { ComposerAttachmentButton } from "./ComposerAttachmentButton";
-import { CrewSheet } from "../crew/CrewSheet";
 import {
   ComposerAttachmentStrip,
   ComposerAttachmentThumbnail,
@@ -276,7 +275,6 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
   const fallbackInputRef = useRef<ComposerEditorHandle>(null);
   const inputRef = props.editorRef ?? fallbackInputRef;
   const [isFocused, setIsFocused] = useState(false);
-  const [crewOpen, setCrewOpen] = useState(false);
   const pendingPastedTextAttachmentCountRef = useRef(0);
   const pendingNativeImagePasteCountRef = useRef(0);
   const [pendingNativeImageCount, setPendingNativeImageCount] = useState(0);
@@ -1185,21 +1183,6 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
             </ComposerDictationToolbar>
           </Animated.View>
         </ComposerSurface>
-
-        {crewOpen ? (
-          <CrewSheet
-            key={`${props.environmentId}:${props.selectedThread.id}`}
-            environmentId={props.environmentId}
-            environmentLabel={props.environmentLabel}
-            threadId={props.selectedThread.id}
-            onClose={() => setCrewOpen(false)}
-            onUseReply={(text) =>
-              props.onChangeDraftMessage(
-                `${draftMessage}${draftMessage.trim() ? "\n\n" : ""}${text}`,
-              )
-            }
-          />
-        ) : null}
 
         {props.connectionState === "connected" && operateDenied ? (
           <Text className="pt-2 text-xs text-foreground-muted">

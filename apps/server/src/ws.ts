@@ -3,7 +3,6 @@ import {
   GitCommandError,
   OrchestrationDispatchCommandError,
 } from "@t3tools/contracts";
-import * as CrewService from "./crew/CrewService.ts";
 // @effect-diagnostics-next-line nodeBuiltinImport:off -- A synchronous digest inside the pure provider mapping.
 import * as NodeCrypto from "node:crypto";
 import * as FeatureFlags from "@t3tools/shared/FeatureFlags";
@@ -1179,6 +1178,7 @@ const PROVIDER_STATUS_DEBOUNCE_MS = 200;
 
 // Middleware added later wraps middleware added earlier, so instrumentation wraps authorization.
 const ServerWsRpcGroup = WsRpcGroup.middleware(RpcInstrumentation);
+
 // RpcGroup.toLayer derives each handler's requirements by scanning every RPC in
 // the group, so its type cost grows with handlers × RPCs. Near 200 methods that
 // crosses TypeScript's instantiation limit and the layer's requirements degrade to
@@ -1995,7 +1995,6 @@ export const layerWsRpc = (
 ) =>
   Layer.effectContext(
     Effect.gen(function* () {
-      const crew = yield* CrewService.CrewService;
       const currentSessionId = currentSession.sessionId;
       const sql = yield* SqlClient.SqlClient;
       const threadManagement = yield* ThreadManagementService.ThreadManagementService;
@@ -2644,15 +2643,6 @@ export const layerWsRpc = (
       );
 
       const handlers = ServerWsRpcGroup.of({
-        [WS_METHODS.crewGetSnapshot]: () => crew.getSnapshot,
-        [WS_METHODS.crewGetAvatar]: (input) => crew.getAvatar(input),
-        [WS_METHODS.crewConnect]: (input) => crew.connect(input),
-        [WS_METHODS.crewDisconnect]: () => crew.disconnect,
-        [WS_METHODS.crewGetConversation]: (input) => crew.getConversation(input),
-        [WS_METHODS.crewSend]: (input) => crew.send(input),
-        [WS_METHODS.crewGetHandoff]: (input) => crew.getHandoff(input),
-        [WS_METHODS.crewStopDelivery]: (input) => crew.stopDelivery(input),
-        [WS_METHODS.crewSubscribe]: () => crew.changes,
         [WS_METHODS.issuesList]: (input) => issues.list(input),
         [WS_METHODS.issuesDetail]: (input) => issues.detail(input),
         [WS_METHODS.issuesComments]: (input) => issues.comments(input),

@@ -322,29 +322,14 @@ describe("server model preferences", () => {
   });
 });
 
-describe("ServerSettings agent access", () => {
-  it("decodes older settings with Crew access independent of browser access", () => {
-    const settings = decodeServerSettings({ enableAgentBrowserAccess: false });
+describe("legacy server settings", () => {
+  it("ignores the retired Crew preference and preserves disabled browser access", () => {
+    const old = { enableAgentBrowserAccess: false, enableAgentCrewAccess: true };
+    const settings = decodeServerSettings(old);
     expect(settings.enableAgentBrowserAccess).toBe(false);
-    expect(settings.enableAgentCrewAccess).toBe(true);
+    expect(encodeServerSettings(settings)).not.toHaveProperty("enableAgentCrewAccess");
+    expect(decodeServerSettingsPatch(old)).toEqual({ enableAgentBrowserAccess: false });
   });
-
-  it.each(["enableAgentBrowserAccess", "enableAgentCrewAccess"] as const)(
-    "patches %s without changing the other permission",
-    (key) => {
-      const patch = decodeServerSettingsPatch({ [key]: false });
-      expect(patch).toEqual({ [key]: false });
-      const settings = decodeServerSettings({
-        ...encodeServerSettings(DEFAULT_SERVER_SETTINGS),
-        ...patch,
-      });
-      expect(settings[key]).toBe(false);
-      const otherKey =
-        key === "enableAgentBrowserAccess" ? "enableAgentCrewAccess" : "enableAgentBrowserAccess";
-      expect(settings[otherKey]).toBe(true);
-      expect(encodeServerSettings(settings)[key]).toBe(false);
-    },
-  );
 });
 
 describe("ClientSettings modal keyboard", () => {

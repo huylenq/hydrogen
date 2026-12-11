@@ -72,18 +72,6 @@ Mobile keeps local copies of draft attachments so you can preview them and queue
 }
 ```
 
-## Grok Bot
-
-Open **Grok Bot** from the command palette on web and desktop. It has no default shortcut; assign one to `crew.toggle` in keybinding settings. On mobile, use **Grok Bot** in the expanded composer, or open an environment's details in Settings.
-
-On web and desktop, the rail shows all your bots. Select an avatar to open its chat to the left; select it again to collapse the chat. Hiding the rail or switching bots preserves your drafts.
-
-Choose **Connect** to use the Grok Bot account signed in on the environment's Mac. A remote client uses that Mac's connection. Open Grok Bot and sign in again if its saved connection has expired.
-
-To share context from a coding task, link the message to that task and choose **Attach task context**, then select excerpts from its messages and plans or paste code and logs. Review the outgoing preview before sending; full task history and file contents are never included automatically. **Use this reply** adds a response and its source to your coding draft.
-
-Coding agents cannot call Grok Bot, and replies are not delivered back to coding tasks automatically.
-
 ## Quote an assistant response
 
 - **Web and desktop**: Select text in an assistant message or an expanded proposed plan and click **Cite** in the toolbar next to the selection. Click the pencil on the chip to add or edit a comment; click the chip to jump back to the source.

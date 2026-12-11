@@ -71,9 +71,7 @@ export function modalEventIsEmbedded(event: Event): boolean {
     .some(
       (target) =>
         target instanceof Element &&
-        target.closest(
-          "diffs-container, iframe, webview, [data-right-panel-surface-content], [data-crew-panel]",
-        ),
+        target.closest("diffs-container, iframe, webview, [data-right-panel-surface-content]"),
     );
 }
 
