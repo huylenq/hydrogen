@@ -1,9 +1,7 @@
-import { overlayModeForCommand } from "./CommandPalette.logic";
-import { restoreModalReturnFocus } from "../modalKeyboardDom";
-
-import { registerAppCommands } from "../appCommands";
-import { getClientSettings } from "../hooks/useSettings";
-import { requestModalFocus, useModalKeyboardStore } from "../modalKeyboardStore";
+import {
+  usePaletteCommands,
+  restoreVimPaletteFocus,
+} from "../customizations/huy/usePaletteCommands";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { msg, T, useGT, useMessages, Var } from "gt-react";
 import { m, type MessageResolver } from "../i18n/messages";
@@ -355,21 +353,7 @@ export function CommandPalette({ children }: { children: ReactNode }) {
     dispatchCommandPalette({ _tag: "OpenChildSearch", mode, context });
   const composerHandleRef = useRef<ChatComposerHandle | null>(null);
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Registers app commands that open the mounted palette and thread switcher.
-  useEffect(
-    () =>
-      registerAppCommands((command) => {
-        if (command === "chat.new") {
-          dispatchCommandPalette({ _tag: "OpenNewThreadIn" });
-          return true;
-        }
-        const mode = overlayModeForCommand(command);
-        if (mode === null) return false;
-        dispatchCommandPalette({ _tag: "ToggleMode", mode });
-        return true;
-      }),
-    [],
-  );
+  usePaletteCommands();
 
   return (
     <ComposerHandleContext value={composerHandleRef}>
@@ -446,12 +430,7 @@ function CommandPaletteDialog(props: {
       data-palette-mode={props.mode}
       data-testid="command-palette"
       finalFocus={() => {
-        if (getClientSettings().modalKeyboardEnabled) {
-          if (!restoreModalReturnFocus()) {
-            requestModalFocus(useModalKeyboardStore.getState().surface);
-          }
-          return false;
-        }
+        if (restoreVimPaletteFocus()) return false;
         if (restoreWorkspaceFocusFromPalette()) return false;
         const returnFocus = getCommandPaletteReturnFocus();
         if (returnFocus === false) return false;

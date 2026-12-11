@@ -16,10 +16,7 @@ import { getClientSettings } from "../hooks/useSettings";
 import { useModalKeyboardStore } from "../modalKeyboardStore";
 import { discardComposerDraft } from "../lib/discardComposerDraft";
 import { requestCustomSnooze } from "./customSnoozeDialogStore";
-import {
-  createThreadSnoozeCommand,
-  resolveThreadSnoozeTarget,
-} from "../customizations/huy/threadSnoozeCommand";
+import { useSidebarSnoozeCommand } from "../customizations/huy/threadSnoozeCommand";
 import { useAtomValue } from "@effect/atom-react";
 import * as Option from "effect/Option";
 import { Atom } from "effect/reactivity";
@@ -3173,18 +3170,14 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     },
   );
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Registers the quick-snooze command against the current environment-scoped thread inventory.
-  useEffect(() => {
-    return registerAppCommands(
-      createThreadSnoozeCommand({
-        readTarget: () => resolveThreadSnoozeTarget(threadByKey, routeThreadKey, readThreadShell),
-        supportsSnooze: (environmentId) =>
-          serverConfigs.get(environmentId)?.environment.capabilities.threadSnooze === true,
-        snooze: attemptSnooze,
-        unsnooze: attemptUnsnooze,
-      }),
-    );
-  }, [routeThreadKey, threadByKey, serverConfigs, attemptSnooze, attemptUnsnooze]);
+  useSidebarSnoozeCommand(
+    threadByKey,
+    routeThreadKey,
+    readThreadShell,
+    serverConfigs,
+    attemptSnooze,
+    attemptUnsnooze,
+  );
 
   const handleSearchResultContextMenu = useStableCallback(
     (threadRef: ScopedThreadRef, position: { x: number; y: number }, source: ContextMenuSource) =>

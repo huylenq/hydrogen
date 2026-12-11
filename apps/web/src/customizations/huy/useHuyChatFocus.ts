@@ -1,9 +1,12 @@
-import { useLayoutEffect } from "react";
-import type { ScopedThreadRef } from "@t3tools/contracts";
+import { useEffect, useLayoutEffect } from "react";
+import { shouldRefocusComposerOnWindowFocus } from "../../components/ChatView.logic";
+import { useLocation } from "@tanstack/react-router";
+import { useFocusComposerOnThreadOpen } from "../../components/chat/useFocusComposerOnThreadOpen";
+import type { ScopedThreadRef, ThreadId } from "@t3tools/contracts";
 import { useSidebar } from "../../components/ui/sidebar";
 import { getClientSettings } from "../../hooks/useSettings";
 import { useFlowStore } from "../../flowStore";
-import { useModalKeyboardStore } from "../../modalKeyboardStore";
+import { requestModalFocus, useModalKeyboardStore } from "../../modalKeyboardStore";
 import { focusModalSurface } from "../../modalKeyboardDom";
 import { useRightPanelStore } from "../../rightPanelStore";
 
@@ -87,4 +90,36 @@ export function useHuyChatFocus({
       useModalKeyboardStore.setState({ focusRequest: null });
     }
   });
+}
+
+export function useThreadEntryFocus(
+  threadId: ThreadId | undefined,
+  threadRef: ScopedThreadRef | null,
+  root: HTMLElement | null,
+  embedded: boolean,
+  terminalOpen: boolean,
+  focusComposer: () => void,
+) {
+  const arrivedByFlowJump = useLocation({
+    select: (location) => location.state.flowAutoJump === true,
+  });
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Routes focus to the conversation when the mounted thread changes.
+  useEffect(() => {
+    if (embedded || !threadId) return;
+    if (getClientSettings().modalKeyboardEnabled) requestModalFocus("conversation");
+    else if (arrivedByFlowJump) focusModalSurface("conversation");
+  }, [threadId, arrivedByFlowJump, embedded]);
+  useFocusComposerOnThreadOpen(
+    threadRef,
+    root,
+    !embedded && !arrivedByFlowJump && !getClientSettings().modalKeyboardEnabled,
+    terminalOpen,
+    focusComposer,
+  );
+}
+
+export function canRestoreComposerWindowFocus(
+  ...args: Parameters<typeof shouldRefocusComposerOnWindowFocus>
+) {
+  return !getClientSettings().modalKeyboardEnabled && shouldRefocusComposerOnWindowFocus(...args);
 }

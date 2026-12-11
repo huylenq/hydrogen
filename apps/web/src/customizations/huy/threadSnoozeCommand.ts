@@ -6,7 +6,9 @@ import {
   type ThreadSnoozeShell,
 } from "@t3tools/client-runtime/state/thread-settled";
 import type { EnvironmentId, ScopedThreadRef } from "@t3tools/contracts";
-import type { AppCommand } from "../../appCommands";
+import { useEffect } from "react";
+import type { EnvironmentServerConfig } from "@t3tools/client-runtime/connection";
+import { registerAppCommands, type AppCommand } from "../../appCommands";
 import { requestCustomSnooze } from "../../components/customSnoozeDialogStore";
 import { flowSessionActionTarget } from "../../modalKeyboardDom";
 import { showModalFeedback } from "../../modalKeyboardStore";
@@ -67,4 +69,27 @@ export function createThreadSnoozeCommand(options: {
     });
     return true;
   };
+}
+
+export function useSidebarSnoozeCommand(
+  threads: ReadonlyMap<string, SnoozeThread>,
+  routeKey: string | null,
+  loadThread: (ref: ScopedThreadRef) => SnoozeThread | null,
+  configs: ReadonlyMap<EnvironmentId, EnvironmentServerConfig>,
+  snooze: Parameters<typeof createThreadSnoozeCommand>[0]["snooze"],
+  unsnooze: Parameters<typeof createThreadSnoozeCommand>[0]["unsnooze"],
+) {
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Registers quick snooze against the mounted sidebar's thread inventory and commands.
+  useEffect(
+    () =>
+      registerAppCommands(
+        createThreadSnoozeCommand({
+          readTarget: () => resolveThreadSnoozeTarget(threads, routeKey, loadThread),
+          supportsSnooze: (id) => configs.get(id)?.environment.capabilities.threadSnooze === true,
+          snooze,
+          unsnooze,
+        }),
+      ),
+    [threads, routeKey, loadThread, configs, snooze, unsnooze],
+  );
 }

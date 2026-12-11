@@ -1,13 +1,14 @@
 import { composerShortcutCommands } from "../../components/chat/composerShortcuts";
-import type {
-  ChatShortcutCommands,
-  ChatShortcutHandler,
+import {
+  useChatShortcuts,
+  type ChatShortcutCommands,
+  type ChatShortcutHandler,
 } from "../../components/chat/useChatShortcuts";
 import { getTerminalFocusOwner } from "../../lib/terminalFocus";
 import { useStableCallback } from "~/hooks/useStableCallback";
 import { useEffect, useLayoutEffect, useRef } from "react";
 import type { KeybindingCommand } from "@t3tools/contracts";
-import { registerAppCommands } from "../../appCommands";
+import { PANEL_KEY_COMMANDS, registerAppCommands, runAppCommand } from "../../appCommands";
 
 /** Bind the current chat actions without changing command priority on each render. */
 export function useChatCommands(
@@ -50,21 +51,38 @@ export function useChatCommandDispatcher(input: {
   fallback: (command: KeybindingCommand) => ChatShortcutHandler | undefined;
   commit: () => boolean;
   focusReview: () => boolean;
-  embedded: boolean;
+  active: boolean;
 }) {
-  useChatCommands((command, repeat) => {
-    if (input.embedded) return false;
-    if (command === "git.commit" && input.commit()) return true;
-    const handler =
-      input.commands[command] ??
-      composerShortcutCommands(input.composerRef, input.branchToolbarRef)[command] ??
-      input.fallback(command);
-    if (!handler) return false;
-    return (
-      handler({
-        event: new KeyboardEvent("keydown", { repeat }),
-        terminalFocusOwner: getTerminalFocusOwner(),
-      }) !== false
-    );
-  }, input.focusReview);
+  useChatCommands(
+    (command, repeat) => {
+      if (!input.active) return false;
+      if (command === "git.commit" && input.commit()) return true;
+      const handler =
+        input.commands[command] ??
+        composerShortcutCommands(input.composerRef, input.branchToolbarRef)[command] ??
+        input.fallback(command);
+      if (!handler) return false;
+      return (
+        handler({
+          event: new KeyboardEvent("keydown", { repeat }),
+          terminalFocusOwner: getTerminalFocusOwner(),
+        }) !== false
+      );
+    },
+    () => input.active && input.focusReview(),
+  );
+}
+
+export function useHydrogenChatShortcuts(
+  input: Parameters<typeof useChatShortcuts>[0] & {
+    commit: () => boolean;
+    focusReview: () => boolean;
+  },
+) {
+  useChatCommandDispatcher({ ...input, active: input.enabled && !input.embedded });
+  useChatShortcuts({
+    ...input,
+    fallback: (command) =>
+      PANEL_KEY_COMMANDS.has(command) ? () => runAppCommand(command) : input.fallback(command),
+  });
 }

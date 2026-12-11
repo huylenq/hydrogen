@@ -4,7 +4,7 @@ import { create, type ReactTestRenderer } from "react-test-renderer";
 import { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { requestModalFocus, useModalKeyboardStore } from "../../modalKeyboardStore";
-import { useHuyChatFocus } from "./useHuyChatFocus";
+import { canRestoreComposerWindowFocus, useHuyChatFocus } from "./useHuyChatFocus";
 
 const host = vi.hoisted(() => ({
   sidebar: {
@@ -116,5 +116,13 @@ describe("chat focus lifecycle", () => {
     });
     expect(host.show).not.toHaveBeenCalled();
     expect(host.focus).not.toHaveBeenCalled();
+  });
+});
+
+describe("Vim window focus", () => {
+  it("preserves Normal mode focus when returning to a window with Vim navigation", () => {
+    expect(canRestoreComposerWindowFocus({ tagName: "BUTTON" } as HTMLElement, null)).toBe(false);
+    expect(canRestoreComposerWindowFocus({ tagName: "BODY" } as HTMLElement, null)).toBe(false);
+    expect(canRestoreComposerWindowFocus(null, null)).toBe(false);
   });
 });

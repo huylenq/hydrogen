@@ -1,4 +1,3 @@
-import { shouldRefocusComposerOnWindowFocus } from "./ChatView.logic";
 import { deriveRevertTurnCountByUserMessageId } from "../session-logic";
 import { findRevertCheckpoint } from "@t3tools/client-runtime/state/thread-checkpoints";
 import { rewindFileRestore } from "@t3tools/client-runtime/state/thread-repositories";
@@ -867,18 +866,6 @@ describe("deriveAvailableRevertTurnCounts", () => {
       projection({ providerSessionId: ProviderSessionId.make("session") }),
     );
     expect([...available.values()].toSorted()).toEqual([0, 1, 3]);
-  });
-});
-
-describe("Vim window focus", () => {
-  it("preserves Normal mode focus when returning to a window with Vim navigation", () => {
-    expect(
-      shouldRefocusComposerOnWindowFocus({ tagName: "BUTTON" } as HTMLElement, null, true),
-    ).toBe(false);
-    expect(shouldRefocusComposerOnWindowFocus({ tagName: "BODY" } as HTMLElement, null, true)).toBe(
-      false,
-    );
-    expect(shouldRefocusComposerOnWindowFocus(null, null, true)).toBe(false);
   });
 });
 

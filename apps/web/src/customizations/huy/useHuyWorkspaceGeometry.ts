@@ -1,30 +1,18 @@
-import { observeResize } from "~/lib/observeResize";
-import { useStableCallback } from "~/hooks/useStableCallback";
 import { useLayoutEffect, useState } from "react";
 import { useMediaQuery } from "../../hooks/useMediaQuery";
+import { observeResize } from "../../lib/observeResize";
 import { RIGHT_PANEL_INLINE_LAYOUT_MEDIA_QUERY } from "../../rightPanelLayout";
 
-export function useHuyWorkspaceGeometry() {
+export function useRightPanelSheet(workspace: HTMLDivElement | null) {
   const compactViewport = useMediaQuery(RIGHT_PANEL_INLINE_LAYOUT_MEDIA_QUERY);
-  const [workspace, setWorkspace] = useState<HTMLDivElement | null>(null);
-  const workspaceRef = useStableCallback((node: HTMLDivElement | null) => setWorkspace(node));
-  const [workspaceLayout, setWorkspaceLayout] = useState<{
-    width: number;
-    rightInset: number;
-  } | null>(null);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Observes the workspace DOM bounds and window size to keep the right panel usable.
+  const [narrowWorkspace, setNarrowWorkspace] = useState(false);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Measures the mounted workspace when its layout changes.
   useLayoutEffect(() => {
     if (!workspace) return;
     const measure = () => {
-      const bounds = workspace.getBoundingClientRect();
-      if (bounds.width === 0) return;
-      const width = Math.round(bounds.width);
-      const rightInset = Math.max(0, Math.round(window.innerWidth - bounds.right));
-      setWorkspaceLayout((current) =>
-        current?.width === width && current.rightInset === rightInset
-          ? current
-          : { width, rightInset },
-      );
+      const { width } = workspace.getBoundingClientRect();
+      // PreviewPanelShell needs 360px for each of its two columns.
+      if (width > 0) setNarrowWorkspace(Math.round(width) < 720);
     };
     measure();
     const stopObserving = observeResize(workspace, measure);
@@ -34,11 +22,5 @@ export function useHuyWorkspaceGeometry() {
       window.removeEventListener("resize", measure);
     };
   }, [workspace]);
-  return {
-    workspaceRef,
-    workspaceLayout,
-    // PreviewPanelShell requires 360px for each of its two columns.
-    shouldUseRightPanelSheet:
-      compactViewport || (workspaceLayout !== null && workspaceLayout.width < 720),
-  };
+  return compactViewport || narrowWorkspace;
 }

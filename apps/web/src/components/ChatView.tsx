@@ -1,15 +1,16 @@
 import type { ComposerDispatchMode } from "@t3tools/client-runtime/state/composer-dispatch";
 import type { ComposerSubmissionIntent } from "../composer-logic";
-import type { KeybindingCommand } from "@t3tools/contracts";
-import { focusModalSurface } from "../modalKeyboardDom";
 import { useHuyChatIntegration } from "../customizations/huy/useHuyChatIntegration";
-import { useHuyWorkspaceGeometry } from "../customizations/huy/useHuyWorkspaceGeometry";
+import { useRightPanelSheet } from "../customizations/huy/useHuyWorkspaceGeometry";
 import { HuyChatHeader } from "../customizations/huy/HuyFlowHeader";
 import { ModalKeyboard } from "./ModalKeyboard";
-import { useHuyChatFocus } from "../customizations/huy/useHuyChatFocus";
-import { useChatCommandDispatcher } from "../customizations/huy/useChatCommands";
+import {
+  canRestoreComposerWindowFocus,
+  useHuyChatFocus,
+  useThreadEntryFocus,
+} from "../customizations/huy/useHuyChatFocus";
+import { useHydrogenChatShortcuts } from "../customizations/huy/useChatCommands";
 import { requestCommitDialog } from "../customizations/huy/commitDialogRequest";
-import { getClientSettings } from "../hooks/useSettings";
 import { requestModalFocus } from "../modalKeyboardStore";
 import { useFlowStore } from "../flowStore";
 import { m } from "../i18n/messages";
@@ -26,7 +27,6 @@ import { resolveNewThreadModelSelection } from "@t3tools/shared/usageLimits";
 import { queuedRunEditBlockedReason } from "@t3tools/client-runtime/queued-run-edit";
 import { ScrollToEndButton, WorkspaceFileDropOverlay } from "./chat/TimelineOverlays";
 import { usePasteToFocusComposer } from "./chat/usePasteToFocusComposer";
-import { useFocusComposerOnThreadOpen } from "./chat/useFocusComposerOnThreadOpen";
 import { configuredHostedAppUrl } from "../hostedPairing";
 import {
   announcedRun,
@@ -86,7 +86,6 @@ import {
 } from "./chat/preparingComposerImages";
 import { useUsageLimitsPanel } from "./chat/useUsageLimitsPanel";
 import { useWorktreeSetup } from "./chat/useWorktreeSetup";
-import { useChatShortcuts, type ChatShortcutCommands } from "./chat/useChatShortcuts";
 import { threadCanStartHandoff } from "@t3tools/client-runtime/state/peerLinks";
 import { canMoveThreadWorkspaceAtom } from "../state/threadWorkspace";
 import { MissingWorkspaceWarning } from "./chat/ThreadWorkspaceDialog";
@@ -192,7 +191,6 @@ import {
   type AtomCommandResult,
 } from "@t3tools/client-runtime/state/runtime";
 import { AsyncResult } from "effect/reactivity";
-import { PANEL_KEY_COMMANDS, runAppCommand } from "../appCommands";
 import { isElectron } from "../env";
 import { useActiveThreadRef } from "../hooks/useActiveThreadRef";
 import { composerRequiresModifier, formatAssistantCitationForComposer } from "../composer-logic";
@@ -430,7 +428,6 @@ import {
   resolveSendEnvMode,
   startNewThreadForProject,
   codexArtifactTemplatePromptToAppend,
-  shouldRefocusComposerOnWindowFocus,
   hasCompactableConversation,
 } from "./ChatView.logic";
 import { useLocalStorage } from "~/hooks/useLocalStorage";
@@ -758,9 +755,6 @@ export default function ChatView(props: ChatViewProps) {
   const settings = useEnvironmentSettings(environmentId);
   const clientSettingsHydrated = useClientSettingsHydrated();
   const timestampFormat = settings.timestampFormat;
-  const arrivedByFlowJump = useLocation({
-    select: (location) => location.state.flowAutoJump === true,
-  });
   const navigate = useNavigate();
   // Selects a quote link's location only: any other navigation would render the outgoing
   // thread once more before the route's params change.
@@ -903,16 +897,7 @@ export default function ChatView(props: ChatViewProps) {
   const isCoarsePointer = useMediaQuery({ pointer: "coarse" });
   const [workspaceLayoutElement, setWorkspaceLayoutElement] = useState<HTMLDivElement | null>(null);
   const threadPanelPopoverAnchorRef = useRef<HTMLElement | null>(null);
-  const { workspaceRef, shouldUseRightPanelSheet: prefersPlanSidebarSheet } =
-    useHuyWorkspaceGeometry();
-  // Both refs store the node in state, so an inline callback would re-attach every render and loop.
-  const attachWorkspaceRef = useStableCallback((node: HTMLDivElement | null) => {
-    setWorkspaceLayoutElement(node);
-    workspaceRef(node);
-  });
-  // Tracks whether the user explicitly dismissed the sidebar for the active turn.
-  // When set, the thread-change reset effect will open the sidebar instead of closing it.
-  // Used by "Implement in a new thread" to carry the sidebar-open intent across navigation.
+  const prefersPlanSidebarSheet = useRightPanelSheet(workspaceLayoutElement);
   const [terminalUiLaunchContext, setTerminalUiLaunchContext] =
     useState<TerminalLaunchContext | null>(null);
   // Overrides chosen before a server thread's first turn; they belong to that thread only.
@@ -2491,18 +2476,11 @@ export default function ChatView(props: ChatViewProps) {
     setTimelineAnchor,
   });
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- schedules a frame to focus the composer DOM element when a thread opens with the terminal closed
-  useEffect(() => {
-    if (embedded) return;
-    if (activeThread?.id && getClientSettings().modalKeyboardEnabled)
-      requestModalFocus("conversation");
-    else if (activeThread?.id && arrivedByFlowJump) focusModalSurface("conversation");
-  }, [activeThread?.id, arrivedByFlowJump, embedded]);
-
-  useFocusComposerOnThreadOpen(
+  useThreadEntryFocus(
+    activeThread?.id,
     activeThreadRef,
     workspaceLayoutElement,
-    !embedded && !arrivedByFlowJump && !getClientSettings().modalKeyboardEnabled,
+    embedded,
     terminalUiState.terminalOpen,
     isCoarsePointer ? ignoreComposerFocus : focusComposerStable,
   );
@@ -2528,11 +2506,7 @@ export default function ChatView(props: ChatViewProps) {
           if (document.querySelector("[data-mcp-app-fullscreen]") !== null) return;
           if (
             !isInSideChatPane(document.activeElement) &&
-            shouldRefocusComposerOnWindowFocus(
-              document.activeElement,
-              document.getSelection(),
-              getClientSettings().modalKeyboardEnabled,
-            )
+            canRestoreComposerWindowFocus(document.activeElement, document.getSelection())
           ) {
             focusComposerStable();
           }
@@ -3202,66 +3176,7 @@ export default function ChatView(props: ChatViewProps) {
     if (activeRightPanelSurface) closeRightPanelSurface(activeRightPanelSurface);
   });
 
-  const chatShortcutCommands: ChatShortcutCommands = {
-    ...terminalShortcuts,
-    ...rightPanelShortcuts,
-    ...threadLifecycleShortcuts,
-    "rightPanel.close": ({ event }) => {
-      if (!activeRightPanelSurface) return false;
-      if (!event.repeat) closeActiveRightPanelSurfaceStable();
-    },
-    "thread.copyReference": ({ event }) => {
-      if (!event.repeat) copyActiveThreadReference();
-    },
-    "chat.find": () => {
-      if (!isServerThread || serverConfig?.threadFind !== true || activeThreadKey === null)
-        return false;
-      openThreadFind(activeThreadKey);
-    },
-    "composer.cycleHost": ({ event }) => {
-      if (!canChangeEnvironment) return false;
-      if (event.repeat) return;
-      const currentId = readPendingEnvironmentChange()?.environmentId ?? environmentId;
-      const index = logicalProjectEnvironments.findIndex((env) => env.environmentId === currentId);
-      const next = logicalProjectEnvironments[(index + 1) % logicalProjectEnvironments.length];
-      if (next) onEnvironmentChangeStable(next.environmentId);
-    },
-    "thread.steerQueuedMessage": ({ event }) => {
-      if (event.isComposing || event.keyCode === 229) return false;
-      // Frozen dictation blurs the composer to the page; keep Ctrl+Enter free for dictation submit on non-Mac.
-      if (
-        (composerRef.current?.isVoiceInputActive() || hasPresentedActiveVoiceInput()) &&
-        event.key === "Enter" &&
-        event.ctrlKey &&
-        !event.metaKey &&
-        !event.shiftKey &&
-        !event.altKey &&
-        !isMacPlatform(navigator.platform)
-      ) {
-        return false;
-      }
-      return steerNextQueuedMessage(event.repeat);
-    },
-    "thread.editQueuedMessage": ({ event }) =>
-      routeKind !== "draft" &&
-      composerRef.current?.isCaretAtStart() === true &&
-      queuedRunsControlRef.current?.editLatest(event.repeat) === true,
-    "thread.stop": ({ event }) => {
-      if (!canInterruptRunningThread) return false;
-      if (!event.repeat) void onInterruptStable();
-    },
-  };
-  const chatShortcutFallback = (command: KeybindingCommand) => {
-    const scriptId = projectScriptIdFromCommand(command);
-    if (!scriptId || !activeProject || !canOperateTerminal) return undefined;
-    const script = activeProjectScripts.find((entry) => entry.id === scriptId);
-    return script ? () => void runProjectScriptStable(script) : undefined;
-  };
-  useChatCommandDispatcher({
-    commands: chatShortcutCommands,
-    composerRef,
-    branchToolbarRef,
-    fallback: chatShortcutFallback,
+  useHydrogenChatShortcuts({
     commit: () =>
       !embedded &&
       activeThreadRef !== null &&
@@ -3272,9 +3187,6 @@ export default function ChatView(props: ChatViewProps) {
       requestModalFocus("rightPanel");
       return true;
     },
-    embedded,
-  });
-  useChatShortcuts({
     enabled: activeThreadId !== null && !backgroundThread,
     embedded,
     composerElement: composerOverlayElement,
@@ -3288,11 +3200,63 @@ export default function ChatView(props: ChatViewProps) {
       closeThreadFind();
       focusComposerStable();
     },
-    commands: chatShortcutCommands,
-    fallback: (command) =>
-      PANEL_KEY_COMMANDS.has(command)
-        ? () => runAppCommand(command)
-        : chatShortcutFallback(command),
+    commands: {
+      ...terminalShortcuts,
+      ...rightPanelShortcuts,
+      ...threadLifecycleShortcuts,
+      "rightPanel.close": ({ event }) => {
+        if (!activeRightPanelSurface) return false;
+        if (!event.repeat) closeActiveRightPanelSurfaceStable();
+      },
+      "thread.copyReference": ({ event }) => {
+        if (!event.repeat) copyActiveThreadReference();
+      },
+      "chat.find": () => {
+        if (!isServerThread || serverConfig?.threadFind !== true || activeThreadKey === null)
+          return false;
+        openThreadFind(activeThreadKey);
+      },
+      "composer.cycleHost": ({ event }) => {
+        if (!canChangeEnvironment) return false;
+        if (event.repeat) return;
+        const currentId = readPendingEnvironmentChange()?.environmentId ?? environmentId;
+        const index = logicalProjectEnvironments.findIndex(
+          (env) => env.environmentId === currentId,
+        );
+        const next = logicalProjectEnvironments[(index + 1) % logicalProjectEnvironments.length];
+        if (next) onEnvironmentChangeStable(next.environmentId);
+      },
+      "thread.steerQueuedMessage": ({ event }) => {
+        if (event.isComposing || event.keyCode === 229) return false;
+        // Frozen dictation blurs the composer to the page; keep Ctrl+Enter free for dictation submit on non-Mac.
+        if (
+          (composerRef.current?.isVoiceInputActive() || hasPresentedActiveVoiceInput()) &&
+          event.key === "Enter" &&
+          event.ctrlKey &&
+          !event.metaKey &&
+          !event.shiftKey &&
+          !event.altKey &&
+          !isMacPlatform(navigator.platform)
+        ) {
+          return false;
+        }
+        return steerNextQueuedMessage(event.repeat);
+      },
+      "thread.editQueuedMessage": ({ event }) =>
+        routeKind !== "draft" &&
+        composerRef.current?.isCaretAtStart() === true &&
+        queuedRunsControlRef.current?.editLatest(event.repeat) === true,
+      "thread.stop": ({ event }) => {
+        if (!canInterruptRunningThread) return false;
+        if (!event.repeat) void onInterruptStable();
+      },
+    },
+    fallback: (command) => {
+      const scriptId = projectScriptIdFromCommand(command);
+      if (!scriptId || !activeProject || !canOperateTerminal) return undefined;
+      const script = activeProjectScripts.find((entry) => entry.id === scriptId);
+      return script ? () => void runProjectScriptStable(script) : undefined;
+    },
   });
 
   // A focused desktop browser page forwards these chords as menu actions.
@@ -3949,7 +3913,7 @@ export default function ChatView(props: ChatViewProps) {
 
   const content = (
     <div
-      ref={attachWorkspaceRef}
+      ref={setWorkspaceLayoutElement}
       className="relative flex min-h-0 min-w-0 flex-1 overflow-hidden bg-background"
     >
       {embedded ? null : (

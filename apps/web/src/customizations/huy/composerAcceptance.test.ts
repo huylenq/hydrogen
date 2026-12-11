@@ -38,7 +38,7 @@ describe("composer acceptance focus", () => {
       if (change === "moved") Object.assign(document, { activeElement: new Editor() });
       if (change === "unmounted") Object.assign(document.activeElement!, { isConnected: false });
       if (change === "disabled") settings.modalKeyboardEnabled = false;
-      accepted();
+      captureComposerAcceptance(accepted)();
       expect(useModalKeyboardStore.getState()).toMatchObject({
         mode: "insert",
         focusRequest: null,

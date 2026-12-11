@@ -1192,9 +1192,7 @@ export function shouldRefocusComposerOnWindowFocus(
     | (Pick<Element, "tagName" | "closest" | "getAttribute"> & { isContentEditable?: boolean })
     | null,
   selection: Pick<Selection, "isCollapsed"> | null,
-  modalKeyboardEnabled = false,
 ): boolean {
-  if (modalKeyboardEnabled) return false;
   if (selection !== null && !selection.isCollapsed) return false;
   if (activeElement === null || activeElement.tagName === "BODY") return true;
   if (

@@ -1,5 +1,7 @@
-import { captureComposerAcceptance } from "../../customizations/huy/composerAcceptance";
-import { getClientSettings } from "../../hooks/useSettings";
+import {
+  captureComposerAcceptance,
+  focusAfterComposerTraitEdit,
+} from "../../customizations/huy/composerAcceptance";
 import { copySnapshot } from "./copySnapshot";
 import { VoiceInputSetup } from "./VoiceInputSetup";
 import { useComposerTypingGuard } from "./useComposerTypingGuard";
@@ -695,7 +697,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     getModelDisabledReason,
     handleRuntimeModeChange,
     focusComposer,
-    scheduleComposerFocus,
     setThreadError,
     onExpandImage,
     onFileOpen,
@@ -1396,9 +1397,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     const currentPrompt = getComposerDraft(composerDraftTarget)?.prompt ?? "";
     const nextPrompt = edit(currentPrompt);
     if (nextPrompt === currentPrompt) return;
-    const keepNavigationFocus = getClientSettings().modalKeyboardEnabled;
+    const scheduleComposerFocus = focusAfterComposerTraitEdit(props.scheduleComposerFocus);
     if (nextPrompt === promptRef.current) {
-      if (!keepNavigationFocus) scheduleComposerFocus();
+      scheduleComposerFocus();
       return;
     }
     promptRef.current = nextPrompt;
@@ -1406,7 +1407,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     const nextCursor = collapseExpandedComposerCursor(nextPrompt, nextPrompt.length);
     setComposerCursor(nextCursor);
     setComposerTrigger(detectComposerTrigger(nextPrompt, nextPrompt.length));
-    if (!keepNavigationFocus) scheduleComposerFocus();
+    scheduleComposerFocus();
   };
   const editPromptFromTraitsStable = useStableCallback(editPromptFromTraits);
   const promptUltrathink = readPromptUltrathink(prompt);
@@ -2464,7 +2465,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     if (voiceInputActive && !options?.afterDictation) {
       event?.preventDefault();
       const queuedOwnerKey = attachmentTargetKey;
-      const onAccepted = options?.onAccepted ?? captureComposerAcceptance();
+      const onAccepted = captureComposerAcceptance(options?.onAccepted);
       const capturedDraftTarget = composerDraftTarget;
       const resolvedDispatchMode =
         dispatchMode ??
@@ -2599,7 +2600,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
               canSteer,
             }),
           submissionIntent,
-          options?.onAccepted ?? captureComposerAcceptance(),
+          captureComposerAcceptance(options?.onAccepted),
         );
         return !providerInputRejectedRef.current;
       },

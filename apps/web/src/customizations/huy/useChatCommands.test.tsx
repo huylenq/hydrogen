@@ -33,15 +33,12 @@ describe("chat action integration", () => {
     const actions: string[] = [];
     const focusReview = vi.fn(() => true);
     function Chat({ thread }: { thread: string }) {
-      useChatCommands(
-        (command, repeat) => {
-          expect(repeat).toBe(false);
-          if (command !== "thread.pin") return false;
-          actions.push(thread);
-          return true;
-        },
-        focusReview,
-      );
+      useChatCommands((command, repeat) => {
+        expect(repeat).toBe(false);
+        if (command !== "thread.pin") return false;
+        actions.push(thread);
+        return true;
+      }, focusReview);
       return null;
     }
     await act(() => {
@@ -67,7 +64,7 @@ describe("chat action integration", () => {
 
   it("dispatches the current chat commands and commit action", async () => {
     const executed: string[] = [];
-    function Chat({ thread }: { thread: string }) {
+    function Chat({ thread, active = true }: { thread: string; active?: boolean }) {
       useChatCommandDispatcher({
         commands: {
           "thread.pin": () => {
@@ -82,8 +79,11 @@ describe("chat action integration", () => {
           executed.push(`commit:${thread}`);
           return true;
         },
-        focusReview: () => false,
-        embedded: false,
+        focusReview: () => {
+          executed.push("review:" + thread);
+          return true;
+        },
+        active,
       });
       return null;
     }
@@ -93,6 +93,11 @@ describe("chat action integration", () => {
     expect(runAppCommand("thread.pin")).toBe(true);
     await act(() => renderer?.update(<Chat thread="second" />));
     expect(runAppCommand("thread.pin")).toBe(true);
+    await act(() => renderer?.update(<Chat thread="second" active={false} />));
+    expect(runAppCommand("thread.pin")).toBe(false);
+    expect(runAppCommand("review.focus")).toBe(false);
+    expect(runAppCommand("git.commit")).toBe(false);
+    await act(() => renderer?.update(<Chat thread="second" />));
     expect(runAppCommand("git.commit")).toBe(true);
     expect(executed).toEqual(["first", "second", "commit:second"]);
   });
