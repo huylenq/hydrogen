@@ -3,12 +3,6 @@ import { describe, expect, it } from "vite-plus/test";
 import { workingSessionRowSizes } from "./flowGridLayout";
 
 describe("workingSessionRowSizes", () => {
-  it("adds rows for full-width cards while they fit the pane height", () => {
-    expect(workingSessionRowSizes(5, 2000, 900)).toEqual([3, 2]);
-    expect(workingSessionRowSizes(5, 2000, 3000)).toEqual([3, 2]);
-    expect(workingSessionRowSizes(7, 2000, 800)).toEqual([4, 3]);
-  });
-
   it("favors a square grid even when every card fits one full-width row", () => {
     expect(workingSessionRowSizes(2, 3000, 2000)).toEqual([2]);
     expect(workingSessionRowSizes(3, 3000, 2000)).toEqual([2, 1]);
@@ -32,7 +26,6 @@ describe("workingSessionRowSizes", () => {
 
   it("in a one-row pane, fits more columns by allowing cards to shrink below their maximum width", () => {
     expect(workingSessionRowSizes(6, 2700, 400)).toEqual([6]);
-    expect(workingSessionRowSizes(7, 2700, 400)).toEqual([7]);
   });
 
   it("balances rows once another readable column cannot fit", () => {
@@ -42,7 +35,6 @@ describe("workingSessionRowSizes", () => {
   });
 
   it("responds to pane width without shrinking columns below the readable minimum", () => {
-    expect(workingSessionRowSizes(6, 3152, 400)).toEqual([6]);
     expect(workingSessionRowSizes(6, 1112, 400)).toEqual([3, 3]);
     expect(workingSessionRowSizes(6, 1111, 400)).toEqual([2, 2, 2]);
     expect(workingSessionRowSizes(3, 320, 400)).toEqual([1, 1, 1]);

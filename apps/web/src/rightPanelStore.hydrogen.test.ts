@@ -17,20 +17,28 @@ beforeEach(() => {
   useRightPanelStore.setState(useRightPanelStore.getInitialState());
 });
 
-it("close hides the panel without clearing its selected surface", () => {
-  useRightPanelStore.getState().open(refA, "device");
-  useRightPanelStore.getState().close(refA);
-  expect(selectActiveRightPanel(useRightPanelStore.getState().byThreadKey, refA)).toBeNull();
-  expect(selectSelectedRightPanelSurface(useRightPanelStore.getState().byThreadKey, refA)).toEqual({
-    id: "device",
-    kind: "device",
-  });
-  expect(selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, refA)).toEqual({
-    isOpen: false,
-    activeSurfaceId: "device",
-    surfaces: [{ id: "device", kind: "device" }],
-  });
-});
+it.each(["close", "toggle"] as const)(
+  "%s hides the panel and preserves its selected surface",
+  (action) => {
+    const store = useRightPanelStore.getState();
+    if (action === "toggle") {
+      store.toggle(refA, "diff");
+      expect(selectActiveRightPanel(useRightPanelStore.getState().byThreadKey, refA)).toBe("diff");
+      store.toggle(refA, "diff");
+    } else {
+      store.open(refA, "diff");
+      store.close(refA);
+    }
+    const panels = useRightPanelStore.getState().byThreadKey;
+    expect(selectActiveRightPanel(panels, refA)).toBeNull();
+    expect(selectSelectedRightPanelSurface(panels, refA)).toEqual({ id: "diff", kind: "diff" });
+    expect(selectThreadRightPanelState(panels, refA)).toEqual({
+      isOpen: false,
+      activeSurfaceId: "diff",
+      surfaces: [{ id: "diff", kind: "diff" }],
+    });
+  },
+);
 
 it("reopens review and keeps it open on repeated focus without losing other surfaces", () => {
   useRightPanelStore.getState().open(refA, "files");
@@ -54,18 +62,6 @@ it("toggles empty panel visibility without creating a surface", () => {
 
   useRightPanelStore.getState().toggleVisibility(refA);
   expect(useRightPanelStore.getState().byThreadKey).toEqual({});
-});
-
-it("toggle hides the panel without discarding the active surface", () => {
-  useRightPanelStore.getState().toggle(refA, "diff");
-  expect(selectActiveRightPanel(useRightPanelStore.getState().byThreadKey, refA)).toBe("diff");
-  useRightPanelStore.getState().toggle(refA, "diff");
-  expect(selectActiveRightPanel(useRightPanelStore.getState().byThreadKey, refA)).toBeNull();
-  expect(selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, refA)).toEqual({
-    isOpen: false,
-    activeSurfaceId: "diff",
-    surfaces: [{ id: "diff", kind: "diff" }],
-  });
 });
 
 it("toggle to a different kind switches active", () => {

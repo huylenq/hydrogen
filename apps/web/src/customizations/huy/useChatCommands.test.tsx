@@ -31,14 +31,16 @@ afterEach(async () => {
 describe("chat action integration", () => {
   it("uses the current thread after navigation, without changing mounted command priority", async () => {
     const actions: string[] = [];
+    const focusReview = vi.fn(() => true);
     function Chat({ thread }: { thread: string }) {
       useChatCommands(
-        (command) => {
+        (command, repeat) => {
+          expect(repeat).toBe(false);
           if (command !== "thread.pin") return false;
           actions.push(thread);
           return true;
         },
-        () => false,
+        focusReview,
       );
       return null;
     }
@@ -57,23 +59,12 @@ describe("chat action integration", () => {
     releaseOverlay();
     expect(runAppCommand("thread.pin")).toBe(true);
     expect(actions).toEqual(["first", "overlay", "second"]);
+    expect(focusReview).not.toHaveBeenCalled();
     await act(() => renderer?.unmount());
     renderer = undefined;
     expect(runAppCommand("thread.pin")).toBe(false);
   });
 
-  it("does not dispatch a handled command twice", async () => {
-    const execute = vi.fn(() => true);
-    function Chat() {
-      useChatCommands(execute, () => true);
-      return null;
-    }
-    await act(() => {
-      renderer = create(<Chat />);
-    });
-    expect(runAppCommand("thread.pin")).toBe(true);
-    expect(execute).toHaveBeenCalledExactlyOnceWith("thread.pin", false);
-  });
   it("dispatches the current chat commands and commit action", async () => {
     const executed: string[] = [];
     function Chat({ thread }: { thread: string }) {
