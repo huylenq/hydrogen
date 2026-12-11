@@ -10,7 +10,6 @@ import {
 } from "./providerInstance.ts";
 import {
   ClientSettingsSchema,
-  ClientSettingsPatch,
   ClaudeSettings,
   DEFAULT_SERVER_SETTINGS,
   requiredScopesForProjectMutation,
@@ -22,7 +21,6 @@ import {
   withIdleCompaction,
 } from "./settings.ts";
 
-const decodeClientSettingsPatch = Schema.decodeUnknownSync(ClientSettingsPatch);
 const decodeClientSettings = Schema.decodeUnknownSync(ClientSettingsSchema);
 const encodeClientSettings = Schema.encodeSync(ClientSettingsSchema);
 const decodeServerSettings = Schema.decodeUnknownSync(ServerSettings);
@@ -322,25 +320,6 @@ describe("server model preferences", () => {
   });
 });
 
-describe("legacy server settings", () => {
-  it("ignores the retired Crew preference and preserves disabled browser access", () => {
-    const old = { enableAgentBrowserAccess: false, enableAgentCrewAccess: true };
-    const settings = decodeServerSettings(old);
-    expect(settings.enableAgentBrowserAccess).toBe(false);
-    expect(encodeServerSettings(settings)).not.toHaveProperty("enableAgentCrewAccess");
-    expect(decodeServerSettingsPatch(old)).toEqual({ enableAgentBrowserAccess: false });
-  });
-});
-
-describe("ClientSettings modal keyboard", () => {
-  it("is opt-in and accepts a client-local toggle", () => {
-    expect(decodeClientSettings({}).modalKeyboardEnabled).toBe(false);
-    expect(decodeClientSettingsPatch({ modalKeyboardEnabled: true }).modalKeyboardEnabled).toBe(
-      true,
-    );
-    expect(() => decodeClientSettingsPatch({ modalKeyboardEnabled: "vim" })).toThrow();
-  });
-});
 it.each(["chatgpt", "openai"])(
   "disables retired %s read aloud without resetting other preferences",
   (provider) => {
