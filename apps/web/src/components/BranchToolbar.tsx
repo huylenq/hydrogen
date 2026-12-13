@@ -1,3 +1,4 @@
+import { useOwnerWindow } from "~/lib/ownerWindow";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { contextMenuSourceOf } from "../contextMenuSource";
 import {
@@ -223,6 +224,7 @@ const RunContextSelector = memo(function RunContextSelector({
   const keybindings = useAtomValue(primaryServerKeybindingsAtom);
   const pinShortcutLabel = shortcutLabelForCommand(keybindings, "thread.pin");
   const composerFloatingLayerProps = useComposerMenuProps();
+  const owner = useOwnerWindow();
   const vimEnabled = useClientSettings((settings) => settings.modalKeyboardEnabled);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const popupRef = useRef<HTMLDivElement>(null);
@@ -342,7 +344,7 @@ const RunContextSelector = memo(function RunContextSelector({
         const trigger = triggerRef.current;
         const workspace = trigger?.dataset.openToWorkspace;
         if (trigger) delete trigger.dataset.openToWorkspace;
-        if (!open || !getClientSettings().modalKeyboardEnabled) return;
+        if (!open || owner !== window || !getClientSettings().modalKeyboardEnabled) return;
         const group = workspace
           ? popupRef.current?.querySelector("[data-workspace-choices]")
           : popupRef.current;
@@ -737,6 +739,7 @@ export const BranchToolbar = memo(function BranchToolbar({
   onEnvironmentChange,
   trailing,
 }: BranchToolbarProps) {
+  const owner = useOwnerWindow();
   const m = useMessages();
   const branchSelectorRef = useRef<BranchToolbarBranchSelectorHandle>(null);
   const threadRef = scopeThreadRef(environmentId, threadId);
@@ -777,12 +780,14 @@ export const BranchToolbar = memo(function BranchToolbar({
       usePreviousWorktree: () => {
         if (!showGitControls || !canUsePreviousWorktree || !previousWorktreeSeed) return;
         onUsePreviousWorktree();
-        if (!getClientSettings().modalKeyboardEnabled) onComposerFocusRequest?.();
+        if (owner !== window || !getClientSettings().modalKeyboardEnabled)
+          onComposerFocusRequest?.();
       },
     }),
     [
       canUsePreviousWorktree,
       onComposerFocusRequest,
+      owner,
       onUsePreviousWorktree,
       previousWorktreeSeed,
       showGitControls,

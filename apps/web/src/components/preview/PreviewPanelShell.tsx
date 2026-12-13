@@ -1,3 +1,4 @@
+import { useOwnerWindow } from "~/lib/ownerWindow";
 import { registerAppCommands } from "~/appCommands";
 import { useGT } from "gt-react";
 import {
@@ -106,7 +107,9 @@ function PreviewPanelShellFrame(
 
   const pressedToggle = useRef<HTMLElement | null>(null);
   const { width, handlers, observeRow, resizeBy } = props.inlineSize;
-  const keyboardResizable = props.modalSurface === "rightPanel" && isInline && open && !maximized;
+  const owner = useOwnerWindow();
+  const keyboardResizable =
+    owner === window && props.modalSurface === "rightPanel" && isInline && open && !maximized;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Registers resize shortcuts only while the mounted panel has a user-controlled inline width.
   useEffect(() => {
     if (!keyboardResizable) return;

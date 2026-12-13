@@ -1,3 +1,4 @@
+import { useOwnerWindow } from "~/lib/ownerWindow";
 import { getClientSettings } from "../../hooks/useSettings";
 import { modalPickerFinalFocus } from "../../modalKeyboardDom";
 import {
@@ -116,6 +117,8 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
   triggerAriaLabel?: string;
   onOpenChange?: (open: boolean) => void;
   onOpenProviderSetup?: (instanceId: ProviderInstanceId) => void;
+  /** Shows a + under the provider rail; the picker closes before this runs. */
+  onAddProvider?: () => void;
   getModelDisabledReason?: (instanceId: ProviderInstanceId, model: string) => string | null;
   onInstanceModelChange: (instanceId: ProviderInstanceId, model: string) => void;
   /** Shown after the model name inside the same trigger, such as the effort level. */
@@ -132,6 +135,7 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
   footer?: ReactNode;
 }) {
   const composerFloatingLayerProps = useComposerMenuProps();
+  const owner = useOwnerWindow();
   const [uncontrolledIsMenuOpen, setUncontrolledIsMenuOpen] = useState(false);
   const isMenuOpen = props.open ?? uncontrolledIsMenuOpen;
   const registry = useContext(RegistryContext);
@@ -325,6 +329,14 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
       terminalOpen={props.terminalOpen ?? false}
       onRequestClose={() => setIsMenuOpen(false)}
       {...(props.onOpenProviderSetup ? { onOpenProviderSetup: props.onOpenProviderSetup } : {})}
+      {...(props.onAddProvider
+        ? {
+            onAddProvider: () => {
+              setIsMenuOpen(false);
+              props.onAddProvider?.();
+            },
+          }
+        : {})}
       getModelDisabledReason={(instanceId, model) =>
         props.disabled
           ? gt`Model picker is disabled`
@@ -465,7 +477,7 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
       <PopoverPopup
         {...(props.isComposerOwned ? composerFloatingLayerProps : {})}
         finalFocus={() =>
-          modalPickerFinalFocus(getClientSettings().modalKeyboardEnabled) ??
+          modalPickerFinalFocus(owner === window && getClientSettings().modalKeyboardEnabled) ??
           (props.isComposerOwned ? (composerFloatingLayerProps.finalFocus?.() ?? true) : true)
         }
         ref={(popup) => {
@@ -501,7 +513,9 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
                     if (event.nativeEvent.isComposing || event.keyCode === 229) return;
                     const left =
                       event.key === "ArrowLeft" ||
-                      (getClientSettings().modalKeyboardEnabled && event.key === "h");
+                      (owner === window &&
+                        getClientSettings().modalKeyboardEnabled &&
+                        event.key === "h");
                     if (!left || event.altKey || event.ctrlKey || event.metaKey) return;
                     event.preventDefault();
                     event.stopPropagation();

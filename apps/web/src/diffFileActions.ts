@@ -16,7 +16,10 @@ interface OpenDiffFilePrimaryActionInput {
   readonly repositoryRoot?: string | undefined;
   /** A new-file line to open at. */
   readonly line?: number | undefined;
-  readonly openInEditor: (targetPath: string) => void;
+  readonly openInEditor: (
+    targetPath: string,
+    options: { readonly exactPath: true; readonly line?: number },
+  ) => void;
 }
 
 function normalizedRelativePathSegments(
@@ -122,8 +125,8 @@ export function openDiffFilePrimaryAction({
     return;
   }
 
-  const resolvedPath = activeCwd
-    ? joinDiffFilePath(activeCwd, workspaceFilePath)
-    : workspaceFilePath;
-  openInEditor(line === undefined ? resolvedPath : `${resolvedPath}:${line}`);
+  openInEditor(activeCwd ? joinDiffFilePath(activeCwd, workspaceFilePath) : workspaceFilePath, {
+    exactPath: true,
+    ...(line === undefined ? {} : { line }),
+  });
 }

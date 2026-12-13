@@ -1,3 +1,4 @@
+import { OwnerWindowContext } from "~/lib/ownerWindow";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { useRef, useSyncExternalStore, use } from "react";
 import { useSyncExternalStoreWithSelector } from "use-sync-external-store/with-selector";
@@ -325,11 +326,18 @@ const selectWholeClientSettings = (settings: ClientSettings) => settings;
 export function useClientSettings<T = ClientSettings>(
   selector?: (settings: ClientSettings) => T,
 ): T {
+  const owner = use(OwnerWindowContext);
+  const select = selector ?? (selectWholeClientSettings as (settings: ClientSettings) => T);
   return useSyncExternalStoreWithSelector(
     subscribeClientSettings,
     getClientSettingsSnapshot,
     getDefaultClientSettings,
-    selector ?? (selectWholeClientSettings as (settings: ClientSettings) => T),
+    (settings) =>
+      select(
+        owner !== null && owner !== window && settings.modalKeyboardEnabled
+          ? { ...settings, modalKeyboardEnabled: false }
+          : settings,
+      ),
     Equal.equals,
   );
 }

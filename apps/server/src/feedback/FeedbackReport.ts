@@ -156,6 +156,7 @@ const T3_CLI_COMMANDS: ReadonlyArray<string> = [
   "t3 browser setup",
   "t3 project",
   "t3 project add",
+  "t3 project move",
   "t3 project remove",
   "t3 project rename",
   "t3 thread",
@@ -163,6 +164,7 @@ const T3_CLI_COMMANDS: ReadonlyArray<string> = [
   "t3 thread start",
   "t3 thread send",
   "t3 thread show",
+  "t3 thread configure",
   "t3 feedback",
   "t3 feedback list",
   "t3 workflow",
@@ -220,7 +222,7 @@ export type FeedbackReport = typeof FeedbackReport.Type;
 
 // The shared resolver knows the presented tools; the prefix covers the rest, such as these.
 // Codex also registers `t3-code-direct` for T3 tools it keeps out of Code Mode.
-const T3_PREFIX = /^(?:mcp__t3[-_]?code(?:[-_]direct)?__|t3[-_]?code(?:[-_]direct)?[.:/])/iu;
+const T3_PREFIX = /^(?:mcp[-_]{1,2})?t3[-_]?code(?:[-_]direct)?(?:_{1,2}|[.:/])/iu;
 
 /** The bare name of a registered T3 tool however a provider prefixed it, else undefined. */
 export const resolveT3ToolName = (name: string, toolNames: ReadonlyArray<string>) => {

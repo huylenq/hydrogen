@@ -94,7 +94,7 @@ const READING_REVEAL_EVENT = "t3code:modal-timeline-reveal";
  * otherwise the page just lets go.
  */
 export function releaseEmbeddedFocus(frame: HTMLElement): void {
-  if (!enabled()) {
+  if (frame.ownerDocument !== document || !enabled()) {
     frame.blur();
     return;
   }

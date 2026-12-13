@@ -1,3 +1,4 @@
+import { useThreadPopout } from "~/threadPopoutStore";
 import { useParams } from "@tanstack/react-router";
 import {
   HuyWorkspace,
@@ -462,6 +463,9 @@ export function AppSidebarLayout({
     select: (params) => resolveThreadRouteTarget(params),
   });
   const pathname = useLocation({ select: (location) => location.pathname });
+  const poppedOutThread = useThreadPopout(
+    routeTarget?.kind === "server" ? routeTarget.threadRef : null,
+  );
   const flowAvailable = !pathname.startsWith("/settings") && routeTarget !== null;
   const isMacosDesktop = isElectron && isMacPlatform(navigator.platform);
   const [sidebarWidth, setSidebarWidth] = useState(readInitialThreadSidebarWidth);
@@ -544,7 +548,7 @@ export function AppSidebarLayout({
             </Sidebar>
           </>
         ) : null}
-        <HuyWorkspace hasThread={routeTarget !== null}>{children}</HuyWorkspace>
+        <HuyWorkspace hasThread={routeTarget !== null && !poppedOutThread}>{children}</HuyWorkspace>
         <BackgroundThreadAnnouncer />
         <SidebarControl flowAvailable={flowAvailable} showSidebar={showSidebar} />
         <ThreadRenameCommandHost />

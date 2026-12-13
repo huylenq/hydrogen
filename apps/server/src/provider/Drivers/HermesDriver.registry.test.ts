@@ -24,7 +24,6 @@ import { HermesDriver } from "./HermesDriver.ts";
 
 const driver = ProviderDriverKind.make("hermes");
 const testLayer = TestProviderHost.layer({ runBackgroundWork: false }).pipe(
-  Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
   Layer.provideMerge(McpProviderSessions.layer),
   Layer.provideMerge(
     Layer.succeed(
@@ -33,6 +32,7 @@ const testLayer = TestProviderHost.layer({ runBackgroundWork: false }).pipe(
     ),
   ),
   Layer.provideMerge(IdAllocator.layer),
+  Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
   Layer.provideMerge(
     Layer.mock(SecretResolver.SecretResolver)({
       read: (references) => Effect.succeed(references.map(() => undefined)),

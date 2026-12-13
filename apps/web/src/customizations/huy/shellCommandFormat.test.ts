@@ -1,4 +1,4 @@
-// @effect-diagnostics-next-line nodeBuiltinImport:off - compare real Bash output before and after display formatting.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- compare real Bash output before and after display formatting.
 import * as NodeChildProcess from "node:child_process";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { describe, expect, it } from "vite-plus/test";
@@ -54,9 +54,9 @@ describe("formatShellCommand", () => {
   });
 
   it("preserves quoted strings, expansions, escapes, and comments verbatim", () => {
-    const command = `echo "two  words; && |" '$HOME' a\\ b; # comment\necho "${"${HOME:-a;b}"}"`;
+    const command = `echo "two  words; && |" '$HOME' a\\ b; # comment\necho "\${HOME:-a;b}"`;
     expect(formatShellCommand(command)).toBe(
-      `echo "two  words; && |" '$HOME' a\\ b; # comment\necho "${"${HOME:-a;b}"}"`,
+      `echo "two  words; && |" '$HOME' a\\ b; # comment\necho "\${HOME:-a;b}"`,
     );
   });
 

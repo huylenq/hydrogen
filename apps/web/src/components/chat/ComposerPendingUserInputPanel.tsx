@@ -1,7 +1,15 @@
 import { type RuntimeRequestId, type ScopedThreadRef } from "@t3tools/contracts";
 import { markdownProseDirection, textDirection } from "~/textDirection";
 import { useGT } from "gt-react";
-import { memo, use, useEffect, useEffectEvent, useRef, useState } from "react";
+import {
+  memo,
+  use,
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { BackgroundThreadContext } from "./backgroundThread";
 import { useStableCallback } from "~/hooks/useStableCallback";
 import { registerAppCommands } from "../../appCommands";
@@ -15,10 +23,11 @@ import {
 import { CheckboxMark } from "../ui/checkbox";
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../ui/collapsible";
 import { Kbd } from "../ui/kbd";
-import { cn } from "~/lib/utils";
+import { cn, isMacPlatform } from "~/lib/utils";
 import { useClientSettings } from "../../hooks/useSettings";
 import { modalEventIsEditable, modalEventIsEmbedded } from "../../modalKeyboardDom";
 import { isEditableFocused } from "~/lib/editableFocus";
+import { useOwnerWindow } from "~/lib/ownerWindow";
 import { isInSideChatPane } from "~/lib/sideChatPane";
 import { ComposerBanner } from "./ComposerBanner";
 import ChatMarkdown from "../ChatMarkdown";
@@ -97,6 +106,7 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
   // Message-mode requests remain answerable after their provider turn ends.
   const canRespond = prompt.responseCapability !== "not_resumable";
   const responseDisabled = disabled || isResponding || !canRespond;
+  const ownerDocument = useOwnerWindow().document;
   const modalEnabled = useClientSettings((settings) => settings.modalKeyboardEnabled);
   const questionPanelRef = useRef<HTMLDivElement>(null);
   const autoAdvanceTimerRef = useRef<number | null>(null);
@@ -121,12 +131,18 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
   useEffect(
     () =>
       registerAppCommands((command) => {
-        if (command !== "question.focus" || !activeQuestion || responseDisabled) return false;
+        if (
+          ownerDocument !== document ||
+          command !== "question.focus" ||
+          !activeQuestion ||
+          responseDisabled
+        )
+          return false;
         setCollapsedQuestionId(null);
         requestModalFocus("question");
         return true;
       }),
-    [activeQuestion, responseDisabled],
+    [activeQuestion, responseDisabled, ownerDocument],
   );
 
   // The optimistic pick is dropped once the draft confirms it or the question moves on.
@@ -176,38 +192,76 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
     activeQuestion && !responseDisabled && !isCollapsed && !backgroundThread
       ? Math.min(activeQuestion.options.length, 9)
       : 0;
+  // The panel's own window: a thread pop-out has its own keys and focus.
+  const answerBoxFocused = useSyncExternalStore(
+    (onChange) => subscribeToDocumentFocus(ownerDocument, onChange),
+    () => isComposerEditorElement(ownerDocument.activeElement),
+  );
+  const shortcutBadgePrefix =
+    !modalEnabled && shortcutOptionCount > 0 && answerBoxFocused
+      ? isMacPlatform(navigator.platform)
+        ? "⌥"
+        : "Alt+"
+      : "";
 
   // In modal mode the focused question owns numbers; elsewhere they navigate panels.
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes a document keydown listener for digit shortcuts while a question is answerable
   useEffect(() => {
     if (!activeQuestion || shortcutOptionCount === 0) return;
     const handler = (event: globalThis.KeyboardEvent) => {
-      if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
+      if (event.defaultPrevented) return;
       const target = event.target;
-      if (isInSideChatPane(target) || isEditableFocused(target)) return;
-      if (
-        target instanceof HTMLElement &&
-        target.closest(
-          'select, [role="dialog"], [aria-modal="true"], [role="menu"], [role="combobox"], [data-slot$="popup"]',
+      let optionIndex: number | null;
+      if (modalEnabled) {
+        if (isInSideChatPane(target) || isEditableFocused(target)) return;
+        if (
+          target instanceof HTMLElement &&
+          target.closest(
+            'select, [role="dialog"], [aria-modal="true"], [role="menu"], [role="combobox"], [data-slot$="popup"]',
+          )
         )
-      )
-        return;
-      const optionIndex = pendingUserInputOptionIndex(event, {
-        modalEnabled,
-        questionFocused: questionPanelRef.current?.contains(document.activeElement) ?? false,
-        editable: modalEventIsEditable(event) || modalEventIsEmbedded(event),
-        optionCount: activeQuestion.options.length,
-      });
-      if (optionIndex === null) return;
+          return;
+        optionIndex = pendingUserInputOptionIndex(event, {
+          modalEnabled,
+          questionFocused: questionPanelRef.current?.contains(ownerDocument.activeElement) ?? false,
+          editable: modalEventIsEditable(event) || modalEventIsEmbedded(event),
+          optionCount: activeQuestion.options.length,
+        });
+        if (optionIndex === null) return;
+      } else {
+        if (isInSideChatPane(target)) return;
+        // Focus starts in the answer box, where a bare digit types, so a modifier selects there.
+        let digit: number;
+        if (isComposerEditorElement(target)) {
+          digit = answerBoxShortcutDigit(event);
+        } else {
+          if (event.metaKey || event.ctrlKey || event.altKey) return;
+          if (isEditableFocused(target)) return;
+          if (
+            target !== null &&
+            "nodeType" in target &&
+            target.nodeType === Node.ELEMENT_NODE &&
+            (target as Element).closest(
+              '[role="dialog"], [aria-modal="true"], [role="menu"], [role="combobox"], [data-slot$="popup"]',
+            )
+          ) {
+            return;
+          }
+          digit = Number.parseInt(event.key, 10);
+        }
+        if (Number.isNaN(digit) || digit < 1 || digit > 9) return;
+        optionIndex = digit - 1;
+        if (optionIndex >= activeQuestion.options.length) return;
+      }
       const option = activeQuestion.options[optionIndex];
       if (!option) return;
       event.preventDefault();
       if (event.repeat) return;
       selectOptionFromShortcut(activeQuestion.id, option.value ?? option.label);
     };
-    document.addEventListener("keydown", handler);
-    return () => document.removeEventListener("keydown", handler);
-  }, [activeQuestion, modalEnabled, shortcutOptionCount]);
+    ownerDocument.addEventListener("keydown", handler);
+    return () => ownerDocument.removeEventListener("keydown", handler);
+  }, [activeQuestion, modalEnabled, shortcutOptionCount, ownerDocument]);
 
   if (!activeQuestion) {
     return null;
@@ -352,8 +406,8 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
                       ) : null}
                     </div>
                     {index < 9 ? (
-                      <span className="flex h-5 w-7 shrink-0 items-center justify-center sm:w-6">
-                        <Kbd>{index + 1}</Kbd>
+                      <span className="flex h-5 min-w-7 shrink-0 items-center justify-end sm:min-w-6">
+                        <Kbd>{`${shortcutBadgePrefix}${index + 1}`}</Kbd>
                       </span>
                     ) : null}
                   </>
@@ -406,8 +460,39 @@ function OptionRadio({ checked }: { checked: boolean }) {
       )}
     >
       {checked ? (
-        <span className="-inset-px absolute flex items-center justify-center rounded-full bg-primary before:size-2 before:rounded-full before:bg-primary-foreground sm:before:size-1.5" />
+        <span className="-inset-px absolute flex items-center justify-center rounded-full bg-primary before:size-2 before:rounded-full before:bg-primary-foreground sm:before:size-1.5 forced-colors:bg-[Highlight]" />
       ) : null}
     </span>
   );
+}
+
+function isComposerEditorElement(target: EventTarget | null): boolean {
+  return (
+    target instanceof Element &&
+    !isInSideChatPane(target) &&
+    target.closest('[data-testid="composer-editor"]') !== null
+  );
+}
+
+function subscribeToDocumentFocus(doc: Document, onChange: () => void) {
+  doc.addEventListener("focusin", onChange);
+  doc.addEventListener("focusout", onChange);
+  return () => {
+    doc.removeEventListener("focusin", onChange);
+    doc.removeEventListener("focusout", onChange);
+  };
+}
+
+// Option+digit, plus Control+digit on macOS; the digit comes from event.code. Numpad is excluded
+// (Alt+numpad enters character codes on Windows). On macOS, Option+digit that types printable
+// ASCII (UK `#`, German `[`) keeps typing; AZERTY Alt+Digit1 reports `&` off macOS and still picks.
+function answerBoxShortcutDigit(event: globalThis.KeyboardEvent): number {
+  if (event.metaKey || event.shiftKey) return Number.NaN;
+  const isMac = isMacPlatform(navigator.platform);
+  const optionDigit = event.altKey && !event.ctrlKey;
+  const controlDigit = event.ctrlKey && !event.altKey && isMac;
+  if (!optionDigit && !controlDigit) return Number.NaN;
+  if (optionDigit && isMac && /^[!-/:-~]$/.test(event.key)) return Number.NaN;
+  const match = /^Digit([1-9])$/.exec(event.code);
+  return match ? Number(match[1]) : Number.NaN;
 }

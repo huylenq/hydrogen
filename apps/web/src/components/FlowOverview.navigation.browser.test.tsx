@@ -93,6 +93,8 @@ vi.mock("./ui/tooltip", async () => {
     TooltipTrigger: ({ render, children }: { render: React.ReactElement; children: ReactNode }) =>
       cloneElement(render, {}, children),
     TooltipPopup: () => null,
+    useTooltipScrollTracker: () => null,
+    useTooltipHoldPositionOnExit: () => false,
   };
 });
 vi.mock("./chat/ThreadDetailsControl", () => ({

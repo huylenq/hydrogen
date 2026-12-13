@@ -22,9 +22,9 @@ it.each(["close", "toggle"] as const)(
   (action) => {
     const store = useRightPanelStore.getState();
     if (action === "toggle") {
-      store.toggle(refA, "diff");
+      store.open(refA, "diff");
       expect(selectActiveRightPanel(useRightPanelStore.getState().byThreadKey, refA)).toBe("diff");
-      store.toggle(refA, "diff");
+      store.toggleVisibility(refA);
     } else {
       store.open(refA, "diff");
       store.close(refA);
@@ -64,9 +64,9 @@ it("toggles empty panel visibility without creating a surface", () => {
   expect(useRightPanelStore.getState().byThreadKey).toEqual({});
 });
 
-it("toggle to a different kind switches active", () => {
-  useRightPanelStore.getState().toggle(refA, "preview");
-  useRightPanelStore.getState().toggle(refA, "device");
+it("opening a different kind switches active", () => {
+  useRightPanelStore.getState().open(refA, "preview");
+  useRightPanelStore.getState().open(refA, "device");
   expect(selectActiveRightPanel(useRightPanelStore.getState().byThreadKey, refA)).toBe("device");
 });
 

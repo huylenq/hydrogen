@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off preferSchemaOverJson:off
+/* oxlint-disable effecttsgo/node-builtin-import -- The test fixture generates and inspects a real ACP subprocess protocol and executable paths. */
 import * as NodePath from "node:path";
 import * as NodeURL from "node:url";
 import {

@@ -1,3 +1,4 @@
+import { useOwnerWindow, isElementOfAnyWindow } from "~/lib/ownerWindow";
 import { useComposerHandleContext } from "../../composerHandleContext";
 import { getClientSettings } from "../../hooks/useSettings";
 import { modalPickerFinalFocus } from "../../modalKeyboardDom";
@@ -16,15 +17,16 @@ export const composerFloatingLayerProps = {
 
 export function useComposerMenuProps() {
   const composerRef = useComposerHandleContext();
+  const owner = useOwnerWindow();
   const isCoarsePointer = useMediaQuery({ pointer: "coarse" });
 
   return {
     ...composerFloatingLayerProps,
     onKeyDown: (event: KeyboardEvent<HTMLElement>) => {
       if (event.nativeEvent.isComposing || event.keyCode === 229) return;
-      const vim = getClientSettings().modalKeyboardEnabled;
+      const vim = owner === window && getClientSettings().modalKeyboardEnabled;
       const editing =
-        event.target instanceof Element &&
+        isElementOfAnyWindow(event.target) &&
         event.target.closest('input, textarea, [contenteditable="true"]') !== null;
       adaptVimPickerKey(event, vim, editing);
       if (vim && !editing && !event.altKey && !event.metaKey && !event.ctrlKey && !event.shiftKey) {
@@ -33,11 +35,13 @@ export function useComposerMenuProps() {
       }
     },
     finalFocus: () => {
-      const vimFocus = modalPickerFinalFocus(getClientSettings().modalKeyboardEnabled);
+      const vimFocus = modalPickerFinalFocus(
+        owner === window && getClientSettings().modalKeyboardEnabled,
+      );
       if (vimFocus !== null) return vimFocus;
       if (isCoarsePointer || !composerRef) return true;
-      const activeElement = document.activeElement;
-      if (activeElement !== document.body && !isInsideComposerFloatingLayer(activeElement)) {
+      const activeElement = owner.document.activeElement;
+      if (activeElement !== owner.document.body && !isInsideComposerFloatingLayer(activeElement)) {
         return false;
       }
       composerRef.current?.focusAtEnd();
@@ -47,19 +51,19 @@ export function useComposerMenuProps() {
 }
 
 export function isInsideComposerFloatingLayer(target: EventTarget | null): boolean {
-  return target instanceof Element && target.closest(COMPOSER_FLOATING_LAYER_SELECTOR) !== null;
+  return isElementOfAnyWindow(target) && target.closest(COMPOSER_FLOATING_LAYER_SELECTOR) !== null;
 }
 
 export function isInsideCollapsedComposerControls(target: EventTarget | null): boolean {
   return (
-    target instanceof Element &&
+    isElementOfAnyWindow(target) &&
     target.closest('[data-chat-composer-collapsed-controls="true"]') !== null
   );
 }
 
 export function isInsideRestingComposerControlScope(target: EventTarget | null): boolean {
   return (
-    target instanceof Element &&
+    isElementOfAnyWindow(target) &&
     (target.closest('[data-chat-composer-resting-controls="true"]') !== null ||
       target.closest('[data-chat-composer-resting-images="true"]') !== null ||
       target.closest("[data-composer-context-control]") !== null ||
@@ -84,7 +88,7 @@ export function focusRequestedPermission(open: boolean, trigger: HTMLElement | n
 /** Focuses the checked permission in the menu this trigger opened. */
 export function focusCheckedPermission(trigger: HTMLElement | null): void {
   const popupId = trigger?.getAttribute("aria-controls");
-  const popup = popupId ? document.getElementById(popupId) : null;
+  const popup = popupId ? trigger?.ownerDocument.getElementById(popupId) : null;
   popup
     ?.querySelector<HTMLElement>("[data-composer-permissions] [aria-checked='true']")
     ?.focus({ preventScroll: true });

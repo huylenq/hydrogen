@@ -36,7 +36,6 @@ vi.mock("../acp/HermesAcpSupport.ts", async (importOriginal) => ({
 }));
 
 const testLayer = TestProviderHost.layer({ runBackgroundWork: false }).pipe(
-  Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
   Layer.provideMerge(McpProviderSessions.layer),
   Layer.provideMerge(
     Layer.succeed(
@@ -45,6 +44,7 @@ const testLayer = TestProviderHost.layer({ runBackgroundWork: false }).pipe(
     ),
   ),
   Layer.provideMerge(IdAllocator.layer),
+  Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
 );
 
 it.layer(testLayer)("Hermes verification", (it) => {

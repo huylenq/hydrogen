@@ -1,3 +1,5 @@
+import { OwnerWindowContext } from "../lib/ownerWindow";
+import { useThreadPopoutStore, type ThreadPopout } from "../threadPopoutStore";
 /* oxlint-disable t3code/require-disposable-render -- These fixtures reset synthetic globals and any mounted root together in teardown to exercise keyboard and focus lifetimes. */
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import {
@@ -93,6 +95,8 @@ function Probe() {
 beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.stubGlobal("self", {});
+  vi.stubGlobal("window", {});
+  useThreadPopoutStore.setState({ popouts: [] });
   vi.stubGlobal("document", new EventTarget());
   data.listeners.clear();
   useSessionImportanceStore.setState({ keys: new Set() });
@@ -154,12 +158,19 @@ beforeEach(() => {
 });
 afterEach(async () => {
   await act(() => renderer?.unmount());
+  useThreadPopoutStore.setState({ popouts: [] });
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
 
-async function mount(initialEntry = "/env/source") {
-  const root = createRootRoute({ component: Probe });
+async function mount(initialEntry = "/env/source", owner: Window | null = null) {
+  const root = createRootRoute({
+    component: () => (
+      <OwnerWindowContext.Provider value={owner}>
+        <Probe />
+      </OwnerWindowContext.Provider>
+    ),
+  });
   const thread = createRoute({ getParentRoute: () => root, path: "/$environmentId/$threadId" });
   const draft = createRoute({ getParentRoute: () => root, path: "/draft/$draftId" });
   const settings = createRoute({ getParentRoute: () => root, path: "/settings/general" });
@@ -176,6 +187,31 @@ async function mount(initialEntry = "/env/source") {
 }
 
 describe("flow navigation integration", () => {
+  it("leaves detached-window actions with upstream navigation", async () => {
+    const popup = {} as Window;
+    const router = await mount("/env/source", popup);
+    expect(prepare(source)).toBeNull();
+    expect(router.state.location.pathname).toBe("/env/source");
+  });
+
+  it("excludes a detached waiting session from the main Flow queue and advancement", async () => {
+    const detached = data.threads[0]!;
+    data.threads.push({ ...detached, id: ThreadId.make("remaining") });
+    const ref = scopeThreadRef(detached.environmentId, detached.id);
+    useThreadPopoutStore.setState({
+      popouts: [{ key: scopedThreadKey(ref), threadRef: ref } as ThreadPopout],
+    });
+    const router = await mount();
+    expect(displayedFlow.attention.map((entry) => entry.thread.id)).toEqual(["remaining"]);
+    const finish = prepare(source);
+    const navigate = vi.spyOn(router, "navigate");
+    await act(async () => {
+      finish?.({ kind: "turn", messageId: MessageId.make("sent") });
+      await navigate.mock.results.at(-1)?.value;
+    });
+    expect(router.state.location.pathname).toBe("/env/remaining");
+  });
+
   it("uses the latest importance flags when a foreground send completes", async () => {
     const next = data.threads[0]!;
     data.threads.push({
