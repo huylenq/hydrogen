@@ -423,6 +423,8 @@ export interface PullRequestProviderApi {
     readonly cwd: string;
     readonly host: string;
     readonly repositories: ReadonlyArray<string>;
+    /** Use the search index alone, without probing repositories absent from the page. */
+    readonly searchOnly?: boolean;
     readonly state: PullRequestListState;
     readonly involvement: PullRequestInvolvement;
     readonly viewer: string;
