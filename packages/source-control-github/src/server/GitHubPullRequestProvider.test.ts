@@ -817,6 +817,19 @@ describe("listChangeRequestsAcross", () => {
     }),
   );
 
+  it.effect("keeps an empty search-only page to a single request, even with a cold cache", () =>
+    Effect.gen(function* () {
+      const checks: Array<string> = [];
+      const read = yield* providerAnswering({
+        pages: [{ items: [], truncated: false }],
+        checks,
+      });
+      const page = yield* read({ ...across, involvement: "reviewing", searchOnly: true });
+      expect(checks).toEqual([]);
+      expect(page.unresolved).toEqual([]);
+    }),
+  );
+
   it.effect("leaves a repository search does not cover to be read on its own", () =>
     Effect.gen(function* () {
       const read = yield* providerAnswering({

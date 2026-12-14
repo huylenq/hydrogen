@@ -188,6 +188,7 @@ export class PullRequestService extends Context.Service<
   {
     readonly list: (
       input: PullRequestListInput,
+      options?: { readonly involvingViewerOnly: boolean },
     ) => Effect.Effect<PullRequestListResult, PullRequestError>;
     readonly listStats: (
       input: PullRequestListStatsInput,
@@ -1657,9 +1658,10 @@ export const make = Effect.gen(function* () {
     };
   };
 
-  const listUncached: PullRequestService["Service"]["list"] = Effect.fn(
-    "PullRequestService.listUncached",
-  )(function* (input) {
+  type ListPageInput = PullRequestListInput & { readonly searchOnly?: boolean };
+  const listUncached = Effect.fn("PullRequestService.listUncached")(function* (
+    input: ListPageInput,
+  ): Effect.fn.Return<PullRequestListResult, PullRequestError> {
     const involvement = input.involvement ?? "all";
     const epochAtStart = epochCounter;
     const continuation = yield* decodeCursors(input.cursors);
@@ -1863,7 +1865,7 @@ export const make = Effect.gen(function* () {
 
     const readTogether = (
       chunk: ReadonlyArray<SupportedProject>,
-    ): Effect.Effect<ReadonlyArray<RepositoryBatch>> => {
+    ): Effect.Effect<ReadonlyArray<RepositoryBatch>, PullRequestError> => {
       const first = chunk[0]!;
       const readAcross = first.api.listChangeRequestsAcross;
       const separately = () =>
@@ -1875,6 +1877,7 @@ export const make = Effect.gen(function* () {
         cwd: first.project.workspaceRoot,
         host: first.host,
         repositories: chunk.map((project) => project.repository),
+        ...(input.searchOnly ? { searchOnly: true } : {}),
         state: input.state,
         involvement,
         viewer,
@@ -1944,7 +1947,9 @@ export const make = Effect.gen(function* () {
             { concurrency: REPOSITORY_CONCURRENCY },
           );
         }),
-        Effect.catch(separately),
+        Effect.catch((error) =>
+          input.searchOnly ? Effect.fail(toPullRequestError("list")(error)) : separately(),
+        ),
       );
     };
 
@@ -1960,9 +1965,8 @@ export const make = Effect.gen(function* () {
       if (group === undefined) together.set(key, [project]);
       else group.push(project);
     }
-    const reads: Array<Effect.Effect<ReadonlyArray<RepositoryBatch>>> = separate.map((project) =>
-      readRepository(project).pipe(Effect.map((batch) => [batch])),
-    );
+    const reads: Array<Effect.Effect<ReadonlyArray<RepositoryBatch>, PullRequestError>> =
+      separate.map((project) => readRepository(project).pipe(Effect.map((batch) => [batch])));
     for (const group of together.values()) {
       for (let start = 0; start < group.length; start += REPOSITORY_SEARCH_CHUNK) {
         reads.push(readTogether(group.slice(start, start + REPOSITORY_SEARCH_CHUNK)));
@@ -3682,6 +3686,7 @@ export const make = Effect.gen(function* () {
         host,
         limit,
         query,
+        searchOnly,
         cursorEntries,
       ] = JSON.parse(key) as [
         number,
@@ -3693,10 +3698,12 @@ export const make = Effect.gen(function* () {
         string | null,
         number | null,
         string | null,
+        boolean,
         ReadonlyArray<[string, string]> | null,
       ];
       return listUncached({
         state,
+        searchOnly,
         ...(involvement === null ? {} : { involvement }),
         ...(filters === null ? {} : { filters: filtersOfKey(filters) }),
         ...(projectId === null ? {} : { projectId }),
@@ -3705,7 +3712,7 @@ export const make = Effect.gen(function* () {
         ...(limit === null ? {} : { limit }),
         ...(query === null ? {} : { query }),
         ...(cursorEntries === null ? {} : { cursors: Object.fromEntries(cursorEntries) }),
-      } as PullRequestListInput);
+      } as ListPageInput);
     },
     {
       capacity: LIST_CACHE_CAPACITY,
@@ -3718,7 +3725,7 @@ export const make = Effect.gen(function* () {
           : Duration.zero,
     },
   );
-  const list: PullRequestService["Service"]["list"] = (input) => {
+  const listPage = (input: ListPageInput) => {
     const key = JSON.stringify([
       listingsEpoch,
       input.state,
@@ -3739,6 +3746,7 @@ export const make = Effect.gen(function* () {
       input.limit ?? null,
       // Hosts' search answers canonically equivalent text differently (GitHub: "café" vs NFD).
       input.query?.normalize("NFC") ?? null,
+      input.searchOnly ?? false,
       input.cursors === undefined
         ? null
         : Object.entries(input.cursors).toSorted(([left], [right]) => left.localeCompare(right)),
@@ -3750,6 +3758,66 @@ export const make = Effect.gen(function* () {
         (_cause) => Cache.get(listCache, key),
       ),
     );
+  };
+
+  const listInvolvingViewer = Effect.fn("PullRequestService.listInvolvingViewer")(function* (
+    input: ListPageInput,
+  ) {
+    const { cursors, ...scope } = input;
+    const entries = new Map<string, PullRequestListEntry>();
+    const errors = new Map<string, PullRequestListProjectError>();
+    const nextCursors: Record<string, string> = {};
+    let first: PullRequestListResult | undefined;
+    let truncated = false;
+    // Each provider search advances independently, even within the same repository.
+    for (const involvement of ["authored", "reviewing"] as const) {
+      const prefix = `${involvement} `;
+      const pending = Object.entries(cursors ?? {}).flatMap(([key, value]) =>
+        key.startsWith(prefix) ? [[key.slice(prefix.length), value] as const] : [],
+      );
+      if (cursors && pending.length === 0) continue;
+      const page = yield* listPage({
+        ...scope,
+        involvement,
+        ...(cursors ? { cursors: Object.fromEntries(pending) } : {}),
+      });
+      first ??= page;
+      truncated ||= page.truncated;
+      for (const [key, value] of Object.entries(page.nextCursors)) {
+        nextCursors[prefix + key] = value;
+      }
+      for (const row of page.entries) {
+        const viewer = page.viewers[row.host]?.toLowerCase();
+        if (row.viewerReviewRequested || (viewer && row.author?.login.toLowerCase() === viewer)) {
+          entries.set(`${listCursorKey(row.host, row.repository)}#${row.number}`, row);
+        }
+      }
+      for (const error of page.errors) {
+        errors.set(`${error.projectId} ${error.reason ?? ""} ${error.message}`, error);
+      }
+    }
+    if (!first) {
+      return yield* new PullRequestOperationError({
+        operation: "list",
+        detail: "The list could not be carried on from where it left off.",
+      });
+    }
+    return {
+      ...first,
+      entries: [...entries.values()].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)),
+      errors: [...errors.values()],
+      truncated,
+      nextCursors,
+    };
+  });
+
+  const list: PullRequestService["Service"]["list"] = (input, options) => {
+    if (!options?.involvingViewerOnly) return listPage(input);
+    // All three iPhone filters share the same searches. Probing silent repositories can take minutes.
+    const scoped = { ...input, searchOnly: true };
+    return (input.involvement ?? "all") === "all"
+      ? withSharedProjectReads(listInvolvingViewer(scoped))
+      : listPage(scoped);
   };
 
   const checksCache = yield* Cache.makeWith(

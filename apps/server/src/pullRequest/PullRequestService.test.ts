@@ -496,6 +496,94 @@ it.effect("says where each repository carries on, and from nothing it has run ou
 );
 
 it.effect(
+  "keeps the iPhone union separate from ordinary lists and resumes each filter independently",
+  () =>
+    Effect.gen(function* () {
+      const own = { login: "Bilal", name: null, avatarUrl: null };
+      const authored = { ...changeRequest(1, "2026-07-03T00:00:00Z"), author: own };
+      const review = {
+        ...changeRequest(2, "2026-07-04T00:00:00Z"),
+        reviewRequestLogins: ["bilal"],
+      };
+      const older = { ...changeRequest(3, "2026-07-02T00:00:00Z"), author: own };
+      const other = changeRequest(4, "2026-07-05T00:00:00Z");
+      const searches: string[] = [];
+      const service = yield* makeService({
+        projects: [
+          project({ id: "p1", title: "web", workspaceRoot: "/web", repository: "acme/web" }),
+        ],
+        providers: [
+          fakePullRequestProvider(SourceControlProviderKind.make("github"), {
+            listChangeRequests: () => Effect.die("Unexpected per-repository lookup"),
+            listChangeRequestsAcross: ({ involvement, cursor, searchOnly, query }) => {
+              if (query === "unavailable") return Effect.fail(requestFailed);
+              searches.push(`${involvement}:${searchOnly ? "index" : "full"}`);
+              const items =
+                involvement === "authored"
+                  ? cursor
+                    ? [older]
+                    : [authored]
+                  : involvement === "reviewing"
+                    ? [review, authored, other]
+                    : [other, review, authored, older];
+              return Effect.succeed({
+                items: items.map((item) => ({ ...item, repository: "acme/web" })),
+                truncated: involvement === "authored" && !cursor,
+              });
+            },
+          }),
+        ],
+      });
+      const input = { state: "open", involvement: "all", limit: 1 } as const;
+      const phone = { involvingViewerOnly: true };
+      const first = yield* service.list(input, phone);
+      assert.deepStrictEqual(
+        first.entries.map((row) => row.number),
+        [2, 1],
+      );
+      assert.isTrue(first.truncated);
+      const second = yield* service.list({ ...input, cursors: first.nextCursors }, phone);
+      assert.deepStrictEqual(
+        second.entries.map((row) => row.number),
+        [3],
+      );
+      assert.isFalse(second.truncated);
+      assert.deepStrictEqual(second.nextCursors, {});
+      const desktop = yield* service.list(input);
+      assert.deepStrictEqual(
+        desktop.entries.map((row) => row.number),
+        [4, 2, 1, 3],
+      );
+      const mine = yield* service.list({ ...input, involvement: "authored" }, phone);
+      assert.deepStrictEqual(
+        mine.entries.map((row) => row.number),
+        [1],
+      );
+      yield* service.list({ ...input, involvement: "reviewing" }, phone);
+      assert.deepStrictEqual(searches, [
+        "authored:index",
+        "reviewing:index",
+        "authored:index",
+        "all:full",
+      ]);
+      yield* service.list({ ...input, involvement: "authored" });
+      yield* service.list({ ...input, involvement: "reviewing" });
+      assert.deepStrictEqual(searches, [
+        "authored:index",
+        "reviewing:index",
+        "authored:index",
+        "all:full",
+        "authored:full",
+        "reviewing:full",
+      ]);
+      const failure = yield* service
+        .list({ ...input, query: "unavailable" }, phone)
+        .pipe(Effect.flip);
+      assert.strictEqual(failure._tag, "PullRequestOperationError");
+    }),
+);
+
+it.effect(
   "continues a timestamp-paged host's listings through tied timestamps and terminates",
   () =>
     Effect.gen(function* () {

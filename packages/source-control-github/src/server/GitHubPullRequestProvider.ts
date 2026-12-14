@@ -300,6 +300,7 @@ export const make = Effect.gen(function* () {
     input: Parameters<NonNullable<PullRequestProviderApi["listChangeRequestsAcross"]>>[0],
     batch: GitHubPullRequestApi.GitHubPullRequestSearchBatch,
   ) {
+    if (input.searchOnly) return [];
     // A repository a page has rows for is covered without asking.
     yield* Effect.forEach(
       batch.items,
