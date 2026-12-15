@@ -105,17 +105,21 @@ function PreviewPanelShellFrame(
   const lastBlurred = useRef<EventTarget | null>(null);
 
   const pressedToggle = useRef<HTMLElement | null>(null);
-  const { width, handlers, observeRow, resizeBy } = props.inlineSize;
+  const { width, setWidth, handlers, observeRow, resizeBy } = props.inlineSize;
   const keyboardResizable = props.modalSurface === "rightPanel" && isInline && open && !maximized;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Registers resize shortcuts only while the mounted panel has a user-controlled inline width.
   useEffect(() => {
     if (!keyboardResizable) return;
     return registerAppCommands((command) => {
+      if (command === "rightPanel.snapToHalfWidth") {
+        setWidth(window.innerWidth / 2);
+        return true;
+      }
       if (command !== "rightPanel.widen" && command !== "rightPanel.narrow") return false;
       resizeBy(command === "rightPanel.widen" ? KEYBOARD_RESIZE_STEP : -KEYBOARD_RESIZE_STEP);
       return true;
     });
-  }, [keyboardResizable, resizeBy]);
+  }, [keyboardResizable, resizeBy, setWidth]);
   // Width animates only for an open or close. Any other width change disables
   // the transition in the same commit that changes the width, so the browser
   // never starts one; the next open or close re-enables it in its own commit,

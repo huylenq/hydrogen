@@ -30,6 +30,7 @@ export function runAppCommand(command: AppCommand): boolean {
 export const PANEL_KEY_COMMANDS: ReadonlySet<AppCommand> = new Set([
   "rightPanel.widen",
   "rightPanel.narrow",
+  "rightPanel.snapToHalfWidth",
 ]);
 
 /**

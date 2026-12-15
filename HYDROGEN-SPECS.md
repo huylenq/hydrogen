@@ -54,7 +54,11 @@ Opt-in modal keyboard profile for web and desktop (not native mobile). Full comm
 
 ## Shortcuts
 
-Flow and Grok Bot have no default modified shortcut; Vim Normal mode toggles it. `ctrl+alt+h`/`ctrl+alt+l` (`rightPanel.widen`/`rightPanel.narrow`, not in a terminal) move the divider between the chat and the inline right panel by 80px per press, held keys repeating, on the chat and Pull Requests pages; each page's key handler passes them straight to the panel's shell (`runAppCommandFromKey`), which answers only while its width is user-set (open, inline, not maximized), and the key is consumed only then. Switching threads abandons an unfinished panel drag without overwriting either thread's saved width; verification: [`useResizableWidth.browser.test.tsx`](apps/web/src/hooks/useResizableWidth.browser.test.tsx). Custom defaults must not take over upstream defaults; when upstream adds defaults, check for conflicts across platforms (`mod` is Control off Mac).
+Flow and Grok Bot have no default modified shortcut; Vim Normal mode toggles it.
+
+On web and desktop, Chat and Pull Requests share three shortcuts for the inline right panel. `ctrl+alt+h` and `ctrl+alt+l` (`rightPanel.widen` and `rightPanel.narrow`) move the divider by 80px per press and repeat when held. `ctrl+alt+shift+h` (`rightPanel.snapToHalfWidth`) sets the panel to half the full window width at the time of the keypress, subject to the same bounds and width persistence as dragging. The shortcuts only consume the key while the panel is open, inline and unmaximized, and leave focused terminals alone. Switching threads abandons an unfinished panel drag without overwriting either thread's saved width. See [shortcut resolution](apps/web/src/keybindings.test.ts) and [panel sizing](apps/web/src/hooks/useResizableWidth.browser.test.tsx).
+
+Custom defaults must not take over upstream defaults; when upstream adds defaults, check for conflicts across platforms (`mod` is Control off Mac).
 
 ## Flow
 

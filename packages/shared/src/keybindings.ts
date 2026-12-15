@@ -74,6 +74,7 @@ export const DEFAULT_KEYBINDINGS: ReadonlyArray<KeybindingRule> = [
   // Moves the divider between the chat and the right panel left or right.
   { key: "ctrl+alt+h", command: "rightPanel.widen", when: "!terminalFocus" },
   { key: "ctrl+alt+l", command: "rightPanel.narrow", when: "!terminalFocus" },
+  { key: "ctrl+alt+shift+h", command: "rightPanel.snapToHalfWidth", when: "!terminalFocus" },
   { key: "mod+alt+e", command: "rightPanel.toggleMaximized" },
   { key: "mod+shift+b", command: "threadPanel.toggle", when: "!terminalFocus" },
   { key: "mod+t", command: "rightPanel.new", when: "rightPanelOpen && !terminalFocus" },

@@ -79,6 +79,7 @@ export const STATIC_KEYBINDING_COMMANDS = [
   "rightPanel.toggleMaximized",
   "rightPanel.widen",
   "rightPanel.narrow",
+  "rightPanel.snapToHalfWidth",
   "rightPanel.close",
   "view.reopenClosed",
   "pullRequest.copyNumber",
