@@ -27,7 +27,7 @@ export function runAppCommand(command: AppCommand): boolean {
 }
 
 /** Commands a panel registers for; a page's key handler hands them over as they are. */
-export const PANEL_KEY_COMMANDS: ReadonlySet<AppCommand> = new Set([
+export const PANEL_KEY_COMMANDS: ReadonlySet<KeybindingCommand> = new Set([
   "rightPanel.widen",
   "rightPanel.narrow",
   "rightPanel.snapToHalfWidth",

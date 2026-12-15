@@ -1,4 +1,5 @@
-import { registerAppCommands } from "~/appCommands";
+import type { AppCommand } from "~/appCommands";
+import { registerPanelResize } from "~/customizations/huy/panelResize";
 import { useGT } from "gt-react";
 import {
   type CSSProperties,
@@ -14,6 +15,7 @@ import {
   type PreviewPanelInlineSize,
   usePreviewPanelInlineSize,
 } from "~/hooks/usePreviewPanelInlineSize";
+import { useStableCallback } from "~/hooks/useStableCallback";
 import { RESIZABLE_WIDTH_PROPERTY } from "~/hooks/useResizableWidth";
 import { canReturnFocusTo, workspaceAreaProps } from "../../lib/workspaceFocus";
 import { cn } from "~/lib/utils";
@@ -107,19 +109,19 @@ function PreviewPanelShellFrame(
   const pressedToggle = useRef<HTMLElement | null>(null);
   const { width, setWidth, handlers, observeRow, resizeBy } = props.inlineSize;
   const keyboardResizable = props.modalSurface === "rightPanel" && isInline && open && !maximized;
+  const resizePanel = useStableCallback((command: AppCommand) => {
+    if (command === "rightPanel.snapToHalfWidth") {
+      setWidth(window.innerWidth / 2);
+      return true;
+    }
+    if (command !== "rightPanel.widen" && command !== "rightPanel.narrow") return false;
+    resizeBy(command === "rightPanel.widen" ? KEYBOARD_RESIZE_STEP : -KEYBOARD_RESIZE_STEP);
+    return true;
+  });
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Registers resize shortcuts only while the mounted panel has a user-controlled inline width.
   useEffect(() => {
-    if (!keyboardResizable) return;
-    return registerAppCommands((command) => {
-      if (command === "rightPanel.snapToHalfWidth") {
-        setWidth(window.innerWidth / 2);
-        return true;
-      }
-      if (command !== "rightPanel.widen" && command !== "rightPanel.narrow") return false;
-      resizeBy(command === "rightPanel.widen" ? KEYBOARD_RESIZE_STEP : -KEYBOARD_RESIZE_STEP);
-      return true;
-    });
-  }, [keyboardResizable, resizeBy, setWidth]);
+    if (keyboardResizable) return registerPanelResize(resizePanel);
+  }, [keyboardResizable, resizePanel]);
   // Width animates only for an open or close. Any other width change disables
   // the transition in the same commit that changes the width, so the browser
   // never starts one; the next open or close re-enables it in its own commit,

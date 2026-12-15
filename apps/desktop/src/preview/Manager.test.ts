@@ -829,6 +829,26 @@ describe("PreviewManager", () => {
         );
         expect(focus).toHaveBeenCalledOnce();
         expect(send).toHaveBeenCalledTimes(2);
+        yield* manager.setForwardedShortcuts([
+          { command: "rightPanel.widen", shortcut: parseKeybindingShortcut("ctrl+alt+h")! },
+        ]);
+        const widen = {
+          type: "keyDown",
+          key: "˙",
+          code: "KeyH",
+          meta: false,
+          control: true,
+          alt: true,
+          shift: false,
+        };
+        send.mockClear();
+        beforeInput({ preventDefault } as never, widen as never);
+        beforeInput({ preventDefault } as never, { ...widen, isAutoRepeat: true } as never);
+        expect(send.mock.calls).toEqual([
+          ["desktop:menu-action", "rightPanel.widen"],
+          ["desktop:menu-action", "rightPanel.widen"],
+        ]);
+        expect(focus).toHaveBeenCalledOnce();
         send.mockClear();
         yield* manager.setForwardedShortcuts([{ command: "view.reopenClosed", shortcut }]);
 

@@ -10,6 +10,7 @@ import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
 import "~/index.css";
+import { registerPanelResize } from "~/customizations/huy/panelResize";
 import { render } from "../../../test/render";
 
 import { HtmlRenderDialog } from "../chat/HtmlRenderDialog";
@@ -214,6 +215,35 @@ it.each([{ name: "a fitted inline frame", containScroll: true, fitted: true }])(
 );
 
 describe("BrowserDocumentFrame", () => {
+  it("accepts only resize shortcuts from a focused workspace page without replaying its keys", async () => {
+    const resize = vi.fn(() => true);
+    using _resize = { [Symbol.dispose]: registerPanelResize(resize) };
+    const replayed = vi.fn();
+    const controller = new AbortController();
+    using _listener = { [Symbol.dispose]: () => controller.abort() };
+    window.addEventListener("keydown", replayed, { signal: controller.signal });
+    const html = `<button>Read</button><script>
+      document.addEventListener("click", () => parent.postMessage({
+        jsonrpc: "2.0", method: "t3/notifications/keydown",
+        params: { key: "k", code: "KeyK", ctrlKey: true }
+      }, "*"));
+    </script>${FILE_PREVIEW_SCROLL_SCRIPT}`;
+    const src = URL.createObjectURL(new Blob([html], { type: "text/html" }));
+    using _url = { [Symbol.dispose]: () => URL.revokeObjectURL(src) };
+    await using screen = await render(
+      <div className="flex h-75 w-100 flex-col">
+        <BrowserDocumentFrame src={src} title="Report" pdf={false} />
+      </div>,
+    );
+    const frame = screen.getByTitle("Report");
+    await page.frameLocator(frame).getByRole("button").click();
+    await userEvent.keyboard("{Control>}{Alt>}H{/Alt}{/Control}");
+
+    await vi.waitFor(() => expect(resize).toHaveBeenCalledExactlyOnceWith("rightPanel.widen"));
+    expect(replayed).not.toHaveBeenCalled();
+    await expect.element(frame).toHaveFocus();
+  });
+
   it("opens the next revision where the reader left the page", async () => {
     // The first page scrolls itself, as a reader would; the second is served without scrolling.
     const tall = '<div style="height:5000px">report</div>';

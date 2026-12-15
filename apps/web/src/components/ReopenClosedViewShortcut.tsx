@@ -17,6 +17,8 @@ import { AtomRegistry } from "effect/reactivity";
 import { useGT } from "gt-react";
 import { useEffect, useEffectEvent, useRef } from "react";
 
+import { PANEL_KEY_COMMANDS } from "../appCommands";
+import { runPanelResizeAction, usePanelResizeAvailable } from "../customizations/huy/panelResize";
 import { isCommandPaletteOpen } from "../commandPaletteBus";
 import { useClosedViewStore } from "../closedViewStore";
 import { useComposerDraftStore } from "../composerDraftStore";
@@ -143,6 +145,7 @@ export function ReopenClosedViewShortcut() {
     (state) => selectThreadRightPanelState(state.byThreadKey, threadRef).isOpen,
   );
   const keybindings = useAtomValue(primaryServerKeybindingsAtom);
+  const panelResizeAvailable = usePanelResizeAvailable();
   const hasHistory = useClosedViewStore((state) => state.entries.length > 0);
   const openPreview = useAtomCommand(previewEnvironment.open);
   const pending = useRef(Promise.resolve());
@@ -400,7 +403,9 @@ export function ReopenClosedViewShortcut() {
     };
     window.addEventListener("keydown", onKeyDown, true);
     const unsubscribe = window.desktopBridge?.onMenuAction((action) => {
-      if (action === "view.reopenClosed" && !isCommandPaletteOpen()) enqueueReopen();
+      if (isCommandPaletteOpen()) return;
+      if (action === "view.reopenClosed") enqueueReopen();
+      else runPanelResizeAction(action);
     });
     return () => {
       window.removeEventListener("keydown", onKeyDown, true);
@@ -429,6 +434,7 @@ export function ReopenClosedViewShortcut() {
     const commands = [
       ...(hasHistory ? (["view.reopenClosed"] as const) : []),
       ...PREVIEW_FORWARDED_COMMANDS,
+      ...(panelResizeAvailable ? PANEL_KEY_COMMANDS : []),
     ];
     void preview
       .setForwardedShortcuts(
@@ -443,7 +449,7 @@ export function ReopenClosedViewShortcut() {
     return () => {
       void preview.setForwardedShortcuts([]).catch(() => undefined);
     };
-  }, [hasHistory, keybindings, terminalOpen]);
+  }, [hasHistory, keybindings, panelResizeAvailable, terminalOpen]);
 
   return null;
 }

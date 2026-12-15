@@ -42,12 +42,15 @@ import { isElectron } from "~/env";
 import { FileSurfaceLoading } from "./fileSurfaceChrome";
 import type { PdfViewState } from "./PdfViewer";
 
+import { PANEL_KEY_COMMANDS, runAppCommand } from "~/appCommands";
+import { isCommandPaletteOpen } from "~/commandPaletteBus";
+import { usePanelResizeAvailable } from "~/customizations/huy/panelResize";
 import { useOpenLink } from "~/browser/useOpenLink";
 import { ExpandedImageDialog } from "~/components/chat/ExpandedImageDialog";
 import type { ExpandedImagePreview } from "~/components/chat/ExpandedImagePreview";
 import { releaseEmbeddedFocus } from "~/customizations/huy/useHuyChatIntegration";
 import { useHtmlRenderTheme } from "~/hooks/useHtmlRenderTheme";
-import { shortcutConflictKey } from "~/keybindings";
+import { effectiveShortcutsForCommand, shortcutConflictKey } from "~/keybindings";
 import { useOpenIssueLink } from "~/lib/openIssueLink";
 import { useOpenChangeRequestLink } from "~/lib/openPullRequestLink";
 import { readLocalApi } from "~/localApi";
@@ -77,6 +80,17 @@ const HTML_RENDER_SHORTCUT_COMMANDS: ReadonlySet<KeybindingCommand> = new Set([
   ...THREAD_JUMP_KEYBINDING_COMMANDS,
   ...MODEL_PICKER_JUMP_KEYBINDING_COMMANDS,
 ]);
+
+function frameShortcut(shortcut: KeybindingShortcut): HtmlRenderShortcut {
+  const mac = isMacPlatform(navigator.platform);
+  return {
+    key: shortcut.key,
+    metaKey: shortcut.metaKey || (shortcut.modKey && mac),
+    ctrlKey: shortcut.ctrlKey || (shortcut.modKey && !mac),
+    shiftKey: shortcut.shiftKey,
+    altKey: shortcut.altKey,
+  };
+}
 
 export const isPdfPreviewFile = (path: string): boolean => /\.pdf$/i.test(path);
 
@@ -241,6 +255,28 @@ function FileDocument(props: {
   const { next } = frames;
   const shownFrame = useRef<HTMLIFrameElement>(null);
   const nextFrame = useRef<HTMLIFrameElement>(null);
+  const keybindings = useAtomValue(primaryServerKeybindingsAtom);
+  const panelResizeAvailable = usePanelResizeAvailable();
+  const resizeBindings = panelResizeAvailable
+    ? [...PANEL_KEY_COMMANDS].flatMap((command) =>
+        effectiveShortcutsForCommand(keybindings, command, {
+          context: { previewFocus: true, rightPanelOpen: true },
+        })
+          .filter((shortcut) => shortcut.metaKey || shortcut.ctrlKey || shortcut.modKey)
+          .map((shortcut) => ({ command, shortcut })),
+      )
+    : [];
+  const postResizeShortcuts = () => {
+    shownFrame.current?.contentWindow?.postMessage(
+      htmlRenderShortcutsMessage(
+        resizeBindings.map(({ shortcut }) => frameShortcut(shortcut)),
+        [],
+      ),
+      "*",
+    );
+  };
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Updates the visible sandbox after a revision swap or shortcut change.
+  useEffect(postResizeShortcuts, [frames.shown, resizeBindings]);
   // The page reports its scroll position (see FILE_PREVIEW_SCROLL_SCRIPT); the next revision
   // scrolls there before it is uncovered.
   const scroll = useRef<FilePreviewScroll | null>(null);
@@ -248,6 +284,24 @@ function FileDocument(props: {
   const reveal = (revision: FileDocumentRevision) =>
     requestAnimationFrame(() => requestAnimationFrame(() => setFrames(showRevision(revision))));
   const onFrameMessage = useEffectEvent((event: MessageEvent) => {
+    // Workspace HTML can forge messages. Grant only resize actions, never replay its keys.
+    const key = readHtmlRenderKeyDown(event.data);
+    if (key) {
+      const frame = shownFrame.current;
+      if (
+        !frame ||
+        event.source !== frame.contentWindow ||
+        document.activeElement !== frame ||
+        navigator.userActivation?.isActive === false ||
+        isCommandPaletteOpen()
+      )
+        return;
+      const binding = resizeBindings.find(({ shortcut }) =>
+        matchesKeybindingShortcut(key, shortcut, navigator.platform),
+      );
+      if (binding) runAppCommand(binding.command);
+      return;
+    }
     const position = readFilePreviewScroll(event.data);
     if (position !== undefined) {
       if (event.source === shownFrame.current?.contentWindow) scroll.current = position;
@@ -298,7 +352,7 @@ function FileDocument(props: {
                       "*",
                     );
                   }
-                : undefined
+                : postResizeShortcuts
             }
           />
         ),
@@ -341,24 +395,17 @@ export function HtmlRenderDocument(props: {
   )?.keybindings;
   // Replay only Cmd/Ctrl chords exclusive to allowed commands regardless of when; live resolution could
   // otherwise type in the composer.
-  const mac = isMacPlatform(navigator.platform);
-  const resolve = (shortcut: KeybindingShortcut): HtmlRenderShortcut => ({
-    key: shortcut.key,
-    metaKey: shortcut.metaKey || (shortcut.modKey && mac),
-    ctrlKey: shortcut.ctrlKey || (shortcut.modKey && !mac),
-    shiftKey: shortcut.shiftKey,
-    altKey: shortcut.altKey,
-  });
+  const panelResizeAvailable = usePanelResizeAvailable();
+  const allowedCommand = (command: KeybindingCommand) =>
+    HTML_RENDER_SHORTCUT_COMMANDS.has(command) ||
+    (panelResizeAvailable && PANEL_KEY_COMMANDS.has(command));
   const blocked = [...keybindings, ...(environmentKeybindings ?? [])]
-    .filter((binding) => !HTML_RENDER_SHORTCUT_COMMANDS.has(binding.command))
-    .map((binding) => resolve(binding.shortcut));
+    .filter((binding) => !allowedCommand(binding.command))
+    .map((binding) => frameShortcut(binding.shortcut));
   const shortcutsByKey = new Map<string, HtmlRenderShortcut>();
   for (const { command, shortcut } of keybindings) {
-    if (
-      HTML_RENDER_SHORTCUT_COMMANDS.has(command) &&
-      (shortcut.metaKey || shortcut.ctrlKey || shortcut.modKey)
-    ) {
-      shortcutsByKey.set(shortcutConflictKey(shortcut), resolve(shortcut));
+    if (allowedCommand(command) && (shortcut.metaKey || shortcut.ctrlKey || shortcut.modKey)) {
+      shortcutsByKey.set(shortcutConflictKey(shortcut), frameShortcut(shortcut));
     }
   }
   const shortcuts = [...shortcutsByKey.values()];

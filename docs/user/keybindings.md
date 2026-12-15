@@ -103,7 +103,7 @@ Remap under **Copy Link or Thread** and **Copy Number** in **Settings → Keybin
 
 In Chat and Pull Requests, press `ctrl+alt+shift+h` to snap the right panel to half the current window width. If space is tight, Hydrogen leaves room for the main column. Use `ctrl+alt+h` to widen the panel or `ctrl+alt+l` to narrow it. Hold either key combination to keep resizing.
 
-Hydrogen remembers the width just as it does when you drag the divider. These shortcuts work when the panel is open beside the main column. They leave a focused terminal, a maximized panel, or an overlay unchanged. To reassign them, search for **Right Panel** in **Settings → Keybindings**.
+Hydrogen remembers the width just as it does when you drag the divider. With the panel open beside the main column, you can resize it from either side without moving focus, including while reading a browser page, HTML preview, or side chat. They leave a focused terminal, a maximized panel, or an overlay unchanged. To reassign them, search for **Right Panel** in **Settings → Keybindings**.
 
 ## Copy pull request references
 
