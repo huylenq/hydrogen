@@ -13,7 +13,8 @@ import { useFlowStore } from "../flowStore";
 import { useFlowModel } from "../hooks/useFlowModel";
 import {
   resolveShortcutCommand,
-  threadJumpIndexFromCommand,
+  shortcutLabelForCommand,
+  threadJumpCommandForIndex,
   threadTraversalDirectionFromCommand,
 } from "../keybindings";
 import { isTerminalFocused } from "../lib/terminalFocus";
@@ -39,6 +40,7 @@ import {
   nextFlowThread,
   type FlowAttentionStatus,
 } from "./Flow.logic";
+import { useThreadJumpHintsVisible } from "./Sidebar.logic";
 import { ProjectFavicon } from "./ProjectFavicon";
 import { ArrowLeftIcon, FolderCodeIcon } from "lucide-react";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "./ui/tooltip";
@@ -85,6 +87,7 @@ export function FlowBar() {
         : null;
   const activeThreadKey = routeRef === null ? null : scopedThreadKey(routeRef);
   const model = useFlowModel();
+  const showJumpHints = useThreadJumpHintsVisible(keybindings, routeRef);
   const importantKeys = useSessionImportanceStore((state) => state.keys);
   const inspectedThreadKey = useFlowStore((state) => state.inspectedThreadKey);
   const nextThread = (() =>
@@ -118,11 +121,8 @@ export function FlowBar() {
   useEffect(() => {
     const executeNavigation = (command: AppCommand) => {
       const direction = threadTraversalDirectionFromCommand(command);
-      const targetIndex = threadJumpIndexFromCommand(command);
-      let target = targetIndex !== null ? model.attention[targetIndex]?.thread : undefined;
-      if (direction !== null) {
-        target = flowNavigationTarget(model, activeThreadKey, direction) ?? undefined;
-      }
+      if (direction === null) return false;
+      const target = flowNavigationTarget(model, activeThreadKey, direction);
       if (!target) return false;
       navigateToThread(target);
       return true;
@@ -216,7 +216,10 @@ export function FlowBar() {
         )}
       >
         <div className="pointer-events-auto [-webkit-app-region:no-drag] relative flex h-full w-max max-w-full gap-2 overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          {model.attention.map((entry) => {
+          {model.attention.map((entry, index) => {
+            const jumpLabel = showJumpHints
+              ? shortcutLabelForCommand(keybindings, threadJumpCommandForIndex(index))
+              : null;
             const threadKey = scopedThreadKey(
               scopeThreadRef(entry.thread.environmentId, entry.thread.id),
             );
@@ -264,7 +267,7 @@ export function FlowBar() {
                     </span>
                   </span>
                   <span className="shrink-0 text-3xs tabular-nums text-muted-foreground">
-                    {formatRelativeTimeLabel(entry.timestamp)}
+                    {jumpLabel ?? formatRelativeTimeLabel(entry.timestamp)}
                   </span>
                 </div>
                 <div className="flex min-w-0 items-center gap-2 text-2xs leading-3">

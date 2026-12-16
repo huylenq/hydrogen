@@ -1,5 +1,5 @@
 import type { AppCommand } from "~/appCommands";
-import { registerPanelResize } from "~/customizations/huy/panelResize";
+import { registerPanelResize } from "~/customizations/huy/panelShortcuts";
 import { useGT } from "gt-react";
 import {
   type CSSProperties,

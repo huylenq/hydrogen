@@ -1,3 +1,6 @@
+import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
+import { useSessionImportanceStore } from "~/customizations/huy/sessionImportance";
+import { useFlowStore } from "~/flowStore";
 import { createMemoryHistory } from "@tanstack/react-router";
 import { DEFAULT_CLIENT_SETTINGS } from "@t3tools/contracts/settings";
 import type * as Context from "effect/Context";
@@ -15,7 +18,7 @@ import {
   threadWithHistory,
   type FakeDriver,
 } from "../../test/fakeEnvironment";
-import { render } from "../../test/render";
+import { act, render } from "../../test/render";
 
 // The socket is the only fake layer.
 vi.mock("../../../../packages/client-runtime/src/connection/driver.ts", async (importOriginal) => {
@@ -46,6 +49,11 @@ vi.mock(import("~/state/server"), async (original) => {
 });
 
 it("keeps custom thread shortcuts working after the composer takes focus", async () => {
+  using cleanup = new DisposableStack();
+  const initialFlow = useFlowStore.getState();
+  const initialImportance = useSessionImportanceStore.getState();
+  cleanup.defer(() => useFlowStore.setState(initialFlow, true));
+  cleanup.defer(() => useSessionImportanceStore.setState(initialImportance, true));
   const first = threadWithHistory("thread-a", 1);
   const second = threadWithHistory("thread-b", 1);
   const third = threadWithHistory("thread-c", 1);
@@ -91,4 +99,34 @@ it("keeps custom thread shortcuts working after the composer takes focus", async
   input.focus();
   await userEvent.keyboard("{Meta>}1{/Meta}");
   expect(router.history.location.pathname).toBe(path(second.id));
+
+  // Flow and the sidebar disagree about the first thread even with the composer focused.
+  const important = scopedThreadKey(scopeThreadRef(ENVIRONMENT_ID, third.id));
+  await act(() => {
+    useSessionImportanceStore.setState({ keys: new Set([important]) });
+    useFlowStore.getState().setOpen(true);
+  });
+  await vi.waitFor(() =>
+    expect(document.querySelector("[data-flow-card]")?.getAttribute("data-flow-session-key")).toBe(
+      important,
+    ),
+  );
+  await userEvent.click(composer);
+  await userEvent.keyboard("{Meta>}1{/Meta}");
+  await vi.waitFor(() => expect(router.history.location.pathname).toBe(path(third.id)));
+
+  await act(() => {
+    useSessionImportanceStore.setState({
+      keys: new Set([scopedThreadKey(scopeThreadRef(ENVIRONMENT_ID, second.id))]),
+    });
+    useFlowStore.getState().toggleOverview();
+  });
+  await expect.element(page.getByRole("main", { name: "Working session previews" })).toBeVisible();
+  await userEvent.keyboard("{Meta>}1{/Meta}");
+  await vi.waitFor(() => expect(router.history.location.pathname).toBe(path(second.id)));
+  expect(useFlowStore.getState().overviewOpen).toBe(false);
+  await act(() => useFlowStore.getState().setOpen(false));
+  await userEvent.click(composer);
+  await userEvent.keyboard("{Meta>}1{/Meta}");
+  await vi.waitFor(() => expect(router.history.location.pathname).toBe(path(first.id)));
 });

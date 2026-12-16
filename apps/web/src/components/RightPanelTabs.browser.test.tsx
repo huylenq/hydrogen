@@ -121,6 +121,47 @@ describe("right panel thumb buttons", () => {
   });
 });
 
+it("jumps in tab order from either pane and leaves terminal keys alone", async () => {
+  using _platform = vi.spyOn(navigator, "platform", "get").mockReturnValue("MacIntel");
+  const onActivate = vi.fn();
+  const tabs = (surfaces: readonly RightPanelSurface[], open = true) => (
+    <RightPanelTabs
+      {...(panel(DIFF_SURFACE).props as RightPanelTabsProps)}
+      keybindings={DEFAULT_RESOLVED_KEYBINDINGS}
+      open={open}
+      surfaces={surfaces}
+      onActivate={onActivate}
+    />
+  );
+  await using screen = await render(tabs([BROWSER_SURFACE, DIFF_SURFACE]));
+  const press = (key: string) => {
+    const event = new KeyboardEvent("keydown", {
+      key,
+      ctrlKey: true,
+      bubbles: true,
+      cancelable: true,
+    });
+    document.activeElement!.dispatchEvent(event);
+    return event.defaultPrevented;
+  };
+  expect(press("1")).toBe(true);
+  expect(onActivate).toHaveBeenCalledExactlyOnceWith(BROWSER_SURFACE);
+  await screen.rerender(tabs([DIFF_SURFACE, BROWSER_SURFACE]));
+  const address = screen.getByRole("textbox", { name: "Address" }).element();
+  await userEvent.click(address);
+  expect(press("1")).toBe(true);
+  expect(onActivate).toHaveBeenLastCalledWith(DIFF_SURFACE);
+  expect(press("3")).toBe(false);
+  for (const owner of ["drawer", "right-panel"]) {
+    address.setAttribute("data-terminal-owner", owner);
+    expect(press("2")).toBe(false);
+  }
+  address.removeAttribute("data-terminal-owner");
+  await screen.rerender(tabs([DIFF_SURFACE, BROWSER_SURFACE], false));
+  expect(press("2")).toBe(false);
+  expect(onActivate).toHaveBeenCalledTimes(2);
+});
+
 async function pressModT() {
   const event = new KeyboardEvent("keydown", {
     key: "t",

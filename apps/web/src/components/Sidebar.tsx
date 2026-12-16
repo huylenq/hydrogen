@@ -10,6 +10,7 @@ import {
   endThreadContextDrag,
   moveThreadContextDrag as moveThreadContextDragGhost,
 } from "./chat/threadContextDrag";
+import { readFlowJumpTarget } from "../hooks/useFlowModel";
 import { useFlowStore } from "../flowStore";
 import { registerAppCommands, type AppCommand } from "../appCommands";
 import { getClientSettings } from "../hooks/useSettings";
@@ -3187,13 +3188,21 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes to window keydown for thread navigation shortcuts using the current thread list
   useEffect(() => {
     const executeNavigation = (command: AppCommand) => {
+      const index = threadJumpIndexFromCommand(command);
+      if (index !== null && useFlowStore.getState().open) {
+        const target = readFlowJumpTarget(index);
+        if (target) {
+          navigateToThread(scopeThreadRef(target.environmentId, target.id));
+          return true;
+        }
+      }
       if (
+        index === null &&
         getClientSettings().modalKeyboardEnabled &&
         useModalKeyboardStore.getState().surface === "flow"
       )
         return false;
       const direction = threadTraversalDirectionFromCommand(command);
-      const index = threadJumpIndexFromCommand(command);
       const targetKey =
         direction !== null
           ? resolveAdjacentThreadId({
@@ -3257,7 +3266,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     threadByKey,
   ]);
 
-  const showJumpHints = useThreadJumpHintsVisible(keybindings, routeThreadRef);
+  const flowOpen = useFlowStore((state) => state.open);
+  const showJumpHints = useThreadJumpHintsVisible(keybindings, routeThreadRef) && !flowOpen;
   const draftJumpLabelById = showJumpHints
     ? new Map(
         listedDraftIds.flatMap((id) => {

@@ -10,7 +10,7 @@ import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
 import "~/index.css";
-import { registerPanelResize } from "~/customizations/huy/panelResize";
+import { registerPanelResize, registerPanelTabJumps } from "~/customizations/huy/panelShortcuts";
 import { render } from "../../../test/render";
 
 import { HtmlRenderDialog } from "../chat/HtmlRenderDialog";
@@ -215,7 +215,10 @@ it.each([{ name: "a fitted inline frame", containScroll: true, fitted: true }])(
 );
 
 describe("BrowserDocumentFrame", () => {
-  it("accepts only resize shortcuts from a focused workspace page without replaying its keys", async () => {
+  it("accepts only registered panel shortcuts from a focused workspace page without replaying its keys", async () => {
+    using _platform = vi.spyOn(navigator, "platform", "get").mockReturnValue("MacIntel");
+    const jump = vi.fn(() => true);
+    using _tabs = { [Symbol.dispose]: registerPanelTabJumps(2, jump) };
     const resize = vi.fn(() => true);
     using _resize = { [Symbol.dispose]: registerPanelResize(resize) };
     const replayed = vi.fn();
@@ -240,6 +243,8 @@ describe("BrowserDocumentFrame", () => {
     await userEvent.keyboard("{Control>}{Alt>}H{/Alt}{/Control}");
 
     await vi.waitFor(() => expect(resize).toHaveBeenCalledExactlyOnceWith("rightPanel.widen"));
+    await userEvent.keyboard("{Control>}32{/Control}");
+    await vi.waitFor(() => expect(jump).toHaveBeenCalledExactlyOnceWith(1));
     expect(replayed).not.toHaveBeenCalled();
     await expect.element(frame).toHaveFocus();
   });

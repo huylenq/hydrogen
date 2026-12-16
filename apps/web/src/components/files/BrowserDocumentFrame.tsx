@@ -42,9 +42,9 @@ import { isElectron } from "~/env";
 import { FileSurfaceLoading } from "./fileSurfaceChrome";
 import type { PdfViewState } from "./PdfViewer";
 
-import { PANEL_KEY_COMMANDS, runAppCommand } from "~/appCommands";
+import { runAppCommand } from "~/appCommands";
 import { isCommandPaletteOpen } from "~/commandPaletteBus";
-import { usePanelResizeAvailable } from "~/customizations/huy/panelResize";
+import { useForwardedPanelCommands } from "~/customizations/huy/panelShortcuts";
 import { useOpenLink } from "~/browser/useOpenLink";
 import { ExpandedImageDialog } from "~/components/chat/ExpandedImageDialog";
 import type { ExpandedImagePreview } from "~/components/chat/ExpandedImagePreview";
@@ -256,27 +256,25 @@ function FileDocument(props: {
   const shownFrame = useRef<HTMLIFrameElement>(null);
   const nextFrame = useRef<HTMLIFrameElement>(null);
   const keybindings = useAtomValue(primaryServerKeybindingsAtom);
-  const panelResizeAvailable = usePanelResizeAvailable();
-  const resizeBindings = panelResizeAvailable
-    ? [...PANEL_KEY_COMMANDS].flatMap((command) =>
-        effectiveShortcutsForCommand(keybindings, command, {
-          context: { previewFocus: true, rightPanelOpen: true },
-        })
-          .filter((shortcut) => shortcut.metaKey || shortcut.ctrlKey || shortcut.modKey)
-          .map((shortcut) => ({ command, shortcut })),
-      )
-    : [];
-  const postResizeShortcuts = () => {
+  const panelCommands = useForwardedPanelCommands();
+  const panelBindings = panelCommands.flatMap((command) =>
+    effectiveShortcutsForCommand(keybindings, command, {
+      context: { previewFocus: true, rightPanelOpen: true },
+    })
+      .filter((shortcut) => shortcut.metaKey || shortcut.ctrlKey || shortcut.modKey)
+      .map((shortcut) => ({ command, shortcut })),
+  );
+  const postPanelShortcuts = () => {
     shownFrame.current?.contentWindow?.postMessage(
       htmlRenderShortcutsMessage(
-        resizeBindings.map(({ shortcut }) => frameShortcut(shortcut)),
+        panelBindings.map(({ shortcut }) => frameShortcut(shortcut)),
         [],
       ),
       "*",
     );
   };
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Updates the visible sandbox after a revision swap or shortcut change.
-  useEffect(postResizeShortcuts, [frames.shown, resizeBindings]);
+  useEffect(postPanelShortcuts, [frames.shown, panelBindings]);
   // The page reports its scroll position (see FILE_PREVIEW_SCROLL_SCRIPT); the next revision
   // scrolls there before it is uncovered.
   const scroll = useRef<FilePreviewScroll | null>(null);
@@ -284,7 +282,7 @@ function FileDocument(props: {
   const reveal = (revision: FileDocumentRevision) =>
     requestAnimationFrame(() => requestAnimationFrame(() => setFrames(showRevision(revision))));
   const onFrameMessage = useEffectEvent((event: MessageEvent) => {
-    // Workspace HTML can forge messages. Grant only resize actions, never replay its keys.
+    // Workspace HTML can forge messages. Grant only available panel actions, never replay its keys.
     const key = readHtmlRenderKeyDown(event.data);
     if (key) {
       const frame = shownFrame.current;
@@ -296,7 +294,7 @@ function FileDocument(props: {
         isCommandPaletteOpen()
       )
         return;
-      const binding = resizeBindings.find(({ shortcut }) =>
+      const binding = panelBindings.find(({ shortcut }) =>
         matchesKeybindingShortcut(key, shortcut, navigator.platform),
       );
       if (binding) runAppCommand(binding.command);
@@ -352,7 +350,7 @@ function FileDocument(props: {
                       "*",
                     );
                   }
-                : postResizeShortcuts
+                : postPanelShortcuts
             }
           />
         ),
@@ -395,10 +393,14 @@ export function HtmlRenderDocument(props: {
   )?.keybindings;
   // Replay only Cmd/Ctrl chords exclusive to allowed commands regardless of when; live resolution could
   // otherwise type in the composer.
-  const panelResizeAvailable = usePanelResizeAvailable();
+  const panelCommands = useForwardedPanelCommands().filter(
+    (command) =>
+      effectiveShortcutsForCommand(keybindings, command, {
+        context: { rightPanelOpen: true },
+      }).length > 0,
+  );
   const allowedCommand = (command: KeybindingCommand) =>
-    HTML_RENDER_SHORTCUT_COMMANDS.has(command) ||
-    (panelResizeAvailable && PANEL_KEY_COMMANDS.has(command));
+    HTML_RENDER_SHORTCUT_COMMANDS.has(command) || panelCommands.includes(command);
   const blocked = [...keybindings, ...(environmentKeybindings ?? [])]
     .filter((binding) => !allowedCommand(binding.command))
     .map((binding) => frameShortcut(binding.shortcut));

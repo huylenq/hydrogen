@@ -8,6 +8,7 @@ import {
 } from "@t3tools/client-runtime/environment";
 import {
   EnvironmentId,
+  THREAD_JUMP_KEYBINDING_COMMANDS,
   type OrchestrationV2ThreadFamily,
   type ScopedThreadRef,
 } from "@t3tools/contracts";
@@ -17,8 +18,12 @@ import { AtomRegistry } from "effect/reactivity";
 import { useGT } from "gt-react";
 import { useEffect, useEffectEvent, useRef } from "react";
 
-import { PANEL_KEY_COMMANDS } from "../appCommands";
-import { runPanelResizeAction, usePanelResizeAvailable } from "../customizations/huy/panelResize";
+import {
+  runForwardedPanelAction,
+  useForwardedPanelCommands,
+} from "../customizations/huy/panelShortcuts";
+import { runAppCommand } from "../appCommands";
+import { useFlowStore } from "../flowStore";
 import { isCommandPaletteOpen } from "../commandPaletteBus";
 import { useClosedViewStore } from "../closedViewStore";
 import { useComposerDraftStore } from "../composerDraftStore";
@@ -145,7 +150,8 @@ export function ReopenClosedViewShortcut() {
     (state) => selectThreadRightPanelState(state.byThreadKey, threadRef).isOpen,
   );
   const keybindings = useAtomValue(primaryServerKeybindingsAtom);
-  const panelResizeAvailable = usePanelResizeAvailable();
+  const panelCommands = useForwardedPanelCommands();
+  const flowOpen = useFlowStore((state) => state.open);
   const hasHistory = useClosedViewStore((state) => state.entries.length > 0);
   const openPreview = useAtomCommand(previewEnvironment.open);
   const pending = useRef(Promise.resolve());
@@ -404,8 +410,13 @@ export function ReopenClosedViewShortcut() {
     window.addEventListener("keydown", onKeyDown, true);
     const unsubscribe = window.desktopBridge?.onMenuAction((action) => {
       if (isCommandPaletteOpen()) return;
-      if (action === "view.reopenClosed") enqueueReopen();
-      else runPanelResizeAction(action);
+      if (action === "view.reopenClosed") return enqueueReopen();
+      const jump = THREAD_JUMP_KEYBINDING_COMMANDS.find((command) => command === action);
+      if (jump) {
+        if (useFlowStore.getState().open && !isModelPickerOpen()) runAppCommand(jump);
+        return;
+      }
+      runForwardedPanelAction(action);
     });
     return () => {
       window.removeEventListener("keydown", onKeyDown, true);
@@ -434,7 +445,8 @@ export function ReopenClosedViewShortcut() {
     const commands = [
       ...(hasHistory ? (["view.reopenClosed"] as const) : []),
       ...PREVIEW_FORWARDED_COMMANDS,
-      ...(panelResizeAvailable ? PANEL_KEY_COMMANDS : []),
+      ...(flowOpen ? THREAD_JUMP_KEYBINDING_COMMANDS : []),
+      ...panelCommands,
     ];
     void preview
       .setForwardedShortcuts(
@@ -449,7 +461,7 @@ export function ReopenClosedViewShortcut() {
     return () => {
       void preview.setForwardedShortcuts([]).catch(() => undefined);
     };
-  }, [hasHistory, keybindings, panelResizeAvailable, terminalOpen]);
+  }, [flowOpen, hasHistory, keybindings, panelCommands, terminalOpen]);
 
   return null;
 }

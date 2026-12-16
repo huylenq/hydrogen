@@ -580,6 +580,9 @@ export function commandLabel(command: KeybindingCommand, resolve: MessageResolve
   const lateLabel = LATE_COMMAND_LABELS[command];
   if (lateLabel) return resolve(lateLabel);
   const raw = String(command);
+  if (raw.startsWith("rightPanel.jump.")) {
+    return resolve(msg`Right Panel: Jump to Tab ${{ n: raw.slice("rightPanel.jump.".length) }}`);
+  }
   if (raw.startsWith("thread.jump.")) {
     return resolve(msg`Thread: Jump: ${{ n: raw.slice("thread.jump.".length) }}`);
   }

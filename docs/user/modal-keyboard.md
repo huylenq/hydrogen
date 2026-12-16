@@ -60,9 +60,7 @@ These keys work in Normal mode, outside text fields, embedded tools, and open di
 | `,`       | Open keyboard settings                                          |
 | `?`       | Show the complete shortcut reference                            |
 
-Numbers follow the same thread order as the modified shortcuts: the Flow bar order while
-Flow is on in a thread, otherwise the sidebar order. After a jump, the main content gets
-focus in Normal mode, so another number immediately selects a thread from the sidebar.
+Use `mod+1` through `mod+9` to jump to a waiting session in Flow bar order. With Flow off, or for a number beyond the waiting queue, these shortcuts follow sidebar order. The model picker keeps its own numbered shortcuts.
 
 Help reflects the current state: it shows **Unpin** for a pinned thread and **Restore**
 for a maximized panel. It names the open thread targeted by thread actions. Unavailable
@@ -173,6 +171,8 @@ Movement changes focus. Press Enter to open a highlighted thread before pinning 
 settling it: pinning and settlement apply to the thread you have open.
 
 ## Right-panel tabs and returning to your place
+
+On Mac, `Ctrl+1` through `Ctrl+9` jump directly to open tabs from left to right. A focused terminal keeps those keys. Use `Ctrl+Shift+Space` to leave the terminal first.
 
 Press `w l` from the conversation to open and focus the active right-panel content.
 Use `Ctrl+Shift+Space` to focus its selected tab. Use `h` / `l` (or `ArrowLeft` / `ArrowRight`) to select the previous or

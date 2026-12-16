@@ -99,6 +99,10 @@ Remap under **Copy Link or Thread** and **Copy Number** in **Settings → Keybin
 
 ## Find
 
+## Jump to a right-panel tab
+
+On Mac, press `Ctrl+1` through `Ctrl+9` to select an open tab by its position from the left. You can use these shortcuts from either pane. A focused terminal keeps the keys. To change them, search for **Right Panel** in **Settings → Keybindings**.
+
 ## Resize the right panel
 
 In Chat and Pull Requests, press `ctrl+alt+shift+h` to snap the right panel to half the current window width. If space is tight, Hydrogen leaves room for the main column. Use `ctrl+alt+h` to widen the panel or `ctrl+alt+l` to narrow it. Hold either key combination to keep resizing.
@@ -183,6 +187,8 @@ shortcut; in Vim Normal mode use `F` or `w q`, or bind it yourself. Enabling Flo
 sidebar if it is open. Important sessions lead both the waiting queue and the right-side
 working bench. Within each priority, waiting sessions go oldest first and working
 sessions go newest-created first. Use `t f` in Vim Normal mode to flag or unflag a session.
+
+With Flow on, `mod+1` through `mod+9` follow the waiting queue from left to right, even when you reopen the sidebar or hold the overview open. Hold the modifier to see the numbers on the cards. If a position has no waiting session, the corresponding sidebar shortcut still works. Turn Flow off to use sidebar order for every number.
 
 The Flow overview shows a preview of each running session when nothing waits on you.
 `flow.overview.toggle` (`w g` in Vim Normal mode, otherwise bind it yourself) holds the

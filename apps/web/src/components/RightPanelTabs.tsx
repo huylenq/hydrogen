@@ -1,4 +1,10 @@
-import { registerAppCommands } from "../appCommands";
+import { RIGHT_PANEL_JUMP_KEYBINDING_COMMANDS } from "@t3tools/contracts";
+import { registerAppCommands, runAppCommandFromKey } from "../appCommands";
+import { registerPanelTabJumps } from "../customizations/huy/panelShortcuts";
+import { isInsideKeybindingCapture } from "../shortcuts/dispatcher";
+import { HiddenThreadContext } from "./chat/backgroundThread";
+import { isCommandPaletteOpen } from "../commandPaletteBus";
+import { isTerminalFocused } from "../lib/terminalFocus";
 import { modalOverlayOpen } from "../modalKeyboardDom";
 import { getClientSettings } from "../hooks/useSettings";
 import { msg, T, useGT, useMessages } from "gt-react";
@@ -76,6 +82,7 @@ import {
   type ReactNode,
   type Ref,
   type RefObject,
+  use,
   useEffect,
   useEffectEvent,
   useImperativeHandle,
@@ -1253,6 +1260,7 @@ function RightPanelTab(
 
 export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
   const modalContentRef = useRef<HTMLDivElement>(null);
+  const shortcutsActive = !use(HiddenThreadContext) && props.open !== false;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Registers the right-panel entry command against the mounted active surface.
   useEffect(
     () =>
@@ -1434,15 +1442,19 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
 
   const addSurfaceMenuBlocked = () =>
     !addSurfaceMenuOpen && document.querySelector(LAUNCHER_SHORTCUT_BLOCKING_LAYERS) !== null;
-  const onNewSurfaceKeyDown = useEffectEvent((event: KeyboardEvent) => {
-    if (event.defaultPrevented || event.isComposing) return;
-    if (
-      resolveShortcutCommand(event, props.keybindings, {
-        matchCommand: (candidate) => candidate === "rightPanel.new",
-        readContext: () => ({ ...props.getShortcutContext(), rightPanelOpen: true }),
-      }) !== "rightPanel.new"
-    )
+  const onPanelKeyDown = useEffectEvent((event: KeyboardEvent) => {
+    if (event.defaultPrevented || event.isComposing || isInsideKeybindingCapture(event.target))
       return;
+    const command = resolveShortcutCommand(event, props.keybindings, {
+      matchCommand: (candidate) =>
+        candidate === "rightPanel.new" || candidate.startsWith("rightPanel.jump."),
+      readContext: () => ({ ...props.getShortcutContext(), rightPanelOpen: true }),
+    });
+    if (command?.startsWith("rightPanel.jump.")) {
+      if (!event.repeat) runAppCommandFromKey(command, event);
+      return;
+    }
+    if (command !== "rightPanel.new" || !canAddSurface) return;
     if (addSurfaceMenuBlocked()) return;
     event.preventDefault();
     event.stopPropagation();
@@ -1454,18 +1466,19 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
   // Forwarded from a focused browser page. Focusing the trigger here would let ChatView's
   // window-focus handler see a plain button and refocus the composer, closing the menu.
   const onMenuAction = useEffectEvent((action: string) => {
-    if (action === "rightPanel.new" && !addSurfaceMenuBlocked()) setAddSurfaceMenuOpen(true);
+    if (action === "rightPanel.new" && canAddSurface && !addSurfaceMenuBlocked())
+      setAddSurfaceMenuOpen(true);
   });
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes document keydown and the desktop menu action (forwarded from a focused browser page) for the new surface shortcut while the panel is open and can add a surface
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes document keydown and the desktop menu action (forwarded from a focused browser page) for shortcuts owned by the open tab strip
   useEffect(() => {
-    if (props.open === false || !canAddSurface) return;
-    document.addEventListener("keydown", onNewSurfaceKeyDown, true);
+    if (!shortcutsActive) return;
+    document.addEventListener("keydown", onPanelKeyDown, true);
     const unsubscribe = window.desktopBridge?.onMenuAction(onMenuAction);
     return () => {
-      document.removeEventListener("keydown", onNewSurfaceKeyDown, true);
+      document.removeEventListener("keydown", onPanelKeyDown, true);
       unsubscribe?.();
     };
-  }, [props.open, canAddSurface]);
+  }, [shortcutsActive]);
 
   const handleAddSurfaceMenuKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
     const action = surfaceShortcutActionForKey(addSurfaceActions, event.nativeEvent);
@@ -1615,6 +1628,25 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
       props.onActivate(surface);
     },
   );
+  const jumpToTab = useStableCallback((index: number) => {
+    const surface = props.surfaces[index];
+    if (
+      !surface ||
+      isCommandPaletteOpen() ||
+      isTerminalFocused() ||
+      document.querySelector(LAUNCHER_SHORTCUT_BLOCKING_LAYERS)
+    )
+      return false;
+    onActivateTab(surface, false);
+    return true;
+  });
+  const jumpCount = shortcutsActive
+    ? Math.min(props.surfaces.length, RIGHT_PANEL_JUMP_KEYBINDING_COMMANDS.length)
+    : 0;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Forward only occupied tab slots to browser guests while the strip is open.
+  useEffect(() => {
+    if (jumpCount > 0) return registerPanelTabJumps(jumpCount, jumpToTab);
+  }, [jumpCount, jumpToTab]);
   const onCloseTab = useStableCallback(props.onCloseSurface);
   const onKeepFileTab = useStableCallback((relativePath: string) => {
     props.onKeepFile?.(relativePath);
