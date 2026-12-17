@@ -311,3 +311,72 @@ export const resolveEditorCommand = Effect.fn("editor.resolveEditorCommand")(fun
   }
   return Option.none();
 });
+
+const emacsClientCandidatesForBinary = (
+  binaryPath: string,
+  platform: NodeJS.Platform,
+  path: Path.Path,
+): ReadonlyArray<string> => {
+  const clientNames =
+    platform === "win32" ? ["emacsclientw.exe", "emacsclient.exe"] : ["emacsclient"];
+  const candidates: string[] = [];
+  if (platform === "darwin") {
+    const bundleMatch = /^(.*\.app)[\\/]Contents[\\/]MacOS[\\/]/i.exec(binaryPath);
+    if (bundleMatch?.[1]) {
+      const bundleRoot = bundleMatch[1];
+      candidates.push(
+        path.join(bundleRoot, "Contents", "MacOS", "bin", "emacsclient"),
+        path.join(path.dirname(bundleRoot), "bin", "emacsclient"),
+      );
+    }
+  }
+  const dir = path.dirname(binaryPath);
+  for (const name of clientNames) {
+    candidates.push(path.join(dir, name));
+  }
+  return candidates;
+};
+
+export const resolveEmacsClientCommand = Effect.fn("editor.resolveEmacsClientCommand")(function* (
+  env: NodeJS.ProcessEnv,
+  emacsCommand?: string,
+) {
+  const platform = yield* HostProcess.Platform;
+  const path = yield* Path.Path;
+  const fs = yield* FileSystem.FileSystem;
+  const candidates: string[] = [];
+  const seen = new Set<string>();
+  const addCandidate = (candidate: string) => {
+    if (!seen.has(candidate)) {
+      seen.add(candidate);
+      candidates.push(candidate);
+    }
+  };
+
+  if (emacsCommand !== undefined) {
+    const resolved = (yield* resolveCommandPath(emacsCommand, { env })) ?? emacsCommand;
+    if (path.isAbsolute(resolved)) {
+      for (const candidate of emacsClientCandidatesForBinary(resolved, platform, path)) {
+        addCandidate(candidate);
+      }
+      const real = yield* fs.realPath(resolved).pipe(Effect.orElseSucceed(() => resolved));
+      if (real !== resolved) {
+        for (const candidate of emacsClientCandidatesForBinary(real, platform, path)) {
+          addCandidate(candidate);
+        }
+      }
+    }
+  }
+
+  for (const name of platform === "win32" ? ["emacsclientw", "emacsclient"] : ["emacsclient"]) {
+    addCandidate(name);
+  }
+
+  for (const candidate of candidates) {
+    const resolved = yield* resolveCommandPath(candidate, { env });
+    if (resolved !== null) {
+      return Option.some(candidate);
+    }
+  }
+  return Option.none();
+});

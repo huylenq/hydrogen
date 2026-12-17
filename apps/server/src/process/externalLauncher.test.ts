@@ -1133,6 +1133,79 @@ it.effect.skipIf(windowsHost)(
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
 
+it.effect.skipIf(windowsHost)(
+  "reuses a running Emacs server via emacsclient before falling back to launching Emacs",
+  () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const prefix = yield* fs.makeTempDirectoryScoped({ prefix: "t3-emacs-client-" });
+      const plus = path.join(prefix, "opt/emacs-plus@30/Emacs.app/Contents/MacOS/Emacs");
+      const client = path.join(prefix, "opt/emacs-plus@30/bin/emacsclient");
+      for (const executable of [plus, client]) {
+        yield* fs.makeDirectory(path.dirname(executable), { recursive: true });
+        yield* fs.writeFileString(executable, "#!/bin/sh\n");
+        yield* fs.chmod(executable, 0o755);
+      }
+      const home = yield* fs.makeTempDirectoryScoped({ prefix: "t3-emacs-client-home-" });
+
+      const reused: ChildProcess.StandardCommand[] = [];
+      yield* ExternalLauncher.ExternalLauncher.use((launcher) =>
+        launcher.launchEditor({ editor: "emacs", cwd: "/workspace with spaces/file.ts:12:4" }),
+      ).pipe(
+        Effect.provide(
+          layerTest({
+            platform: "darwin",
+            isolateSystemApplications: true,
+            env: {
+              HOME: home,
+              HOMEBREW_PREFIX: prefix,
+              PATH: path.join(home, "empty"),
+            },
+            onSpawn: (command) => {
+              reused.push(command);
+            },
+          }),
+        ),
+        Effect.provideService(HostProcess.Environment, {
+          ALTERNATE_EDITOR: "vim",
+          TMPDIR: "/tmp/emacs-test",
+        }),
+      );
+      assert.equal(reused.length, 1);
+      assert.equal(reused[0]?.command, client);
+      assert.deepEqual(reused[0]?.args, ["-n", "+12:4", "/workspace with spaces/file.ts"]);
+      assert.equal(reused[0]?.options.env?.ALTERNATE_EDITOR, undefined);
+      assert.equal(reused[0]?.options.env?.TMPDIR, "/tmp/emacs-test");
+
+      const fallback: ChildProcess.StandardCommand[] = [];
+      yield* ExternalLauncher.ExternalLauncher.use((launcher) =>
+        launcher.launchEditor({ editor: "emacs", cwd: "/workspace with spaces/file.ts:12:4" }),
+      ).pipe(
+        Effect.provide(
+          layerTest({
+            platform: "darwin",
+            isolateSystemApplications: true,
+            env: {
+              HOME: home,
+              HOMEBREW_PREFIX: prefix,
+              PATH: path.join(home, "empty"),
+            },
+            onSpawn: (command) => {
+              fallback.push(command);
+            },
+            spawnResult: (command) => (command.command === client ? { exitCode: 1 } : undefined),
+          }),
+        ),
+      );
+      assert.deepEqual(
+        fallback.map((command) => command.command),
+        [client, plus],
+      );
+      assert.deepEqual(fallback[1]?.args, ["+12:4", "/workspace with spaces/file.ts"]);
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+);
+
 // `agy` is the standalone Antigravity CLI, which installs to ~/.local/bin on
 // macOS and Linux and to its own bin folder on Windows. It is not the IDE.
 it.effect.each([

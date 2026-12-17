@@ -14,7 +14,7 @@ import {
   type FileManagerRevealKind,
   type LaunchEditorInput,
 } from "@t3tools/contracts";
-import { resolveEditorCommand } from "@t3tools/shared/editor";
+import { resolveEditorCommand, resolveEmacsClientCommand } from "@t3tools/shared/editor";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { isCommandAvailable, resolveSpawnCommand } from "@t3tools/shared/shell";
 import * as Config from "effect/Config";
@@ -856,6 +856,49 @@ const revealWindowsItem = Effect.fn("externalLauncher.revealWindowsItem")(functi
   );
 });
 
+// Visiting a file closes a `--no-wait` client only after `find-file-noselect` returns,
+// so allow time for autoloaded major modes while still bounding a wedged Emacs process.
+const EMACS_CLIENT_TIMEOUT = "5 seconds";
+
+const tryOpenInEmacsClient = Effect.fn("externalLauncher.tryOpenInEmacsClient")(
+  function* (launch: EditorLaunch) {
+    const env = yield* readCommandLookupEnv;
+    const client = yield* resolveEmacsClientCommand(env, launch.command);
+    if (Option.isNone(client)) return false;
+
+    // Use `-n` without `-r`: on macOS Cocoa Emacs, `-r` sends `-display ns`, which does not match
+    // the frame's hostname display parameter and makes `server-select-display` open a new frame.
+    const clientArgs = ["-n", ...launch.args];
+    const spawnCommand = yield* resolveSpawnCommand(client.value, clientArgs, { env });
+    if (spawnCommand.shell && clientArgs.some((arg) => WINDOWS_SHIM_UNSAFE_ARG_PATTERN.test(arg))) {
+      return false;
+    }
+
+    const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+    // Strip ALTERNATE_EDITOR so a missing Emacs server fails fast instead of spawning another editor or daemon.
+    const {
+      ELECTRON_RUN_AS_NODE: _runAsNode,
+      ALTERNATE_EDITOR: _alternateEditor,
+      ...hostEnv
+    } = yield* HostProcess.Environment;
+    const graphicalEnv = yield* readGraphicalSessionEnv();
+    const exitCode = yield* spawner.exitCode(
+      ChildProcess.make(spawnCommand.command, spawnCommand.args, {
+        shell: spawnCommand.shell,
+        env: { ...hostEnv, ...graphicalEnv },
+        extendEnv: false,
+        stdin: "ignore",
+        stdout: "ignore",
+        stderr: "ignore",
+        forceKillAfter: "1 second",
+      }),
+    );
+    return exitCode === 0;
+  },
+  Effect.timeout(EMACS_CLIENT_TIMEOUT),
+  Effect.orElseSucceed(() => false),
+);
+
 const launchEditor = Effect.fn("externalLauncher.launchEditor")(function* (
   input: LaunchEditorInput,
   stockFolderClasses: Effect.Effect<ReadonlySet<string>>,
@@ -884,6 +927,9 @@ const launchEditor = Effect.fn("externalLauncher.launchEditor")(function* (
         return yield* revealWindowsItem(launch.target);
       }
     }
+  }
+  if (input.editor === "emacs" && (yield* tryOpenInEmacsClient(launch))) {
+    return;
   }
   yield* launchEditorProcess(launch);
 });

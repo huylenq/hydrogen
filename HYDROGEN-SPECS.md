@@ -84,7 +84,7 @@ Web and desktop focus mode for working through threads that need attention.
 
 ## External editors
 
-Emacs is an **Open in** editor on web and desktop. It is found from `emacs` on `PATH`, from `Emacs.app` in Applications, and from Homebrew (`emacs-plus`, then `emacs-mac`, then `emacs`), including an emacs-plus app that lives in the Cellar rather than `/Applications`. Opening a file visits it at the line and column.
+Emacs is an **Open in** editor on web and desktop (with the purple GNU Emacs icon). It is found from `emacs` on `PATH`, from `Emacs.app` in Applications, and from Homebrew (`emacs-plus`, then `emacs-mac`, then `emacs`), including an emacs-plus app that lives in the Cellar rather than `/Applications`. Opening a file or directory reuses a running Emacs server first via `emacsclient -n` (found beside the resolved Emacs install or on `PATH`, with `ALTERNATE_EDITOR` stripped so a missing server fails fast), falling back to launching Emacs when no server answers; files visit at the requested line and column. Verification: [`externalLauncher.test.ts`](apps/server/src/process/externalLauncher.test.ts).
 
 ## Custom snooze
 
