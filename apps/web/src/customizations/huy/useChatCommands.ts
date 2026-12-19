@@ -1,3 +1,4 @@
+import { useOwnerWindow } from "~/lib/ownerWindow";
 import { composerShortcutCommands } from "../../components/chat/composerShortcuts";
 import {
   useChatShortcuts,
@@ -79,10 +80,13 @@ export function useHydrogenChatShortcuts(
     focusReview: () => boolean;
   },
 ) {
-  useChatCommandDispatcher({ ...input, active: input.enabled && !input.embedded });
+  const mainWindow = useOwnerWindow() === window;
+  useChatCommandDispatcher({ ...input, active: mainWindow && input.enabled && !input.embedded });
   useChatShortcuts({
     ...input,
     fallback: (command) =>
-      PANEL_KEY_COMMANDS.has(command) ? () => runAppCommand(command) : input.fallback(command),
+      mainWindow && PANEL_KEY_COMMANDS.has(command)
+        ? () => runAppCommand(command)
+        : input.fallback(command),
   });
 }

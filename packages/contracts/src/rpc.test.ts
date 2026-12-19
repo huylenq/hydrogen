@@ -41,6 +41,12 @@ describe("WebSocket RPC contracts", () => {
     }
   });
 
+  it("accepts a signed asset URL for a path longer than macOS permits on disk", () => {
+    const decode = Schema.decodeUnknownExit(AssetCreateUrlResult);
+    const relativeUrl = `/api/assets/${"a".repeat(8_192)}.sig/diagram.png`;
+    expect(Exit.isSuccess(decode({ relativeUrl, expiresAt: 10_000 }))).toBe(true);
+  });
+
   it("rejects server-internal commands sent to dispatchCommand", () => {
     const dispatchCommand = WsRpcGroup.requests.get(ORCHESTRATION_V2_WS_METHODS.dispatchCommand);
     if (dispatchCommand === undefined) throw new Error("dispatchCommand is not registered");

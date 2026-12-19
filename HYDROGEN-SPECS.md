@@ -26,7 +26,7 @@ On macOS the desktop app records its own `.app` bundle in `desktop-app.json` (`{
 
 ## Vim navigation
 
-Opt-in modal keyboard profile for web and desktop (not native mobile). Full command set: [Vim navigation](docs/user/modal-keyboard.md).
+Opt-in modal keyboard profile for web and desktop (not native mobile). Vim navigation and Flow apply only to the main window; detached desktop thread windows keep upstream keyboard, focus and navigation behavior and do not join the Flow queue. Full command set: [Vim navigation](docs/user/modal-keyboard.md).
 
 - Normal mode shows which surface has focus; no persistent mode/status strip.
 - Escape leaves the composer for Normal mode (open pickers/overlays handle Escape first). Submitting from the keyboard returns to navigation without stealing focus the user already moved.

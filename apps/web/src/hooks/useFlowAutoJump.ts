@@ -1,3 +1,6 @@
+import { use } from "react";
+import { OwnerWindowContext } from "~/lib/ownerWindow";
+import { useThreadPopoutStore, isThreadPoppedOut } from "~/threadPopoutStore";
 import { msg } from "gt-react";
 import { m } from "../i18n/messages";
 import { scopeThreadRef, scopedThreadKey } from "@t3tools/client-runtime/environment";
@@ -88,12 +91,14 @@ export function useFlowJumpCancellation() {
 
 export function useFlowAutoJump() {
   const router = useRouter();
+  const owner = use(OwnerWindowContext);
+  const mainWindow = owner === null || owner === window;
   return (
     source: ScopedThreadRef,
     excludedThreadKeys?: ReadonlySet<string>,
     deliveryThread: ScopedThreadRef = source,
   ) => {
-    if (!useFlowStore.getState().open) return null;
+    if (!mainWindow || isThreadPoppedOut(source) || !useFlowStore.getState().open) return null;
     const sourceThreadKey = scopedThreadKey(source);
     const detailAtom = environmentThreadDetails.threadAtom(deliveryThread);
     const readContext = () => {
@@ -111,7 +116,7 @@ export function useFlowAutoJump() {
             ? (draft.promotedTo ?? scopeThreadRef(draft.environmentId, draft.threadId))
             : null;
       return {
-        enabled: open,
+        enabled: open && !isThreadPoppedOut(source),
         revision: interactionRevision,
         locationKey:
           router.state.location.state.flowPromotionSource ??
@@ -131,10 +136,15 @@ export function useFlowAutoJump() {
           ),
         );
         const next = nextFlowThread(
-          deriveFlow(readThreadShells(), {
-            now: new Date().toISOString(),
-            importantThreadKeys: useSessionImportanceStore.getState().keys,
-          }),
+          deriveFlow(
+            readThreadShells().filter(
+              (thread) => !isThreadPoppedOut(scopeThreadRef(thread.environmentId, thread.id)),
+            ),
+            {
+              now: new Date().toISOString(),
+              importantThreadKeys: useSessionImportanceStore.getState().keys,
+            },
+          ),
           sourceThreadKey,
           connected,
           excludedThreadKeys,
@@ -168,6 +178,7 @@ export function useFlowAutoJump() {
       subscribe: (onChange) => {
         const unsubscribeDetail = appAtomRegistry.subscribe(detailAtom, onChange);
         const unsubscribeFlow = useFlowStore.subscribe(onChange);
+        const unsubscribePopouts = useThreadPopoutStore.subscribe(onChange);
         const unsubscribeEnvironment = appAtomRegistry.subscribe(
           environmentPresentations.presentationsAtom,
           onChange,
@@ -175,6 +186,7 @@ export function useFlowAutoJump() {
         return () => {
           unsubscribeDetail();
           unsubscribeFlow();
+          unsubscribePopouts();
           unsubscribeEnvironment();
         };
       },

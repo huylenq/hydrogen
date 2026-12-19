@@ -2,8 +2,9 @@ import { getClientSettings } from "../../hooks/useSettings";
 import { requestModalFocus } from "../../modalKeyboardStore";
 
 /** Capture focus at submission; delayed acceptance must not steal it from another control. */
-export function captureComposerAcceptance(captured?: () => void) {
+export function captureComposerAcceptance(captured?: () => void, owner?: Window) {
   if (captured) return captured;
+  if (owner !== undefined && owner !== window) return keepCurrentFocus;
   const editor = document.activeElement;
   return () => {
     if (
@@ -21,6 +22,8 @@ export function captureComposerAcceptance(captured?: () => void) {
 const keepCurrentFocus = () => {};
 
 /** Editing prompt traits from a Vim picker keeps its navigation focus. */
-export function focusAfterComposerTraitEdit(focusComposer: () => void) {
-  return getClientSettings().modalKeyboardEnabled ? keepCurrentFocus : focusComposer;
+export function focusAfterComposerTraitEdit(focusComposer: () => void, owner?: Window) {
+  return (owner === undefined || owner === window) && getClientSettings().modalKeyboardEnabled
+    ? keepCurrentFocus
+    : focusComposer;
 }

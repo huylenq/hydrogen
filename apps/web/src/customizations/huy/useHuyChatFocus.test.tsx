@@ -19,7 +19,7 @@ const host = vi.hoisted(() => ({
   close: vi.fn(),
   enabled: true,
 }));
-vi.mock("../../components/ui/sidebar", () => ({ useSidebar: () => host.sidebar }));
+vi.mock("../../components/ui/sidebar", () => ({ useOptionalSidebar: () => host.sidebar }));
 vi.mock("../../hooks/useSettings", () => ({
   getClientSettings: () => ({ modalKeyboardEnabled: host.enabled }),
 }));

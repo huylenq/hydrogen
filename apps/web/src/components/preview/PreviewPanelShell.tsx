@@ -1,5 +1,6 @@
 import type { AppCommand } from "~/appCommands";
 import { registerPanelResize } from "~/customizations/huy/panelShortcuts";
+import { useOwnerWindow } from "~/lib/ownerWindow";
 import { useGT } from "gt-react";
 import {
   type CSSProperties,
@@ -108,7 +109,8 @@ function PreviewPanelShellFrame(
 
   const pressedToggle = useRef<HTMLElement | null>(null);
   const { width, setWidth, handlers, observeRow, resizeBy } = props.inlineSize;
-  const keyboardResizable = props.modalSurface === "rightPanel" && isInline && open && !maximized;
+  const owner = useOwnerWindow();
+  const keyboardResizable = owner === window && props.modalSurface === "rightPanel" && isInline && open && !maximized;
   const resizePanel = useStableCallback((command: AppCommand) => {
     if (command === "rightPanel.snapToHalfWidth") {
       setWidth(window.innerWidth / 2);

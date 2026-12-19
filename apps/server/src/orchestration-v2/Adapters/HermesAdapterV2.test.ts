@@ -31,14 +31,12 @@ import {
 
 const instanceId = ProviderInstanceId.make("hermes-test");
 const testLayer = Layer.mergeAll(
-  NodeServices.layer,
-  NodeCrypto.layer,
   IdAllocator.layer,
   McpProviderSessions.layer,
   TestProviderHost.layer().pipe(
     Layer.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
   ),
-);
+).pipe(Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)));
 const decodeHermesSettings = Schema.decodeEffect(HermesSettings);
 const selection = (options: ModelSelection["options"] = []): ModelSelection => ({
   instanceId,

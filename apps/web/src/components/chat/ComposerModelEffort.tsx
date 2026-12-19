@@ -247,7 +247,8 @@ function ColumnRow(props: {
 
 function moveBetweenRows(event: KeyboardEvent<HTMLElement>) {
   if (event.nativeEvent.isComposing || event.keyCode === 229) return;
-  const vimEnabled = getClientSettings().modalKeyboardEnabled;
+  const vimEnabled =
+    event.currentTarget.ownerDocument === document && getClientSettings().modalKeyboardEnabled;
   // Horizontal Vim motions belong to the option submenu, not letter typeahead.
   if (vimEnabled && (event.key === "h" || event.key === "l")) return;
   const key = vimPickerKey(event, vimEnabled);
@@ -443,7 +444,9 @@ function OptionMenuRow(props: {
               if (event.nativeEvent.isComposing || event.keyCode === 229) return;
               const right =
                 event.key === "ArrowRight" ||
-                (getClientSettings().modalKeyboardEnabled && event.key === "l");
+                (event.currentTarget.ownerDocument === document &&
+                  getClientSettings().modalKeyboardEnabled &&
+                  event.key === "l");
               if (!right || event.altKey || event.ctrlKey || event.metaKey) return;
               event.preventDefault();
               event.stopPropagation();
@@ -482,7 +485,9 @@ function OptionMenuRow(props: {
         }}
         onKeyDown={(event) => {
           if (event.nativeEvent.isComposing || event.keyCode === 229) return;
-          const vim = getClientSettings().modalKeyboardEnabled;
+          const vim =
+            event.currentTarget.ownerDocument === document &&
+            getClientSettings().modalKeyboardEnabled;
           adaptVimPickerKey(event, vim);
           if (event.key !== "ArrowLeft" && !(vim && event.key === "h")) return;
           event.preventDefault();
@@ -599,7 +604,7 @@ export function ComposerEffortColumn(props: { traits: TraitsSelectionInput | nul
 }
 
 const FOOTER_SEGMENT =
-  "flex h-6 cursor-pointer items-center justify-center gap-1 px-2 text-muted-foreground text-xs outline-none first:rounded-l-md last:rounded-r-md hover:text-foreground data-checked:bg-input/72 data-checked:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset";
+  "flex h-6 cursor-pointer items-center justify-center gap-1 px-2 text-muted-foreground text-xs outline-none first:rounded-l-md last:rounded-r-md hover:text-foreground data-checked:bg-input/72 data-checked:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset forced-colors:data-checked:outline-2 forced-colors:data-checked:outline-solid forced-colors:data-checked:-outline-offset-2 forced-colors:focus-visible:outline-2 forced-colors:focus-visible:outline-dashed forced-colors:focus-visible:-outline-offset-2 forced-colors:data-checked:focus-visible:outline-4 forced-colors:data-checked:focus-visible:outline-double forced-colors:data-checked:focus-visible:-outline-offset-4";
 
 function SpeedSegment(props: {
   checked: boolean;
