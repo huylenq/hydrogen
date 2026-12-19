@@ -1,5 +1,4 @@
-import { msg } from "gt-react";
-import { m } from "../../i18n/messages";
+import { msg, useGT, useMessages } from "gt-react";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import { FolderGitIcon, GitBranchIcon } from "lucide-react";
 import { memo } from "react";
@@ -12,7 +11,6 @@ import {
   PrStatusTooltipContent,
   useLinkedThreadPullRequest,
 } from "../../components/ThreadStatusIndicators";
-import { useGT } from "gt-react";
 import { SharedTooltipTrigger } from "../../components/ui/shared-tooltip";
 import { MiddleTruncate } from "../../components/ui/middle-truncate";
 import { stackedThreadToast, toastManager } from "../../components/ui/toast";
@@ -30,6 +28,7 @@ export const FlowSessionCheckoutStrip = memo(function FlowSessionCheckoutStrip({
   thread: EnvironmentThreadShell;
 }) {
   const gt = useGT();
+  const m = useMessages();
   const worktreePath = thread.worktreePath?.trim();
   const worktreeLabel = worktreePath ? gt`Worktree: ${{ path: worktreePath }}` : null;
   const openLink = useOpenLink(null);

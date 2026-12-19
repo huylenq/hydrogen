@@ -13,10 +13,10 @@ import * as EffectAcpErrors from "effect-acp/errors";
 
 import type * as AcpSessionRuntime from "@t3tools/provider-acp/server/AcpSessionRuntime";
 import {
-  AcpProviderCapabilitiesV2,
-  makeAcpAdapterV2,
-  type AcpAdapterV2Flavor,
-  type AcpAdapterV2RuntimeInput,
+  AcpProviderCapabilities,
+  makeAcpAdapter,
+  type AcpAdapterFlavor,
+  type AcpAdapterRuntimeInput,
 } from "@t3tools/provider-acp/server/adapter";
 import { acpPermissionDisposition } from "@t3tools/provider-acp/server/clientPolicy";
 import { makeProviderFailure } from "@t3tools/provider-core/server/failure";
@@ -39,18 +39,18 @@ const isAcpRequestError = Schema.is(EffectAcpErrors.AcpRequestError);
 
 /** Plan mode, rollback, and delegation are documented as unavailable for Hermes. */
 export const HermesProviderCapabilitiesV2 = {
-  ...AcpProviderCapabilitiesV2,
+  ...AcpProviderCapabilities,
   sessions: {
-    ...AcpProviderCapabilitiesV2.sessions,
+    ...AcpProviderCapabilities.sessions,
     // Hermes switches models with `session/set_model`, not a model config option.
     supportsModelSwitchInSession: true,
   },
   threads: {
-    ...AcpProviderCapabilitiesV2.threads,
+    ...AcpProviderCapabilities.threads,
     canRollbackThread: false,
   },
   checkpointing: {
-    ...AcpProviderCapabilitiesV2.checkpointing,
+    ...AcpProviderCapabilities.checkpointing,
     providerCanRollbackConversation: false,
     providerRollbackReturnsSnapshot: false,
   },
@@ -62,8 +62,8 @@ export interface HermesAdapterV2Options {
   readonly settings: HermesSettings;
   readonly environment: NodeJS.ProcessEnv;
   readonly selfInvocation: SelfInvocation;
-  readonly nativeLogging?: Parameters<typeof makeAcpAdapterV2>[0]["nativeLogging"];
-  readonly continuationRequests?: Parameters<typeof makeAcpAdapterV2>[0]["continuationRequests"];
+  readonly nativeLogging?: Parameters<typeof makeAcpAdapter>[0]["nativeLogging"];
+  readonly continuationRequests?: Parameters<typeof makeAcpAdapter>[0]["continuationRequests"];
   /** Observes every session setup, so the driver can publish discovered models. */
   readonly onSessionStarted?: (
     started: AcpSessionRuntime.AcpSessionRuntimeStartResult,
@@ -78,7 +78,7 @@ export interface HermesAdapterV2Options {
 
 /** Hermes edit-approval modes; Auto asks like Supervised. */
 function hermesSessionMode(
-  runtimeMode: ProviderAdapter.ProviderAdapterV2RuntimePolicy["runtimeMode"],
+  runtimeMode: ProviderAdapter.ProviderAdapterRuntimePolicy["runtimeMode"],
 ) {
   return runtimeMode === "full-access"
     ? "dont_ask"
@@ -149,8 +149,8 @@ const observeTurnResults = (
 
 function makeHermesAcpAdapterFlavor(
   options: HermesAdapterV2Options & { readonly profile: string },
-): AcpAdapterV2Flavor {
-  const makeRuntime = (input: AcpAdapterV2RuntimeInput) => {
+): AcpAdapterFlavor {
+  const makeRuntime = (input: AcpAdapterRuntimeInput) => {
     const { processEnvironment, runtimePolicy: _runtimePolicy, ...runtimeInput } = input;
     const runtime = makeHermesAcpRuntime({
       ...runtimeInput,
@@ -208,8 +208,8 @@ export const makeHermesAdapterV2 = Effect.fn("makeHermesAdapterV2")(function* (
   // The ACP adapter is built per session because its flavor carries the
   // session's profile; capture its services once so sessions reuse them.
   const acpAdapterContext =
-    yield* Effect.context<Effect.Services<ReturnType<typeof makeAcpAdapterV2>>>();
-  return ProviderAdapter.ProviderAdapterV2.of({
+    yield* Effect.context<Effect.Services<ReturnType<typeof makeAcpAdapter>>>();
+  return ProviderAdapter.ProviderAdapter.of({
     instanceId: options.instanceId,
     driver: HERMES_PROVIDER,
     getCapabilities: Effect.fn("HermesAdapterV2.getCapabilities")(() =>
@@ -219,7 +219,7 @@ export const makeHermesAdapterV2 = Effect.fn("makeHermesAdapterV2")(function* (
       Effect.succeed(hermesSelectionTransition(input)),
     ),
     openSession: Effect.fn("HermesAdapterV2.openSession")(function* (
-      input: ProviderAdapter.ProviderAdapterV2OpenSessionInput,
+      input: ProviderAdapter.ProviderAdapterOpenSessionInput,
     ) {
       const profile = selectedHermesProfile(input.modelSelection.options);
       if (!isHermesProfileName(profile)) {
@@ -228,7 +228,7 @@ export const makeHermesAdapterV2 = Effect.fn("makeHermesAdapterV2")(function* (
           detail: `Invalid Hermes profile name '${profile}'.`,
         });
       }
-      const acpAdapter = yield* makeAcpAdapterV2({
+      const acpAdapter = yield* makeAcpAdapter({
         instanceId: options.instanceId,
         flavor: makeHermesAcpAdapterFlavor({ ...options, profile }),
         selfInvocation: options.selfInvocation,
@@ -238,7 +238,7 @@ export const makeHermesAdapterV2 = Effect.fn("makeHermesAdapterV2")(function* (
           : { continuationRequests: options.continuationRequests }),
       }).pipe(Effect.provideContext(acpAdapterContext));
       const session = yield* acpAdapter.openSession(input);
-      const requireTurnSupport = (turnInput: ProviderAdapter.ProviderAdapterV2TurnInput) => {
+      const requireTurnSupport = (turnInput: ProviderAdapter.ProviderAdapterTurnInput) => {
         if (turnInput.runtimePolicy.interactionMode === "plan") {
           return Effect.fail(
             new ProviderAdapter.ProviderAdapterProtocolError({
@@ -267,10 +267,10 @@ export const makeHermesAdapterV2 = Effect.fn("makeHermesAdapterV2")(function* (
         ...(compactThread === undefined
           ? {}
           : {
-              compactThread: (turnInput: ProviderAdapter.ProviderAdapterV2TurnInput) =>
+              compactThread: (turnInput: ProviderAdapter.ProviderAdapterTurnInput) =>
                 requireTurnSupport(turnInput).pipe(Effect.andThen(compactThread(turnInput))),
             }),
-      } satisfies ProviderAdapter.ProviderAdapterV2SessionRuntime;
+      } satisfies ProviderAdapter.ProviderAdapterSessionRuntime;
     }),
   });
 });

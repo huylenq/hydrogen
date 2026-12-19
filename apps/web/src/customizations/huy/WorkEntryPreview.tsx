@@ -8,10 +8,12 @@ import {
   failedToolIconClassName,
   ToolActivityIconView,
   toolIconAcceptsTint,
-  type WorkEntryIconName,
 } from "../../components/chat/TimelineToolActivityIcon";
 import { ActivityShimmerOverlay } from "../../components/chat/TimelineRowParts";
-import { workEntryIconName } from "../../components/chat/TimelineWorkEntryRow.logic";
+import {
+  workEntryIconName,
+  type WorkEntryIconName,
+} from "@t3tools/client-runtime/work-log/entry-icon";
 import { workEntryDisplayLabel } from "../../components/chat/MessagesTimeline.logic";
 
 // Flow preview rows draw icons through the chat's `ToolActivityIconView`, so a

@@ -30,8 +30,8 @@ const data = vi.hoisted(() => ({
   listeners: new Set<() => void>(),
 }));
 vi.mock("../state/entities", () => ({
-  readThreadShells: () => data.threads,
-  useThreadShells: () => data.threads,
+  readVisibleThreadShells: () => data.threads,
+  useVisibleThreadShells: () => data.threads,
 }));
 vi.mock("./useNowMinute", () => ({ useNowMinute: () => "2026-09-09T03:00" }));
 vi.mock("../state/presentation", () => ({

@@ -1,8 +1,7 @@
 import { use } from "react";
 import { OwnerWindowContext } from "~/lib/ownerWindow";
 import { useThreadPopoutStore, isThreadPoppedOut } from "~/threadPopoutStore";
-import { msg } from "gt-react";
-import { m } from "../i18n/messages";
+import { msg, useMessages } from "gt-react";
 import { scopeThreadRef, scopedThreadKey } from "@t3tools/client-runtime/environment";
 import type { MessageId, RuntimeRequestId, ScopedThreadRef } from "@t3tools/contracts";
 import { useRouter } from "@tanstack/react-router";
@@ -11,7 +10,7 @@ import { useEffect } from "react";
 import { deriveFlow, nextFlowThread } from "../components/Flow.logic";
 import { getComposerDraftState, useComposerDraftStore } from "../composerDraftStore";
 import { appAtomRegistry } from "../rpc/atomRegistry";
-import { readThreadShells } from "../state/entities";
+import { readVisibleThreadShells } from "../state/entities";
 import { environmentPresentations } from "../state/presentation";
 import { environmentThreadDetails } from "../state/threads";
 import {
@@ -90,6 +89,7 @@ export function useFlowJumpCancellation() {
 }
 
 export function useFlowAutoJump() {
+  const m = useMessages();
   const router = useRouter();
   const owner = use(OwnerWindowContext);
   const mainWindow = owner === null || owner === window;
@@ -137,7 +137,7 @@ export function useFlowAutoJump() {
         );
         const next = nextFlowThread(
           deriveFlow(
-            readThreadShells().filter(
+            readVisibleThreadShells().filter(
               (thread) => !isThreadPoppedOut(scopeThreadRef(thread.environmentId, thread.id)),
             ),
             {

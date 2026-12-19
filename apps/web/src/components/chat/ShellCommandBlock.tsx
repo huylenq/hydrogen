@@ -2,11 +2,14 @@ import {
   commandHighlightLanguage,
   withVisibleControlCharacters,
 } from "@t3tools/client-runtime/work-log/command-label";
-import { Suspense, use } from "react";
-import { useGT } from "gt-react";
+import { msg, useGT, useMessages } from "gt-react";
+import { Suspense, use, useId, useState, type ReactNode } from "react";
 
 import { useRenderedAppearance } from "../../hooks/useTheme";
+import { observeResize } from "../../lib/observeResize";
+import { cn } from "../../lib/utils";
 import { RenderErrorBoundary } from "../RenderErrorBoundary";
+import { InlineButton } from "../ui/button";
 import { HighlightedTokens } from "./HighlightedTokens";
 import { MessageCopyButton } from "./MessageCopyButton";
 
@@ -58,7 +61,7 @@ function HighlightedCommand({ code, theme }: { code: string; theme: "light" | "d
 
 function FormattedCommand({ command, theme }: { command: string; theme: "light" | "dark" }) {
   const { formatShellCommand } = use(loadCommandDisplay());
-  const code = (() => withVisibleControlCharacters(formatShellCommand(command)))();
+  const code = withVisibleControlCharacters(formatShellCommand(command));
   const plain = <PlainWords code={code} />;
   return (
     <RenderErrorBoundary fallback={plain} resetKeys={[code]}>
@@ -69,33 +72,91 @@ function FormattedCommand({ command, theme }: { command: string; theme: "light" 
   );
 }
 
-/**
- * The command a command_execution item ran, syntax highlighted. Scripts inside
- * it, such as a `bash -lc` script or a Python heredoc, get their own grammar.
- * Display formatting leaves the original available through the copy button.
- */
-export function ShellCommandBlock({ command }: { command: string }) {
+function CollapsibleCommand({ code, command }: { code: string; command: string }) {
   const resolvedTheme = useRenderedAppearance();
-  const gt = useGT();
-  const code = withVisibleControlCharacters(command.trim());
-  if (!code) return null;
   const plain = <PlainWords code={code} />;
+  const gt = useGT();
+  const id = useId();
+  const [expanded, setExpanded] = useState(false);
+  const [clipped, setClipped] = useState(false);
+  const measure = (box: HTMLDivElement | null) => {
+    if (!box) return;
+    const update = () => setClipped(box.scrollHeight > box.clientHeight + 1);
+    update();
+    return observeResize(box, update);
+  };
   return (
-    // The tool body sets the monospace, pre-wrapped text this sits in.
-    <div className="flex items-start gap-2 text-foreground/85">
-      <div className="min-w-0 flex-1">
+    <div className="min-w-0 flex-1">
+      <div
+        id={id}
+        ref={measure}
+        className={cn(
+          "font-mono whitespace-pre-wrap wrap-anywhere text-foreground/85",
+          !expanded && "line-clamp-4",
+        )}
+      >
         <RenderErrorBoundary fallback={plain} resetKeys={[code]}>
           <Suspense fallback={plain}>
             <FormattedCommand command={command.trim()} theme={resolvedTheme} />
           </Suspense>
         </RenderErrorBoundary>
       </div>
-      <MessageCopyButton
-        text={command}
-        label={gt`Copy original command`}
-        size="icon-xs"
-        variant="ghost"
-      />
+      {clipped || expanded ? (
+        <InlineButton
+          className="mt-1"
+          tone="muted"
+          aria-expanded={expanded}
+          aria-controls={id}
+          onClick={() => setExpanded(!expanded)}
+        >
+          {expanded ? gt`Show less` : gt`Show more`}
+        </InlineButton>
+      ) : null}
+    </div>
+  );
+}
+
+export function ShellCommandBlock({
+  command,
+  status,
+  children,
+}: {
+  command: string | undefined;
+  status?: ReactNode;
+  children: ReactNode;
+}) {
+  const m = useMessages();
+  const gt = useGT();
+  const original = command ?? "";
+  const code = withVisibleControlCharacters(original.trim());
+  return (
+    <div className="overflow-hidden rounded-lg border border-border bg-code text-(length:--font-size-code,var(--text-xs)) select-text">
+      {code || status ? (
+        <div className="flex items-baseline gap-2 bg-foreground/5 px-3 py-1.5">
+          {code ? (
+            <>
+              <span aria-hidden className="font-mono text-muted-foreground select-none">
+                $
+              </span>
+              <CollapsibleCommand code={code} command={original} />
+              <MessageCopyButton
+                text={original}
+                label={gt`Copy original command`}
+                size="icon-xs"
+                variant="ghost"
+              />
+            </>
+          ) : null}
+          {status}
+        </div>
+      ) : null}
+      <div
+        role="region"
+        aria-label={m(msg("Output"))}
+        className="border-t border-border px-3 py-1.5 font-mono whitespace-pre-wrap wrap-anywhere first:border-t-0 empty:hidden"
+      >
+        {children}
+      </div>
     </div>
   );
 }

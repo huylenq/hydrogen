@@ -1,17 +1,11 @@
 import { describe, expect, it } from "vite-plus/test";
 import * as Schema from "effect/Schema";
-import {
-  ClientSettingsPatch,
-  ClientSettingsSchema,
-  ServerSettings,
-  ServerSettingsPatch,
-} from "./settings.ts";
+import { ClientSettingsSchema, ServerSettings, ServerSettingsPatch } from "./settings.ts";
 
 const decodeServerSettings = Schema.decodeSync(ServerSettings);
 const encodeServerSettings = Schema.encodeSync(ServerSettings);
 const decodeServerSettingsPatch = Schema.decodeSync(ServerSettingsPatch);
-const decodeClientSettings = Schema.decodeSync(ClientSettingsSchema);
-const decodeClientSettingsPatch = Schema.decodeUnknownSync(ClientSettingsPatch);
+const decodeClientSettings = Schema.decodeUnknownSync(ClientSettingsSchema);
 
 describe("legacy server settings", () => {
   it("ignores the retired Crew preference and preserves disabled browser access", () => {
@@ -28,9 +22,7 @@ describe("legacy server settings", () => {
 describe("ClientSettings modal keyboard", () => {
   it("is opt-in and accepts a client-local toggle", () => {
     expect(decodeClientSettings({}).modalKeyboardEnabled).toBe(false);
-    expect(decodeClientSettingsPatch({ modalKeyboardEnabled: true }).modalKeyboardEnabled).toBe(
-      true,
-    );
-    expect(() => decodeClientSettingsPatch({ modalKeyboardEnabled: "vim" })).toThrow();
+    expect(decodeClientSettings({ modalKeyboardEnabled: true }).modalKeyboardEnabled).toBe(true);
+    expect(() => decodeClientSettings({ modalKeyboardEnabled: "vim" })).toThrow();
   });
 });

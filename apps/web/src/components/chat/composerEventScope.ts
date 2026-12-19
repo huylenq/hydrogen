@@ -34,6 +34,7 @@ export function useComposerMenuProps() {
         if (event.key === "l") event.key = "ArrowRight";
       }
     },
+    // On touch, leave the menu's native focus return in place to avoid opening the on-screen keyboard.
     finalFocus: () => {
       const vimFocus = modalPickerFinalFocus(
         owner === window && getClientSettings().modalKeyboardEnabled,
@@ -88,7 +89,7 @@ export function focusRequestedPermission(open: boolean, trigger: HTMLElement | n
 /** Focuses the checked permission in the menu this trigger opened. */
 export function focusCheckedPermission(trigger: HTMLElement | null): void {
   const popupId = trigger?.getAttribute("aria-controls");
-  const popup = popupId ? trigger?.ownerDocument.getElementById(popupId) : null;
+  const popup = trigger && popupId ? trigger.ownerDocument.getElementById(popupId) : null;
   popup
     ?.querySelector<HTMLElement>("[data-composer-permissions] [aria-checked='true']")
     ?.focus({ preventScroll: true });

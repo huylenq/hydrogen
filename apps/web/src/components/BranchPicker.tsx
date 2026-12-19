@@ -123,6 +123,7 @@ export function BranchPicker({
           onPointerDown={vimSearch.onPointerDown}
           onBlur={vimSearch.onBlur}
           aria-description={vimSearch.readOnly ? gt`j/k to navigate; / or i to search` : undefined}
+          pending={isLoadingRefs || isFetchingNextPage}
           value={query}
           onChange={(event) => {
             onQueryChange(event.target.value);
@@ -144,11 +145,9 @@ export function BranchPicker({
           }}
         />
         <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-          {!isLoadingRefs ? (
-            <ComboboxEmpty>
-              <T>No refs found.</T>
-            </ComboboxEmpty>
-          ) : null}
+          <ComboboxEmpty>
+            {isLoadingRefs ? gt`Loading refs...` : <T>No refs found.</T>}
+          </ComboboxEmpty>
           <div className="relative flex min-h-0 w-full max-h-56 flex-1 flex-col overflow-hidden">
             <ComboboxListVirtualized className="flex size-full min-h-0 min-w-0 flex-col">
               <LegendList<string>
@@ -211,7 +210,11 @@ export function BranchPicker({
             />
           ) : null}
           {notice ? <ComboboxStatus>{notice}</ComboboxStatus> : null}
-          {statusText ? <ComboboxStatus>{statusText}</ComboboxStatus> : null}
+          {isFetchingNextPage ? (
+            <ComboboxStatus>{gt`Loading more refs...`}</ComboboxStatus>
+          ) : statusText ? (
+            <ComboboxStatus>{statusText}</ComboboxStatus>
+          ) : null}
         </div>
       </ComboboxPopup>
     </Combobox>

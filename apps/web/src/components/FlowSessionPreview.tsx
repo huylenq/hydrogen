@@ -26,7 +26,7 @@ import { environmentThreadDetails } from "../state/threads";
 import { deriveProviderInstanceEntries } from "../providerInstances";
 import { ProviderInstanceIcon } from "./chat/ProviderInstanceIcon";
 import { ToolActivityIconCtx } from "./chat/timelineRowContext";
-import type { WorkEntryIconName } from "./chat/TimelineToolActivityIcon";
+import type { WorkEntryIconName } from "@t3tools/client-runtime/work-log/entry-icon";
 import {
   getTriggerDisplayModelName,
   stripIconRedundantModelPrefix,

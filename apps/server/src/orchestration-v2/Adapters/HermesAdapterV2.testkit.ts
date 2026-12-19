@@ -20,17 +20,17 @@ import * as Stream from "effect/Stream";
 
 import { execScriptSource, writeFakeCli } from "@t3tools/provider-testing/fakeCli";
 import {
-  ProviderAdapterV2RuntimePolicy,
-  type ProviderAdapterV2,
-  type ProviderAdapterV2Event,
-  type ProviderAdapterV2SessionRuntime,
+  ProviderAdapterRuntimePolicy,
+  type ProviderAdapter,
+  type ProviderAdapterEvent,
+  type ProviderAdapterSessionRuntime,
 } from "@t3tools/provider-core/server/ProviderAdapter";
 
 const peer = NodeURL.fileURLToPath(
   new URL("../../provider/testFixtures/hermesMockPeer.mjs", import.meta.url),
 );
 
-export const hermesTestRuntimePolicy = ProviderAdapterV2RuntimePolicy.make({
+export const hermesTestRuntimePolicy = ProviderAdapterRuntimePolicy.make({
   runtimeMode: "approval-required",
   interactionMode: "default",
   cwd: process.cwd(),
@@ -78,7 +78,7 @@ let sessionOrdinal = 0;
 
 /** Opens a provider session and buffers its events for `nextEvent`. */
 export const openHermesSession = Effect.fn("openHermesSession")(function* (
-  adapter: ProviderAdapterV2["Service"],
+  adapter: ProviderAdapter["Service"],
   modelSelection: ModelSelection,
   initialNativeThreadId?: string,
 ) {
@@ -91,7 +91,7 @@ export const openHermesSession = Effect.fn("openHermesSession")(function* (
     runtimePolicy: hermesTestRuntimePolicy,
     ...(initialNativeThreadId === undefined ? {} : { initialNativeThreadId }),
   });
-  const events = yield* Queue.unbounded<ProviderAdapterV2Event>();
+  const events = yield* Queue.unbounded<ProviderAdapterEvent>();
   yield* session.events.pipe(
     Stream.runForEach((event) => Queue.offer(events, event)),
     Effect.forkScoped,
@@ -104,20 +104,20 @@ export const openHermesSession = Effect.fn("openHermesSession")(function* (
   return { session, threadId, events, providerThread };
 });
 
-export const nextEvent = <T extends ProviderAdapterV2Event["type"]>(
-  events: Queue.Queue<ProviderAdapterV2Event>,
+export const nextEvent = <T extends ProviderAdapterEvent["type"]>(
+  events: Queue.Queue<ProviderAdapterEvent>,
   type: T,
 ) =>
   Effect.gen(function* () {
     while (true) {
       const event = yield* Queue.take(events);
-      if (event.type === type) return event as Extract<ProviderAdapterV2Event, { type: T }>;
+      if (event.type === type) return event as Extract<ProviderAdapterEvent, { type: T }>;
     }
   });
 
 export interface HermesTurnRequest {
-  readonly session: ProviderAdapterV2SessionRuntime;
-  readonly events: Queue.Queue<ProviderAdapterV2Event>;
+  readonly session: ProviderAdapterSessionRuntime;
+  readonly events: Queue.Queue<ProviderAdapterEvent>;
   readonly threadId: ThreadId;
   readonly providerThread: OrchestrationV2ProviderThread;
   readonly text: string;

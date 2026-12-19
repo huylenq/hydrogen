@@ -43,6 +43,7 @@ vi.mock("../state/entities", () => ({
   useAnyEnvironmentHiding: () => false,
   useHiddenThreadKeys: () => new Set(),
   useQuietThreadShell: () => null,
+  useQuietThreadShellSelector: () => null,
   useAllEnvironmentShellsBootstrapped: () => true,
   useThreadVisibleTurnItems: () => [],
   useProject: () => null,
@@ -55,6 +56,7 @@ vi.mock("../state/environments", () => ({
   useEnvironment: () => ({ label: "Linked environment", connection: { phase: "connected" } }),
   useEnvironments: () => ({ environments: [] }),
   useEnvironmentProviders: () => new Map(),
+  useEnvironmentProvidersIgnoringCheckedAt: () => new Map(),
 }));
 vi.mock("../state/server", () => ({
   serverEnvironment: { providersValueAtom: () => "providers", settingsValueAtom: () => "settings" },

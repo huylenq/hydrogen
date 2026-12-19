@@ -82,7 +82,7 @@ export function useHydrogenChatShortcuts(
 ) {
   const mainWindow = useOwnerWindow() === window;
   useChatCommandDispatcher({ ...input, active: mainWindow && input.enabled && !input.embedded });
-  useChatShortcuts({
+  return useChatShortcuts({
     ...input,
     fallback: (command) =>
       mainWindow && PANEL_KEY_COMMANDS.has(command)

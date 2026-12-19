@@ -1,12 +1,11 @@
-import { msg } from "gt-react";
-import { m } from "../../i18n/messages";
+import { msg, useMessages } from "gt-react";
 import { useParams } from "@tanstack/react-router";
 import { scopeThreadRef, scopedThreadKey } from "@t3tools/client-runtime/environment";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
-import { useThreadShells } from "../../state/entities";
+import { useVisibleThreadShells } from "../../state/entities";
 import { threadEnvironment } from "../../state/threads";
 import { useOrchestrationCommand } from "../../state/use-orchestration-command";
 import { resolveThreadRouteRef } from "../../threadRoutes";
@@ -15,7 +14,8 @@ import { ThreadRenameCommand } from "./ThreadRenameCommand";
 
 /** Mount outside either sidebar so rename also works with the legacy sidebar or Flow. */
 export function ThreadRenameCommandHost() {
-  const threads = useThreadShells();
+  const m = useMessages();
+  const threads = useVisibleThreadShells();
   const routeRef = resolveThreadRouteRef(useParams({ strict: false }));
   const byKey = (() =>
     new Map(
