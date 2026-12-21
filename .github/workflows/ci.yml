@@ -234,6 +234,7 @@ jobs:
           name: desktop-launch-check
           path: ${{ runner.temp }}/desktop-launch-check
           if-no-files-found: ignore
+          retention-days: 7
 
       # Browser tests run source modules; this boots the production chunk graph. The
       # desktop build above already produced apps/web/dist, and the client waits about
@@ -399,7 +400,7 @@ jobs:
           name: client-wire-benchmark-results
           path: ${{ runner.temp }}/client-wire-benchmark.json
           if-no-files-found: ignore
-          retention-days: 30
+          retention-days: ${{ github.event_name == 'push' && 30 || 7 }}
 
   # The web suite is the largest outside the server. In the shared Test job it
   # started last and ran alone for about 40s after everything else finished.
@@ -600,7 +601,7 @@ jobs:
             ${{ runner.temp }}/thread-transfer-result.json
             ${{ runner.temp }}/thread-transfer-scenarios.json
           if-no-files-found: ignore
-          retention-days: 30
+          retention-days: ${{ github.event_name == 'push' && 30 || 7 }}
 
       - name: Detect wire transfer benchmark report
         id: wire_benchmark
@@ -628,7 +629,7 @@ jobs:
           name: wire-transfer-benchmark-results
           path: ${{ runner.temp }}/wire-transfer-benchmark.json
           if-no-files-found: ignore
-          retention-days: 30
+          retention-days: ${{ github.event_name == 'push' && 30 || 7 }}
 
   # Split out of Check and Test: both paid ~7-9s to install a Rust toolchain
   # for checks that take under 3s, on the critical path of every PR.
