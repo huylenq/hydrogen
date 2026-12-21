@@ -7,10 +7,10 @@ import type { MessageId, RuntimeRequestId, ScopedThreadRef } from "@t3tools/cont
 import { useRouter } from "@tanstack/react-router";
 import { useEffect } from "react";
 
-import { deriveFlow, nextFlowThread } from "../components/Flow.logic";
+import { nextFlowThread } from "../components/Flow.logic";
 import { getComposerDraftState, useComposerDraftStore } from "../composerDraftStore";
 import { appAtomRegistry } from "../rpc/atomRegistry";
-import { readVisibleThreadShells } from "../state/entities";
+import { readFlowModel } from "./useFlowModel";
 import { environmentPresentations } from "../state/presentation";
 import { environmentThreadDetails } from "../state/threads";
 import {
@@ -22,7 +22,6 @@ import { prepareFlowJump, flowDraftChanged, flowResponseReadiness } from "../flo
 import { useFlowStore } from "../flowStore";
 import { stackedThreadToast, toastManager } from "../components/ui/toast";
 import { returnToFlowOverview } from "../customizations/huy/flowSessionInspection";
-import { useSessionImportanceStore } from "../customizations/huy/sessionImportance";
 
 declare module "@tanstack/react-router" {
   interface HistoryState {
@@ -136,15 +135,7 @@ export function useFlowAutoJump() {
           ),
         );
         const next = nextFlowThread(
-          deriveFlow(
-            readVisibleThreadShells().filter(
-              (thread) => !isThreadPoppedOut(scopeThreadRef(thread.environmentId, thread.id)),
-            ),
-            {
-              now: new Date().toISOString(),
-              importantThreadKeys: useSessionImportanceStore.getState().keys,
-            },
-          ),
+          readFlowModel(),
           sourceThreadKey,
           connected,
           excludedThreadKeys,

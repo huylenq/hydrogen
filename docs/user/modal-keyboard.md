@@ -123,6 +123,8 @@ have gold borders, backgrounds, and titles in the Flow bar and preview grid, inc
 snoozed chips. Flags persist on this client across reloads and are separate for each
 environment. The existing `f f` and `f s` find shortcuts keep working.
 
+Use the sidebar’s project and environment filters to choose which sessions appear in the Flow bar and overview. The filters stay active when you hide the sidebar. After you send a message, Flow advances within that selection or returns to the overview if nothing else needs your attention.
+
 Important sessions lead the waiting queue and working previews. Within each priority,
 waiting sessions stay oldest first and working previews stay newest-created first.
 After a successful action, Flow advances to an important session needing attention

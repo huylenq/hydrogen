@@ -1,7 +1,10 @@
 import { OwnerWindowContext } from "../lib/ownerWindow";
 import { useThreadPopoutStore, type ThreadPopout } from "../threadPopoutStore";
 /* oxlint-disable t3code/require-disposable-render -- These fixtures reset synthetic globals and any mounted root together in teardown to exercise keyboard and focus lifetimes. */
-import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
+import type {
+  EnvironmentProject,
+  EnvironmentThreadShell,
+} from "@t3tools/client-runtime/state/models";
 import {
   scopeProjectRef,
   scopeThreadRef,
@@ -27,9 +30,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 
 const data = vi.hoisted(() => ({
   threads: [] as EnvironmentThreadShell[],
+  projects: [] as EnvironmentProject[],
   listeners: new Set<() => void>(),
 }));
 vi.mock("../state/entities", () => ({
+  readProjects: () => data.projects,
+  useProjects: () => data.projects,
   readVisibleThreadShells: () => data.threads,
   useVisibleThreadShells: () => data.threads,
 }));
@@ -58,7 +64,8 @@ vi.mock("../components/ui/toast", () => ({
 
 import { useHuyActionLifecycle } from "../customizations/huy/useHuyActionLifecycle";
 import { useFlowAutoJump, useFlowJumpCancellation } from "./useFlowAutoJump";
-import { useFlowModel } from "./useFlowModel";
+import { useUiStateStore } from "../uiStateStore";
+import { readFlowJumpTarget, useFlowModel } from "./useFlowModel";
 import { DraftId, useComposerDraftStore } from "../composerDraftStore";
 import { useFlowStore } from "../flowStore";
 import { useModalKeyboardStore } from "../modalKeyboardStore";
@@ -109,6 +116,19 @@ beforeEach(() => {
   useModalKeyboardStore.setState(useModalKeyboardStore.getInitialState(), true);
   const instanceId = ProviderInstanceId.make("codex");
   const nextId = ThreadId.make("next");
+  data.projects = [
+    {
+      environmentId: source.environmentId,
+      id: ProjectId.make("p"),
+      title: "Selected",
+      workspaceRoot: "/selected",
+      repositoryIdentity: null,
+      defaultModelSelection: null,
+      scripts: [],
+      createdAt: "2026-09-09T00:00:00.000Z",
+      updatedAt: "2026-09-09T00:00:00.000Z",
+    },
+  ];
   data.threads = [
     {
       environmentId: source.environmentId,
@@ -158,6 +178,7 @@ beforeEach(() => {
 });
 afterEach(async () => {
   await act(() => renderer?.unmount());
+  useUiStateStore.setState({ sidebarProjectScopeKeys: [] });
   useThreadPopoutStore.setState({ popouts: [] });
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
@@ -210,6 +231,25 @@ describe("flow navigation integration", () => {
       await navigate.mock.results.at(-1)?.value;
     });
     expect(router.state.location.pathname).toBe("/env/remaining");
+  });
+
+  it("uses the current sidebar project selection for the displayed queue and jumps after send", async () => {
+    const next = data.threads[0]!;
+    const outside = { ...next, projectId: ProjectId.make("other"), id: ThreadId.make("outside") };
+    data.threads.push(outside);
+    toggleSessionImportance(scopedThreadKey(scopeThreadRef(source.environmentId, outside.id)));
+    const router = await mount();
+    const finish = prepare(source);
+    expect(displayedFlow.attention[0]?.thread.id).toBe(outside.id);
+    await act(() => useUiStateStore.getState().setSidebarProjectScopeKeys(["env:/selected"]));
+    expect(displayedFlow.attention.map(({ thread }) => thread.id)).toEqual([next.id]);
+    expect(readFlowJumpTarget(0)?.id).toBe(next.id);
+    const navigate = vi.spyOn(router, "navigate");
+    await act(async () => {
+      finish?.({ kind: "turn", messageId: MessageId.make("sent") });
+      await navigate.mock.results.at(-1)?.value;
+    });
+    expect(router.state.location.pathname).toBe("/env/next");
   });
 
   it("uses the latest importance flags when a foreground send completes", async () => {
@@ -472,10 +512,12 @@ describe("flow navigation integration", () => {
     expect(data.listeners.size).toBe(0);
   });
 
-  it("returns an inspected session to the working grid after a successful send empties the queue", async () => {
+  it("returns an inspected session to the working grid after a send empties the filtered queue", async () => {
+    useUiStateStore.getState().setSidebarProjectScopeKeys(["env:/selected"]);
     const router = await mount();
     const sourceShell = data.threads[0]!;
     data.threads = [
+      { ...sourceShell, projectId: ProjectId.make("other") },
       {
         ...sourceShell,
         id: source.threadId,
