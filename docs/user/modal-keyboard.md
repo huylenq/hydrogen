@@ -43,7 +43,7 @@ These keys work in Normal mode, outside text fields, embedded tools, and open di
 | `H` / `L` | Focus the area to the left/right                                |
 | `h` / `l` | Move within the current area; collapse/expand in a conversation |
 | `Esc`     | Focus Conversation or show Flow overview                        |
-| `Space`   | Tap or hold to record in a conversation or new draft            |
+| `Space`   | Record and send in a conversation, draft, or Flow preview       |
 | `q`       | Open and focus Flow bar                                         |
 | `F`       | Toggle Flow mode                                                |
 | `i`       | Focus composer                                                  |
@@ -76,9 +76,9 @@ Press `r` to rename the focused sidebar thread or Flow session; from a conversat
 the right panel, it renames the open thread. The current title is selected for editing.
 Enter saves, and Escape cancels. Renaming requires permission to operate on that environment.
 
-Use `j` and `k` to move between conversation blocks. Even when an answer has focus, `Space` records voice and `Shift+Space` leaves your reading position unchanged.
+Use `j` and `k` to move between conversation blocks. Even when an answer has focus, `Space` and `Shift+Space` record voice without moving your reading position.
 
-Tap `Space` to record hands-free. Tap again to stop and review, or press `Enter` to send immediately. For a short message, hold `Space` while speaking and release to review. Press `Esc` while recording to discard it. Voice follows your [Raw audio and dictation settings](./voice-input.md). Press `i` to write spaces as usual.
+Tap `Space` to start recording, then tap again to send. Or hold `Space` while speaking and release it to send. Both gestures submit the current draft, including any text or attachments, using your normal follow-up setting. Press `Esc` to discard the recording. While recording, `Enter` works like a second plain `Space`, even if your usual send shortcut requires a modifier. Use `Shift+Space` on either tap or click Stop to review. Once the preview is ready, confirm with your usual send shortcut. Voice follows your [Raw audio and dictation settings](./voice-input.md). Press `i` to type spaces as usual.
 
 Press `m` and type the number beside a model, then the number beside a reasoning level. For example, `m 2 1` chooses the second available model and its first reasoning level. Press `e` to go straight to effort. A number or Enter on a level applies it and closes the picker.
 
@@ -127,6 +127,8 @@ whole sequence without waiting. There is no typing deadline.
 For example, `q` opens Flow and focuses its bar when visible; the Flow overview keeps the bar hidden.
 `F` or `w q` toggles Flow mode.
 
+In the Flow preview grid (`w g`), focus a session and tap or hold `Space`. A waveform floats over that session’s tile. A second tap or releasing a hold sends the message. For review, start with `Shift+Space`, use it for the second tap, or click the waveform. During recording, `Enter` works like a second plain `Space`. It sends after `Space` and opens the review popover after `Shift+Space`. Check the audio or transcript, then use your send shortcut to confirm. The grid always queues behind active work, even with `mod+Enter`. An idle agent can start immediately. Press `Esc` to discard. Your saved draft stays separate. To steer, open the thread before recording.
+
 Press `t f` on a focused Flow card or preview to mark that session as important. In a
 conversation, it marks the open thread. Repeat to remove the flag. Important sessions
 have gold borders, backgrounds, and titles in the Flow bar and preview grid, including
@@ -163,7 +165,7 @@ also cancel it.
 | Keys                    | Flow bar             | Sidebar              | Conversation                            |
 | ----------------------- | -------------------- | -------------------- | --------------------------------------- |
 | `j` / `k`               | Next / previous card | Next / previous item | Next / previous block                   |
-| `Space` / `Shift+Space` | Next / previous card | Next / previous item | Record voice / unassigned               |
+| `Space` / `Shift+Space` | Next / previous card | Next / previous item | Send voice / review before sending      |
 | `h` / `l` (or arrows)   | Previous / next card |                      | Collapse / expand (files, folds, tools) |
 | `[[` / `]]`             |                      |                      | Previous / next section                 |
 | `Ctrl+j` / `Ctrl+k`     |                      |                      | Scroll down / up                        |

@@ -1,4 +1,7 @@
-import type { VoiceInputState } from "@t3tools/client-runtime/voice-input";
+import {
+  voiceInputBlocksSubmission,
+  type VoiceInputState,
+} from "@t3tools/client-runtime/voice-input";
 import type { ResolvedKeybindingsConfig } from "@t3tools/contracts";
 import { useEffect, useRef, type RefObject } from "react";
 
@@ -21,12 +24,14 @@ function shouldFinishDictationOnRelease(mode: "auto" | "hold" | "toggle", elapse
   return mode === "hold" || (mode === "auto" && elapsedMs >= HOLD_THRESHOLD_MS);
 }
 
+type SubmitRecording = (text: string) => void;
+
 type SpeechActions = {
   available: boolean;
   state: VoiceInputState;
   start(): Promise<void>;
   stop(): Promise<void>;
-  bindRecording(): { stop(): Promise<void>; cancel(): void };
+  bindRecording(): { stop(submit?: SubmitRecording): Promise<void>; cancel(): void };
   cancel(): void;
 };
 
@@ -59,10 +64,7 @@ const targetsByWindow = new WeakMap<Window, ShortcutTargets>();
 
 function ownsShortcut(targets: ShortcutTargets, id: symbol, view: Window) {
   const entries = [...targets];
-  const busy = entries.find(([, read]) => {
-    const phase = read().speech.state.phase;
-    return phase !== "idle" && phase !== "error";
-  });
+  const busy = entries.find(([, read]) => voiceInputBlocksSubmission(read().speech.state));
   if (busy) return busy[0] === id;
   const focused =
     entries.find(([, read]) => read().ownsFocus?.()) ??
@@ -137,23 +139,32 @@ type HoldPress = {
   mode: "auto" | "hold" | "toggle";
   starting: Promise<void>;
   recording: ReturnType<SpeechActions["bindRecording"]>;
+  submit: SubmitRecording | undefined;
 };
 
 // The held chord outlives the editor that started it: switching threads can unmount that editor.
 let held: HoldPress | null = null;
 let holdGeneration = 0;
 
+function finishPress(press: HoldPress, submit?: SubmitRecording) {
+  void press.starting.then(() => {
+    if (holdGeneration === press.generation) return press.recording.stop(submit);
+  });
+}
+
 function releaseHold(event: KeyboardEvent | null) {
   const press = held;
   if (!press) return;
+  // Keys can overlap in either order. If Shift comes up first its flag is already
+  // false, so remember the key itself. A short tap keeps this decision for tap two.
+  if (event?.key === "Shift" || event?.shiftKey) press.submit = undefined;
   // macOS can omit the letter keyup while Command is held; releasing a chord modifier ends it too.
   if (event && (event.code || event.key) !== press.code && !press.modifiers.includes(event.key))
     return;
   endHold();
   if (shouldFinishDictationOnRelease(press.mode, performance.now() - press.startedAt)) {
-    void press.starting.then(() => {
-      if (holdGeneration === press.generation) return press.recording.stop();
-    });
+    // A blur stages the draft. Only a physical release can send.
+    finishPress(press, event ? press.submit : undefined);
   }
 }
 const releaseHoldOnBlur = () => releaseHold(null);
@@ -174,42 +185,96 @@ function cancelHold() {
 }
 
 function beginHold(press: HoldPress) {
-  endHold();
   held = press;
   press.view.addEventListener("keyup", releaseHold, true);
   press.view.addEventListener("blur", releaseHoldOnBlur);
 }
 
-/** Both the configured chord and Vim Space own the physical press until release. */
-export function pressDictationShortcut(
+// While recording, plain Enter completes the Space gesture, even during startup.
+// A modified send can still choose alternate delivery, but cannot bypass review.
+function stopWithEnter(press: HoldPress | null, event: KeyboardEvent) {
+  if (
+    !press ||
+    press.generation !== holdGeneration ||
+    (press.submit && (event.metaKey || event.ctrlKey)) ||
+    event.key !== "Enter" ||
+    event.altKey ||
+    event.shiftKey ||
+    event.isComposing ||
+    event.keyCode === 229
+  )
+    return false;
+  event.preventDefault();
+  event.stopImmediatePropagation();
+  if (event.repeat) return true;
+  if (held === press) endHold();
+  finishPress(press, press.submit);
+  return true;
+}
+
+/** Vim Space owns both taps, even when tap two arrives before the microphone is ready. */
+export function useVoiceSpaceShortcut(speech: SpeechActions, disabled: boolean) {
+  const view = useOwnerWindow();
+  const tap = useRef<HoldPress | null>(null);
+  const active = voiceInputBlocksSubmission(speech.state);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a later microphone-button recording must not inherit a completed Space gesture
+  useEffect(() => {
+    if (!active) tap.current = null;
+  }, [active]);
+  return {
+    press: (event: KeyboardEvent, submit: SubmitRecording) =>
+      pressDictationShortcut(view, event, speech, disabled, "auto", { tap, submit }),
+    stopWithEnter: (event: KeyboardEvent) => active && stopWithEnter(tap.current, event),
+  };
+}
+
+function pressDictationShortcut(
   view: Window,
   event: KeyboardEvent,
   speech: SpeechActions,
   disabled: boolean,
   mode: HoldPress["mode"],
+  space?: { tap: RefObject<HoldPress | null>; submit: SubmitRecording },
 ) {
   const canStart = speech.state.phase === "idle" || speech.state.phase === "error";
   if (canStart && (!speech.available || disabled)) return false;
   event.preventDefault();
   event.stopPropagation();
-  if (event.repeat || (!canStart && speech.state.phase !== "recording")) return true;
+  if (event.repeat) return true;
+  const previous = space?.tap.current;
+  const first = !canStart && previous?.generation === holdGeneration ? previous : null;
+  const recording = speech.state.phase === "recording";
+  if (!canStart && !recording && !(first && speech.state.phase === "preparing")) return true;
   // macOS may omit the previous non-modifier keyup while Command is held.
   endHold();
   holdGeneration += 1;
-  if (speech.state.phase === "recording") {
+  if (!space && recording) {
     void speech.stop();
     return true;
   }
-  beginHold({
+  // Tap two inherits the original recording and its send decision. Either tap can
+  // remove the submit callback to request review, but neither can restore it.
+  const binding = first ?? {
+    starting: canStart ? speech.start() : Promise.resolve(),
+    recording: speech.bindRecording(),
+    submit: space?.submit,
+  };
+  const press: HoldPress = {
     view,
     generation: holdGeneration,
     code: event.code || event.key,
-    modifiers: ["Alt", "Control", "Meta", "Shift"].filter((key) => event.getModifierState(key)),
+    modifiers: space
+      ? []
+      : ["Alt", "Control", "Meta", "Shift"].filter((key) => event.getModifierState(key)),
     startedAt: performance.now(),
-    mode,
-    starting: speech.start(),
-    recording: speech.bindRecording(),
-  });
+    // Wait for Space up on the second tap too, so a late Shift can still request review.
+    mode: canStart ? mode : "hold",
+    starting: binding.starting,
+    recording: binding.recording,
+    submit: event.shiftKey ? undefined : binding.submit,
+  };
+  if (space) space.tap.current = press;
+  beginHold(press);
   return true;
 }
 
@@ -247,7 +312,7 @@ export function useDictationShortcut(input: ShortcutInput) {
       ) {
         // Switching routes can unmount the composer while its recording stays in the global pill.
         const recording =
-          held !== null || (speech.state.phase !== "idle" && speech.state.phase !== "error")
+          held !== null || voiceInputBlocksSubmission(speech.state)
             ? speech
             : backgroundVoiceInput();
         if (!recording) return;

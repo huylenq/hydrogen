@@ -1,6 +1,6 @@
 # Voice input
 
-Dictate into the composer, citation comments, diff/file annotations, PR comments, and desktop browser annotations. Transcripts land in your draft for review—nothing is sent to an agent until you submit.
+Dictate into the composer, citation comments, diff/file annotations, PR comments, and desktop browser annotations. The microphone button leaves a transcript in your draft for review. In Vim Normal mode, use `Space` to send when you finish recording or `Shift+Space` to review first.
 
 ## Send a recording
 
@@ -39,7 +39,8 @@ The **Model** line downloads the selected model. To pick another, open **Advance
 
 - You can keep typing, paste text, or mention files in the chat composer while you dictate. Cancelling dictation keeps your edits.
 - Press the microphone button or `mod+shift+d` to start (`Esc` discards; max recording length: **5 minutes**). While you record, the microphone becomes **Stop**: press it or the shortcut again to put the transcript in your draft without sending.
-- In Vim Normal mode with a conversation or new draft focused, `Space` always supports both gestures. Tap to start and tap again to stop, or hold to talk and release to stop. Stopping leaves the message in the draft. `Enter` sends from the conversation with the default send setting.
+- In Vim Normal mode, tap `Space` to start and tap it again to send, or hold it for at least 300 ms and release to send. In a conversation or new draft this submits the whole composer with its usual send settings. Use `Shift+Space` on either tap or while holding Space to review before sending. While recording, `Enter` works like a second plain `Space`. It sends after a plain start and stops for review after a shifted start. Confirm a finished preview with your usual send shortcut. Clicking Stop also lets you review. Press `Esc` while recording to discard it.
+- In the Vim Flow grid (`w g`), the same gestures send to the focused preview without changing the thread’s draft. The waveform floats over the preview. Use `Shift+Space` to record for review, or click the waveform to review a recording in progress. The popover on the same tile lets you check the audio or transcript and send or discard it. Grid messages always queue behind active work. An idle agent can start immediately. Open the conversation first if you want to steer.
 - Configure tap vs. hold behavior in **Settings → Voice → Advanced → Dictation shortcut** (**Auto**, **Hold**, or **Toggle**), or remap the chord in [Keybindings](./keybindings.md).
 - Pressing **Send** (or Save/Comment/Submit) while recording finishes transcription and submits automatically.
 

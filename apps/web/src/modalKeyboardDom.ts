@@ -104,6 +104,27 @@ export function modalSurfaceRoot(surface: ModalSurface): HTMLElement | null {
   return document.querySelector<HTMLElement>(`[data-modal-surface="${surface}"]`);
 }
 
+/** Only preview tiles own quick voice input. Links, footer controls and snoozed chips do not. */
+export function flowPreviewKey(target: EventTarget | null): string | null {
+  return target instanceof HTMLElement &&
+    target.matches('[data-modal-grid="working-sessions"] [data-flow-preview]')
+    ? (target.dataset.modalKey ?? null)
+    : null;
+}
+
+export function flowPreviewSpaceTarget(event: KeyboardEvent): string | null {
+  if (
+    event.key !== " " ||
+    event.altKey ||
+    event.ctrlKey ||
+    event.metaKey ||
+    event.isComposing ||
+    event.keyCode === 229
+  )
+    return null;
+  return flowPreviewKey(event.target);
+}
+
 /** Flow actions target the focused session; ordinary conversation actions use the open thread. */
 export function flowSessionActionTarget(openThread: { key: string; title: string } | null) {
   const focused = document.activeElement;

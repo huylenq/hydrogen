@@ -275,11 +275,11 @@ it("flags the open thread from a conversation and leaves editing keys alone", as
   expect(useModalKeyboardStore.getState().pending).toEqual([]);
 });
 
-it("reserves bare Space and Enter for voice only in the conversation", async () => {
+it("routes Space, Shift+Space and Enter to voice only in the conversation", async () => {
   const keys: string[] = [];
   const composer = {
     handleVoiceKey(event: KeyboardEvent) {
-      keys.push(event.key);
+      keys.push(event.shiftKey && event.key === " " ? "Shift+Space" : event.key);
       event.preventDefault();
       return true;
     },
@@ -307,9 +307,11 @@ it("reserves bare Space and Enter for voice only in the conversation", async () 
   await act(() => answer.focus());
   await press("?");
   expect(host.querySelector('[data-modal-command="Space"]')?.textContent).toContain(
-    "Tap to toggle, hold to talk",
+    "Tap again or release a hold to send",
   );
-  expect(host.querySelector('[data-modal-command="Shift+Space"]')).toBeNull();
+  expect(host.querySelector('[data-modal-command="Shift+Space"]')?.textContent).toContain(
+    "Record and review before sending",
+  );
   await press("?");
   vi.mocked(dispatchTimelineCommand).mockClear();
   await press("j");
@@ -330,13 +332,13 @@ it("reserves bare Space and Enter for voice only in the conversation", async () 
   await press(" ");
   await act(() => answer.focus());
   expect(vi.mocked(dispatchTimelineCommand).mock.calls).toEqual([["next"], ["previous"]]);
-  expect(keys).toEqual([" ", "Enter"]);
+  expect(keys).toEqual([" ", "Enter", "Shift+Space"]);
   await press("w");
   await press(" ");
   await act(() => host.querySelector("textarea")!.focus());
   await press(" ");
   await press("Enter");
-  expect(keys).toEqual([" ", "Enter"]);
+  expect(keys).toEqual([" ", "Enter", "Shift+Space"]);
 });
 
 it("does not flag the underlying route from an empty grid", async () => {

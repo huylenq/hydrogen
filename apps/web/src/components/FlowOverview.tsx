@@ -1,7 +1,15 @@
 import { T, useGT } from "gt-react";
 import { scopeThreadRef, scopedThreadKey } from "@t3tools/client-runtime/environment";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useMatches, useNavigate, useParams } from "@tanstack/react-router";
+import { useClientSettings } from "../hooks/useSettings";
+import { flowPreviewKey, flowPreviewSpaceTarget } from "../modalKeyboardDom";
+import {
+  FlowPreviewVoice,
+  type FlowPreviewVoiceHandle,
+} from "../customizations/huy/FlowPreviewVoice";
+import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
+import { requestModalFocus } from "../modalKeyboardStore";
 import { isElectron } from "../env";
 import { useFlowStore } from "../flowStore";
 import { useAllEnvironmentShellsBootstrapped } from "../state/entities";
@@ -13,6 +21,7 @@ import {
 import {
   flowAttentionTarget,
   flowNavigationEntries,
+  flowThreadKey,
   isFlowOverviewAvailable,
   isFlowSessionInspection,
   shouldControlFlowRoute,
@@ -42,7 +51,13 @@ export function FlowOverviewBoundary({ children }: { children: ReactNode }) {
   const hostModalKeyboard = routeTarget !== null;
   const open = useFlowStore((state) => state.open);
   const inspectedThreadKey = useFlowStore((state) => state.inspectedThreadKey);
-  const overviewOpen = useFlowStore((state) => state.overviewOpen);
+  const vim = useClientSettings((settings) => settings.modalKeyboardEnabled);
+  const voice = useRef<FlowPreviewVoiceHandle>(null);
+  const [previewKey, setPreviewKey] = useState<string | null>(null);
+  const [voiceTarget, setVoiceTarget] = useState<EnvironmentThreadShell | null>(null);
+  const voiceOpen = voiceTarget !== null;
+  // A waiting session arriving mid-recording must not replace the grid or move the recipient.
+  const overviewOpen = useFlowStore((state) => state.overviewOpen) || voiceOpen;
   const routeId = useMatches({ select: (matches) => matches.at(-1)?.routeId });
   const bootstrapped = useAllEnvironmentShellsBootstrapped();
   const model = useFlowModel();
@@ -90,9 +105,15 @@ export function FlowOverviewBoundary({ children }: { children: ReactNode }) {
         (target ? scopedThreadKey(scopeThreadRef(target.environmentId, target.id)) : currentKey)),
     routeKey: currentKey,
   });
-  if (!showOverview) return children;
+  if (!showOverview) {
+    if (voiceOpen) setVoiceTarget(null);
+    if (previewKey) setPreviewKey(null);
+    return children;
+  }
   // Waiting threads only appear while the overview is held open; they lead, as in the Flow bar.
   const entries = flowNavigationEntries(model);
+  const preview =
+    voiceTarget ?? entries.find(({ thread }) => flowThreadKey(thread) === previewKey)?.thread;
 
   return (
     <SidebarInset className="relative h-svh min-h-0 overflow-hidden md:h-dvh">
@@ -100,6 +121,23 @@ export function FlowOverviewBoundary({ children }: { children: ReactNode }) {
       <main
         aria-label={gt`Working session previews`}
         className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-6 outline-none"
+        onFocusCapture={(event) => {
+          if (!voiceOpen) setPreviewKey(flowPreviewKey(event.target));
+        }}
+        onKeyDownCapture={(event) => {
+          if (!vim || voiceOpen) return;
+          const key = flowPreviewSpaceTarget(event.nativeEvent);
+          if (!key) return;
+          event.preventDefault();
+          event.stopPropagation();
+          if (
+            !event.repeat &&
+            preview &&
+            key === previewKey &&
+            voice.current?.start(event.nativeEvent)
+          )
+            setVoiceTarget(preview);
+        }}
         data-modal-grid="working-sessions"
         data-modal-surface="conversation"
         tabIndex={-1}
@@ -112,14 +150,16 @@ export function FlowOverviewBoundary({ children }: { children: ReactNode }) {
               </p>
             ) : (
               <WorkingSessionGrid reserveBelow={snoozedRegion}>
-                {entries.map((entry) => (
-                  <FlowSessionPreview
-                    key={scopedThreadKey(
-                      scopeThreadRef(entry.thread.environmentId, entry.thread.id),
-                    )}
-                    entry={entry}
-                  />
-                ))}
+                {entries.map((entry) => {
+                  const key = flowThreadKey(entry.thread);
+                  return (
+                    <FlowSessionPreview
+                      key={key}
+                      entry={entry}
+                      voiceTarget={voiceOpen && key === previewKey}
+                    />
+                  );
+                })}
               </WorkingSessionGrid>
             )}
           </div>
@@ -129,6 +169,19 @@ export function FlowOverviewBoundary({ children }: { children: ReactNode }) {
           </div>
         </div>
       </main>
+      {preview && (vim || voiceOpen) ? (
+        <FlowPreviewVoice
+          key={previewKey}
+          ref={voice}
+          thread={preview}
+          open={voiceOpen}
+          onClose={() => {
+            setVoiceTarget(null);
+            // Reordering can replace the original DOM node. Restore the scoped tile bookmark.
+            if (vim) requestModalFocus("conversation");
+          }}
+        />
+      ) : null}
       {hostModalKeyboard ? <ModalKeyboard hasThread={false} workingSessionGrid /> : null}
     </SidebarInset>
   );

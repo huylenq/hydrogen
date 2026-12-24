@@ -127,8 +127,10 @@ function PromptBubble({
 
 export const FlowSessionPreview = memo(function FlowSessionPreview({
   entry,
+  voiceTarget = false,
 }: {
   entry: FlowAttentionEntry | FlowBenchEntry;
+  voiceTarget?: boolean;
 }) {
   const gt = useGT();
   const translate = useMessages();
@@ -258,6 +260,7 @@ export const FlowSessionPreview = memo(function FlowSessionPreview({
       <section
         role="button"
         tabIndex={0}
+        data-flow-preview=""
         data-modal-item=""
         data-modal-key={scopedThreadKey(ref)}
         aria-label={
@@ -280,6 +283,7 @@ export const FlowSessionPreview = memo(function FlowSessionPreview({
         }}
         className={cn(
           "flex h-96 w-full min-w-0 cursor-pointer flex-col overflow-hidden rounded-xl border border-border bg-card/40 outline-hidden hover:border-primary/40 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+          voiceTarget && "[anchor-name:--flow-voice] ring-2 ring-inset ring-ring",
           important && IMPORTANT_SESSION_SURFACE_CLASS,
         )}
       >

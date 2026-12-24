@@ -23,6 +23,8 @@ import {
   modalSurfaceRoot,
   focusModalSurface,
   flowSessionActionTarget,
+  flowPreviewKey,
+  flowPreviewSpaceTarget,
   modalEventIsEditable,
   modalEventIsEmbedded,
   modalEventIsQuestion,
@@ -398,16 +400,14 @@ export function ModalKeyboard({
         clearModalSequence();
         return;
       }
+      // The grid handles Space on the focused tile. Keep w Space and list navigation elsewhere.
+      if (!current.pending.length && flowPreviewSpaceTarget(event)) return;
       const reading = hasConversation && current.surface === "conversation";
       // Leave w Space and other sequences to the resolver.
       if (reading && !current.pending.length && isConversationVoiceKey(event)) {
         if (event.key === "Escape") {
           // Let the recording's own listener cancel it, including a held press.
           if (!current.help && composer?.current?.isVoiceInputActive()) return;
-        } else if (event.shiftKey) {
-          // Suppress the browser's Shift+Space page scroll too.
-          consume();
-          return;
         } else if (composer?.current?.handleVoiceKey(event)) {
           return;
         } else if (event.key === " ") {
@@ -584,13 +584,6 @@ export function ModalKeyboard({
     (binding) => state.help || prefix.every((key, index) => binding.keys[index] === key),
   );
   const groups = new Map<string, { label: string; reason: string | null; matching: boolean }>();
-  if (state.help && reading && !diffHost) {
-    groups.set("Space", {
-      label: gt`Tap to toggle, hold to talk`,
-      reason: null,
-      matching: !state.pending.length,
-    });
-  }
   for (const binding of entries) {
     const rest = binding.keys.slice(prefix.length);
     const key = state.help ? binding.keys.map(keyLabel).join(" ") : keyLabel(rest[0] ?? "");
@@ -611,6 +604,18 @@ export function ModalKeyboard({
     });
   }
 
+  if (state.help && (reading || flowPreviewKey(document.activeElement)) && !diffHost) {
+    groups.set("Shift+Space", {
+      label: gt`Record and review before sending`,
+      reason: null,
+      matching: !state.pending.length,
+    });
+    groups.set("Space", {
+      label: gt`Tap again or release a hold to send`,
+      reason: null,
+      matching: !state.pending.length,
+    });
+  }
   return (
     <div
       className={

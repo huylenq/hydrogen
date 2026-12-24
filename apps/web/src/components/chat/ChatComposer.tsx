@@ -6,7 +6,7 @@ import { copySnapshot } from "./copySnapshot";
 import { composerRequiresModifier } from "@t3tools/client-runtime/composer-shortcut-context";
 import { voiceMessageDuration } from "@t3tools/shared/speech";
 import { recordingFile } from "../files/voiceWaveform";
-import { VoiceInputSetup } from "./VoiceInputSetup";
+import { ComposerVoiceControls } from "./ComposerVoiceControls";
 import { useComposerTypingGuard } from "./useComposerTypingGuard";
 import { insertAttachmentReferencesForDraft } from "./composerAttachmentReferences";
 import type { ComposerAttachmentInsertion } from "@t3tools/client-runtime/composer-editor/attachment-insertion";
@@ -196,17 +196,13 @@ import {
 } from "../../lib/attachmentUploadQueue";
 import { attachmentUploadBlockReason } from "../../lib/attachmentUploadState";
 import { useModalKeyboardStore } from "../../modalKeyboardStore";
-import { pressDictationShortcut, useDictationShortcut } from "../../speech/useDictationShortcut";
+import { useVoiceSpaceShortcut, useDictationShortcut } from "../../speech/useDictationShortcut";
 import { useDictationSubmissionShortcut } from "../../speech/useDictationSubmissionShortcut";
 import {
   useEnvironmentSpeechInput,
   type VoiceInputPersistentDraft,
 } from "../../speech/useEnvironmentSpeechInput";
-import {
-  ComposerDictationLevelPill,
-  ComposerSpeechControls,
-  ComposerSpeechNotice,
-} from "./ComposerSpeechButton";
+import { ComposerDictationLevelPill } from "./ComposerSpeechButton";
 import type { AssistantCitationSourceAnchor } from "~/lib/assistantTextSelection";
 import { shortcutLabelForCommand, type ShortcutMatchContext } from "../../keybindings";
 import {
@@ -2508,40 +2504,13 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     </div>
   ) : null;
   const speechDownload = speechInput.state.phase === "idle" ? (speechInput.download ?? null) : null;
-  // Another draft's recording dims this mic in place, so the footer keeps its width.
-  const showMic = speechInput.available || speechDownload || speechInput.busyElsewhere;
-  const speechControls =
-    showMic || speechInput.state.phase === "error" ? (
-      <>
-        <ComposerSpeechNotice
-          state={speechInput.state}
-          download={speechDownload}
-          disabled={
-            dictationDisabled ||
-            (!speechInput.available && speechInput.state.errorAction !== "settings")
-          }
-          onStart={() => void speechInput.start()}
-          onCancel={() => speechInput.cancel()}
-          onCancelDownload={() => void speechInput.setup.cancelDownload()}
-          onSkipPostProcessing={() => speechInput.skipPostProcessing()}
-        />
-        {showMic ? (
-          <ComposerSpeechControls
-            floatingStatus
-            download={speechDownload}
-            state={speechInput.state}
-            shortcutLabel={dictationShortcutLabel}
-            rawAudio={speechInput.rawAudio}
-            disabled={dictationDisabled || speechInput.busyElsewhere}
-            onStart={() => void speechInput.start()}
-            onPrewarm={speechInput.prewarm}
-            onStop={() => void speechInput.stop()}
-            onCancel={() => speechInput.cancel()}
-            onSkipPostProcessing={() => speechInput.skipPostProcessing()}
-          />
-        ) : null}
-      </>
-    ) : null;
+  const speechControls = (
+    <ComposerVoiceControls
+      speechInput={speechInput}
+      disabled={dictationDisabled}
+      shortcutLabel={dictationShortcutLabel}
+    />
+  );
 
   const resolveActiveComposerTrigger = (): {
     snapshot: { value: string; cursor: number; expandedCursor: number };
@@ -3055,7 +3024,10 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     submitComposerRef.current = (mode, intent, options) =>
       submitComposerStable(undefined, mode, intent, options);
   }, [submitComposerStable]);
+  const voiceSpace = useVoiceSpaceShortcut(speechInput, dictationDisabled);
   const handleVoiceSubmissionKey = (event: KeyboardEvent) => {
+    if (voiceSpace.stopWithEnter(event)) return true;
+    if (speechInput.preparing) return false;
     const intent = composerSubmissionIntentForKey({
       event,
       keybindings,
@@ -3091,9 +3063,19 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   const handleVoiceKey = useStableCallback((event: KeyboardEvent) => {
     if (backgroundThread || hiddenThread) return false;
     if (event.key === " ") {
-      return pressDictationShortcut(view, event, speechInput, dictationDisabled, "auto");
+      const generation = composerAttachmentCancelGeneration(attachmentTargetKey);
+      return voiceSpace.press(event, () => {
+        // Only the original composer may send, after its audio or transcript has landed.
+        if (
+          !composerMountedRef.current ||
+          attachmentTargetKeyRef.current !== attachmentTargetKey ||
+          composerAttachmentCancelGeneration(attachmentTargetKey) !== generation
+        )
+          return;
+        submitComposerRef.current(undefined, "foreground", { afterDictation: true });
+      });
     }
-    if (speechInput.preparing || (!voiceInputActive && !voiceMessageReady)) return false;
+    if (!voiceInputActive && !voiceMessageReady) return false;
     return handleVoiceSubmissionKey(event);
   });
   useDictationSubmissionShortcut({
@@ -5388,21 +5370,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                     onToggleKeepFullHistory={props.onToggleKeepFullHistory}
                   >
                     {speechControls}
-                    <VoiceInputSetup
-                      environmentId={speechInput.transcriptionEnvironmentId}
-                      open={speechInput.setup.open}
-                      step={speechInput.setup.step}
-                      status={speechInput.status}
-                      model={speechInput.setup.model}
-                      language={speechInput.setup.language}
-                      downloading={speechInput.setup.downloading}
-                      error={speechInput.setup.error}
-                      onOpenChange={speechInput.setup.setOpen}
-                      onRetryCatalog={speechInput.setup.retryCatalog}
-                      onDownload={() => void speechInput.setup.download()}
-                      onCancelDownload={() => void speechInput.setup.cancelDownload()}
-                      onStartRecording={() => void speechInput.setup.startRecording()}
-                    />
                   </ComposerFooterPrimaryActions>
                 </div>
               </div>

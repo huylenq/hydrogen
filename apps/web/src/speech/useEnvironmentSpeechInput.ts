@@ -806,7 +806,21 @@ export function useEnvironmentSpeechInput(input: HookInput) {
           : null;
       };
       return {
-        stop: () => bound()?.stop() ?? Promise.resolve(),
+        stop: async (submit?: (text: string) => void) => {
+          const current = bound();
+          // A cancelled or failed start, a manual stop, or Enter may have won the race.
+          if (current?.state.phase !== "recording") return;
+          if (
+            submit &&
+            mountedRef.current &&
+            latestRef.current.input.ownerKey === owner &&
+            !latestRef.current.input.disabled
+          ) {
+            current.queueSubmission(owner, submit);
+          } else {
+            await current.stop();
+          }
+        },
         cancel: () => bound()?.cancel(),
       };
     }),
