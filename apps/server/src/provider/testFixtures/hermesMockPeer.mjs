@@ -43,8 +43,21 @@ const configOptions = process.env.HERMES_TEST_NO_REASONING
         ].map((value) => ({ value, name: value })),
       },
     ];
+if (process.env.HERMES_TEST_EDIT_POLICY) {
+  // The gateway reports the profile's effective effort and hides the reset value.
+  configOptions[0].currentValue = "high";
+  configOptions[0].options = configOptions[0].options.filter(({ value }) => value !== "default");
+  configOptions.push({
+    id: "edit_approval_policy",
+    category: "mode",
+    name: "Edits",
+    type: "select",
+    currentValue: process.env.HERMES_TEST_EDIT_POLICY,
+    options: ["ask", "workspace_session", "session"].map((value) => ({ value, name: value })),
+  });
+}
 const modes = {
-  currentModeId: "default",
+  currentModeId: process.env.HERMES_TEST_EDIT_POLICY === "session" ? "dont_ask" : "default",
   availableModes: ["default", "accept_edits", "dont_ask"].map((id) => ({ id, name: id })),
 };
 function complete(id, sid, text = "Hello Hermes") {
@@ -136,7 +149,8 @@ NodeReadline.createInterface({ input: process.stdin }).on("line", (line) => {
       reply(id, {});
       break;
     case "session/set_config_option":
-      configOptions[0].currentValue = params.value;
+      configOptions.find((option) => option.id === params.configId).currentValue =
+        process.env.HERMES_TEST_EDIT_POLICY && params.value === "default" ? "high" : params.value;
       reply(id, { configOptions });
       break;
     case "session/set_model":

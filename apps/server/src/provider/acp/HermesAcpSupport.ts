@@ -113,6 +113,13 @@ export function hermesApprovalOptions(
   ];
 }
 
+// Hermes gateway advertises legacy mode ids and a separate edit-policy picker.
+const gatewayEditPolicies = new Map([
+  ["default", "ask"],
+  ["accept_edits", "workspace_session"],
+  ["dont_ask", "session"],
+]);
+
 export const makeHermesAcpRuntime = Effect.fn("makeHermesAcpRuntime")(function* (
   input: HermesAcpRuntimeInput,
 ): Effect.fn.Return<
@@ -151,21 +158,26 @@ export const makeHermesAcpRuntime = Effect.fn("makeHermesAcpRuntime")(function* 
           Effect.map((response) => hermesPermissionResponse(request, response)),
         ),
       ),
-    // Hermes silently falls back to its default mode for ids it does not know.
-    setMode: (modeId) =>
-      runtime.getModeState.pipe(
-        Effect.flatMap((state) =>
-          state === undefined || state.availableModes.some((mode) => mode.id === modeId)
-            ? runtime.setMode(modeId)
-            : Effect.fail(
-                new AcpErrors.AcpRequestError({
-                  code: -32602,
-                  method: "session/set_mode",
-                  errorMessage: `This Hermes version does not advertise the required '${modeId}' approval mode. Update Hermes and retry.`,
-                }),
-              ),
-        ),
-      ),
+    setMode: Effect.fn("HermesAcpRuntime.setMode")(function* (modeId) {
+      const policy = gatewayEditPolicies.get(modeId);
+      const picker = (yield* runtime.getConfigOptions).find(
+        (option) => option.id === "edit_approval_policy" && option.category === "mode",
+      );
+      if (picker && policy !== undefined) {
+        yield* runtime.setConfigOption(picker.id, policy);
+        return {};
+      }
+      // Legacy Hermes silently falls back to its default for unknown modes.
+      const state = yield* runtime.getModeState;
+      if (state && !state.availableModes.some((mode) => mode.id === modeId)) {
+        return yield* new AcpErrors.AcpRequestError({
+          code: -32602,
+          method: "session/set_mode",
+          errorMessage: `This Hermes version does not advertise the required '${modeId}' approval mode. Update Hermes and retry.`,
+        });
+      }
+      return yield* runtime.setMode(modeId);
+    }),
   } satisfies AcpSessionRuntime.AcpSessionRuntime["Service"];
 });
 
@@ -187,7 +199,12 @@ export const applyHermesModelSelection = Effect.fn("applyHermesModelSelection")(
     (option) => option.id === "reasoning_effort",
   );
   if (reasoningOption) {
-    yield* runtime.setConfigOption("reasoning_effort", reasoningEffort ?? "default");
+    // Gateway Hermes accepts "default" to reset to the profile, but only lists
+    // concrete levels while one is in effect.
+    const effort = reasoningEffort ?? "default";
+    yield* runtime.setConfigOption("reasoning_effort", effort, {
+      allowUnlistedValue: effort === "default",
+    });
   } else if (reasoningEffort && reasoningEffort !== "default") {
     return yield* new AcpErrors.AcpRequestError({
       code: -32602,

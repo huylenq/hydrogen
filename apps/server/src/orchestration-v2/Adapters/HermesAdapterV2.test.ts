@@ -75,6 +75,7 @@ const setup = Effect.fn("setupHermesAdapterTest")(function* (
   });
   return {
     ...cli,
+    adapter,
     turnResults,
     startedModels,
     advertisedCommands,
@@ -199,6 +200,32 @@ describe("HermesAdapterV2", () => {
         calls.map((call) => (call.method === "session/prompt" ? "prompt" : call.params?.value)),
         ["high", "prompt", "low", "prompt", "default", "prompt"],
       );
+    }).pipe(Effect.scoped, Effect.provide(testLayer)),
+  );
+
+  it.live("resets gateway effort and applies the thread edit policy using the gateway picker", () =>
+    Effect.gen(function* () {
+      for (const [runtimeMode, expected] of [
+        ["approval-required", "ask"],
+        ["auto", "ask"],
+        ["auto-accept-edits", "workspace_session"],
+        ["full-access", "session"],
+      ] as const) {
+        const { adapter, requests } = yield* setup({
+          HERMES_TEST_EDIT_POLICY: expected === "ask" ? "session" : "ask",
+        });
+        yield* openHermesSession(adapter, selection([]), undefined, {
+          ...runtimePolicy,
+          runtimeMode,
+        });
+        const writes = (yield* requests).filter(
+          (call) => call.method === "session/set_config_option",
+        );
+        assert.deepEqual(
+          writes.map((call) => call.params?.value),
+          ["default", expected],
+        );
+      }
     }).pipe(Effect.scoped, Effect.provide(testLayer)),
   );
 

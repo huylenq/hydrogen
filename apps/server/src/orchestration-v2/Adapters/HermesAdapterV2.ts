@@ -181,6 +181,8 @@ function makeHermesAcpAdapterFlavor(
         model: modelSelection.model,
         reasoningEffort: getModelSelectionStringOptionValue(modelSelection, "reasoningEffort"),
       }).pipe(Effect.tap(() => options.onSessionStarted?.(startResult) ?? Effect.void)),
+    lockSessionModeToPolicy: true,
+    ownedModelOptionIds: ["hermesProfile", "reasoningEffort", "edit_approval_policy"],
     sessionModeForPolicy: (policy) => hermesSessionMode(policy.runtimeMode),
     permissionDisposition: (policy, request) =>
       acpPermissionDisposition(

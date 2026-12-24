@@ -81,6 +81,7 @@ export const openHermesSession = Effect.fn("openHermesSession")(function* (
   adapter: ProviderAdapter["Service"],
   modelSelection: ModelSelection,
   initialNativeThreadId?: string,
+  policy = hermesTestRuntimePolicy,
 ) {
   sessionOrdinal += 1;
   const threadId = ThreadId.make(`hermes-thread-${sessionOrdinal}`);
@@ -88,7 +89,7 @@ export const openHermesSession = Effect.fn("openHermesSession")(function* (
     threadId,
     providerSessionId: ProviderSessionId.make(`hermes-session-${sessionOrdinal}`),
     modelSelection,
-    runtimePolicy: hermesTestRuntimePolicy,
+    runtimePolicy: policy,
     ...(initialNativeThreadId === undefined ? {} : { initialNativeThreadId }),
   });
   const events = yield* Queue.unbounded<ProviderAdapterEvent>();
@@ -99,7 +100,7 @@ export const openHermesSession = Effect.fn("openHermesSession")(function* (
   const providerThread = yield* session.ensureThread({
     threadId,
     modelSelection,
-    runtimePolicy: hermesTestRuntimePolicy,
+    runtimePolicy: policy,
   });
   return { session, threadId, events, providerThread };
 });
