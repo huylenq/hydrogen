@@ -20,8 +20,9 @@ groups. `?` shows the shortcut reference. Reading a conversation with the keyboa
 
 | Keys                         | Action                                                                  |
 | ---------------------------- | ----------------------------------------------------------------------- |
-| `q` / `F` / `i` / `A`        | Focus Flow bar / toggle Flow mode / composer / pending question         |
+| `q` / `F` / `i` / `Q`        | Focus Flow bar / toggle Flow mode / composer / pending question         |
 | `n` or `a` / `m` / `e` / `d` | New-thread chooser / model / reasoning effort / open and focus changes  |
+| `A`                          | Start a new thread in the focused project                               |
 | `r`                          | Rename the focused thread, or the open thread                           |
 | `/` / `,`                    | Switch thread / keyboard settings                                       |
 | `j` / `k` (or `Space`)       | Next/previous Flow card or sidebar item; next/previous reading block    |
@@ -55,7 +56,7 @@ deadline. Escape dismisses help or cancels a sequence first, then focuses the ma
 content on the next press. When no threads wait on you, that next press returns an opened
 session to the Flow overview. Escape closes an open picker first; otherwise it returns from text fields to navigation.
 
-Press `A` to expand and focus a question without answering it. Its numbered answers work
+Press `Q` to expand and focus a question without answering it. Its numbered answers work
 only while the expanded question has focus. Escape returns to conversation navigation.
 The `?` reference keeps shortcuts active and stays visible until you close it with `?` or
 Escape in Normal mode. Thread actions apply to the open thread; moving focus over another row does not change

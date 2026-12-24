@@ -42,6 +42,7 @@ export function describeModalCommand(command: ModalCommand, context: ModalComman
     "focus.previous",
     "sidebar.toggle",
     "chat.new",
+    "chat.newLocal",
     "threadSwitcher.toggle",
     "settings",
     "help",

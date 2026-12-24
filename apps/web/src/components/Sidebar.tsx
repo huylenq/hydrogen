@@ -16,6 +16,7 @@ import { getClientSettings } from "../hooks/useSettings";
 import { useModalKeyboardStore } from "../modalKeyboardStore";
 import { discardComposerDraft } from "../lib/discardComposerDraft";
 import { requestCustomSnooze } from "./customSnoozeDialogStore";
+import { resolveNewThreadProject } from "../customizations/huy/newThreadProject";
 import { useSidebarSnoozeCommand } from "../customizations/huy/threadSnoozeCommand";
 import { useAtomValue } from "@effect/atom-react";
 import * as Option from "effect/Option";
@@ -3615,6 +3616,29 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     },
   );
 
+  const viewed = newThreadContext.activeThread ?? newThreadContext.activeDraftThread;
+  const startContextualThread = useStableCallback(() => {
+    const project = resolveNewThreadProject({
+      viewed,
+      defaultProjectRef: newThreadContext.defaultProjectRef,
+      visibleThreads,
+      projectByKey,
+      groups: scopedProjectGroups.length > 0 ? scopedProjectGroups : scopeGroups,
+    });
+    if (!project) {
+      openCommandPalette({ open: "new-thread-in" });
+      return;
+    }
+    if (isMobile) setOpenMobile(false);
+    void handleNewThread(project).catch((error: unknown) => {
+      toastManager.add({
+        type: "error",
+        title: gt`Unable to run command`,
+        description: thrownErrorMessage(error, messages) ?? gt`An unexpected error occurred.`,
+      });
+    });
+  });
+
   useSidebarSnoozeCommand(
     threadByKey,
     routeThreadKey,
@@ -3632,6 +3656,10 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes to window keydown for thread navigation shortcuts using the current thread list
   useEffect(() => {
     const executeNavigation = (command: AppCommand) => {
+      if (command === "chat.newLocal") {
+        startContextualThread();
+        return true;
+      }
       const index = threadJumpIndexFromCommand(command);
       if (index !== null && useFlowStore.getState().open) {
         const target = readFlowJumpTarget(index);
@@ -3701,6 +3729,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     };
   }, [
     draftIdByRowKey,
+    startContextualThread,
     keybindings,
     navigateToDraft,
     navigateToThread,
@@ -3721,7 +3750,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       )
     : null;
 
-  const viewed = newThreadContext.activeThread ?? newThreadContext.activeDraftThread;
   const hasEnvironmentFilter = excludedEnvironmentIds.size > 0;
   const canReuseCurrentProject = shouldCreateNewThreadInCurrentProject(
     hasEnvironmentFilter,

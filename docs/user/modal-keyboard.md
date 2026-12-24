@@ -28,7 +28,7 @@ Start with an open thread.
 
 Returning to the Flow bar restores the card you left. If it has disappeared, focus moves to
 the nearest remaining card. When no threads need attention, the Flow overview stays
-on screen, and `w g` brings it up even while threads wait: `n` or `a` starts a new thread, and `Enter` opens the focused preview.
+on screen, and `w g` brings it up even while threads wait. Press `Enter` to open the focused preview or `Shift+A` to start a new thread in its project.
 Use `h`/`l` across a row and `j`/`k` between rows. Grid edges keep focus on the
 current preview.
 From a session opened in the overview, press `Esc` in Normal mode to return to the overview.
@@ -49,7 +49,8 @@ These keys work in Normal mode, outside text fields, embedded tools, and open di
 | `i`       | Focus composer                                                  |
 | `n`       | Open the new-thread chooser                                     |
 | `a`       | Open the new-thread chooser                                     |
-| `A`       | Expand and focus the pending question                           |
+| `A`       | Start a new thread in the focused project                       |
+| `Q`       | Expand and focus the pending question                           |
 | `z i`     | Turn the reading lamp on or off                                 |
 | `c`       | Cite the reading cursor's block in the composer                 |
 | `m` / `e` | Choose a model / reasoning effort                               |
@@ -71,6 +72,8 @@ reference is open, typing a prefix highlights its matching commands.
 Focus actions keep their destination open. Pressing `w l`, `q`, or `d` again does not close
 it. Right-panel focus lands in its active content. Use `Ctrl+Shift+Space` to return to the selected tab. `d` requires an
 existing thread in a Git repository.
+
+Press `Shift+A` to skip the project chooser. A focused Flow card, preview, snoozed session, sidebar row or project folder takes priority over the open thread or draft. With nothing in focus and no conversation visible, Hydrogen uses the newest thread by creation time within your filters, then the default available project. If it cannot resolve a project, it opens the chooser. The draft opens in Normal mode. Press `i` to type.
 
 Press `r` to rename the focused sidebar thread or Flow session; from a conversation or
 the right panel, it renames the open thread. The current title is selected for editing.
@@ -234,7 +237,7 @@ Search ignores case unless your search has a capital letter. It looks inside col
 
 ## Answer a question
 
-Press `A` from Normal mode to expand and focus the pending question. This selects no
+Press `Q` from Normal mode to expand and focus the pending question. This selects no
 answer and sends nothing. Then press `1`–`9` to choose a numbered answer. Single-choice
 answers advance as usual; multiple-choice answers toggle the option. Tab and mouse
 selection also work.
@@ -283,7 +286,7 @@ recording shortcuts and resolving conflicts.
 | `q`, `w`, or Space types into a field            | Press Escape and check for Normal mode.                                                  |
 | Escape closes a suggestion but leaves you typing | Press Escape again.                                                                      |
 | Escape stays in a terminal                       | Use `Ctrl+Shift+Space`.                                                                  |
-| A command does nothing                           | Open a thread if needed; `A` needs a pending question and `d` needs a Git-backed thread. |
+| A command does nothing                           | Open a thread if needed; `Q` needs a pending question and `d` needs a Git-backed thread. |
 | You want ordinary keyboard behavior              | Turn the profile off in Settings or use its toggle shortcut.                             |
 
 This profile does not add Vim text operators, counts, or macros.

@@ -123,6 +123,7 @@ describe("context-aware modal commands", () => {
   it("keeps global navigation available without a thread and scopes horizontal movement", () => {
     const empty = { ...context, thread: null };
     expect(describeModalCommand("chat.new", empty).reason).toBeNull();
+    expect(describeModalCommand("chat.newLocal", empty).reason).toBeNull();
     expect(describeModalCommand("sidebar.toggle", empty).reason).toBeNull();
     expect(describeModalCommand("review.focus", empty).reason).toBe("Open a thread first");
     expect(describeModalCommand("right", { ...empty, workingSessionGrid: true })).toMatchObject({

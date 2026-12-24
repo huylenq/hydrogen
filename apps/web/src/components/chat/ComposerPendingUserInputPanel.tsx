@@ -379,7 +379,7 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
             </div>
             {modalEnabled ? (
               <p className="mt-1 text-secondary-label text-xs">
-                {gt`Press A from navigation to focus this question, then 1–9 to choose. Esc returns to the conversation.`}
+                {gt`Press Q from navigation to focus this question, then 1–9 to choose. Esc returns to the conversation.`}
               </p>
             ) : null}
             {/* Rows span the header row's width so the radios align with the question text and the shortcut column sits under the dismiss button. */}

@@ -23848,6 +23848,7 @@
   "ce1d65a6bdb770f2": "Focus conversation / return to Flow grid",
   "4f1d823343d2a375": "Focus Flow bar",
   "c093c3fb99030cde": "Toggle Flow mode",
+  "a3f4bd086ce7bb04": "Neuer Thread im fokussierten Projekt",
   "c67c9f5c6f894c1b": "Focus pending question",
   "cddd0cb13a1019e1": "Choose reasoning effort",
   "d7d9a6b08c864eaf": "Choose branch",
@@ -23971,7 +23972,7 @@
     ]
   ],
   "452dc9eaa945693b": "Open the full diff",
-  "750c7e3571c2901a": "Press A from navigation to focus this question, then 1–9 to choose. Esc returns to the conversation.",
+  "a821d85b35c410d8": "Drücke im Navigationsmodus Q, um diese Frage zu fokussieren, und dann 1–9, um eine Antwort auszuwählen. Mit Esc kehrst du zur Unterhaltung zurück.",
   "2e4f675dfd39c6cd": "Search models... (/ or i)",
   "316a88bd01318653": "Copy original command",
   "333740de16d72e06": "Right panel",

@@ -75,6 +75,7 @@ function SnoozedCluster({ cluster, now }: { cluster: FlowSnoozedCluster; now: st
             <button
               type="button"
               data-modal-item=""
+              data-flow-project-key={cluster.key}
               aria-label={gt`Show ${{ hidden }} more snoozed in ${{ name }}`}
               className="rounded-md border border-dashed border-border/60 px-2 py-1 outline-hidden hover:bg-accent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
               onClick={() => setExpanded(true)}
