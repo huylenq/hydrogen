@@ -21473,7 +21473,6 @@
   "5d79960ab601b701": "Elegir atajo",
   "2fbd421139ce3c29": "Atrás",
   "c4828c33d09ed09c": "Adelante",
-  "18600b36873c0a35": "Inicio de T3 Code",
   "aba2fe3ecdb4e1ed": [
     [
       "count",
@@ -23779,7 +23778,7 @@
   "c67c9f5c6f894c1b": "Focus pending question",
   "cddd0cb13a1019e1": "Choose reasoning effort",
   "d7d9a6b08c864eaf": "Choose branch",
-  "1789d973719538bc": "Choose checkout / worktree",
+  "12f23482e1840d98": "Alternar entre el checkout actual y un nuevo worktree",
   "7b1a700ebb1d1ec8": "Open and focus changes",
   "622cf058f1358987": "Previous navigation area",
   "674a06a6b0479a5a": "Toggle sidebar",

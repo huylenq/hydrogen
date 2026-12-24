@@ -260,13 +260,15 @@ export function shouldControlFlowRoute({
   bootstrapped,
   chatRoute,
   draftRoute,
+  overviewOpen,
 }: {
   open: boolean;
   bootstrapped: boolean;
   chatRoute: boolean;
   draftRoute: boolean;
+  overviewOpen: boolean;
 }) {
-  return open && bootstrapped && chatRoute && !draftRoute;
+  return open && bootstrapped && chatRoute && (!draftRoute || overviewOpen);
 }
 
 const FLOW_BENCH_ROWS = 3;

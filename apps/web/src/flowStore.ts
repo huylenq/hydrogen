@@ -75,6 +75,12 @@ useFlowStore.subscribe((state, previous) => {
   }
 });
 
+/** An explicit draft request leaves the overview, including when reusing the current empty draft. */
+export function revealFlowDraft(): void {
+  const flow = useFlowStore.getState();
+  if (flow.overviewOpen) flow.toggleOverview();
+}
+
 export function inspectFlowConversation(ref: ScopedThreadRef): void {
   const flow = useFlowStore.getState();
   if (flow.open) flow.inspectSession(scopedThreadKey(ref));

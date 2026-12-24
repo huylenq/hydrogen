@@ -57,6 +57,7 @@ export function FlowOverviewBoundary({ children }: { children: ReactNode }) {
     bootstrapped,
     chatRoute,
     draftRoute: routeTarget?.kind === "draft",
+    overviewOpen,
   });
   const target = controlled
     ? flowAttentionTarget(model, currentKey, inspectedThreadKey, overviewOpen)

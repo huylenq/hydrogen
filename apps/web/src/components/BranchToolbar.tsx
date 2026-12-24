@@ -133,6 +133,7 @@ const previousWorktreeSeedAtomFamily = Atom.family((key: string) => {
 
 export interface BranchToolbarHandle {
   openBranchPicker: () => void;
+  toggleWorkspace: () => boolean;
   usePreviousWorktree: () => void;
 }
 
@@ -155,7 +156,7 @@ interface BranchToolbarProps {
   /** False when the project folder has no branch of its own to pick. Defaults to `showGitControls`. */
   showBranchControls?: boolean;
   draftId?: DraftId;
-  onEnvModeChange: (mode: EnvMode) => void;
+  onEnvModeChange: (mode: EnvMode, options?: { focusComposer?: boolean }) => void;
   envMode: EnvMode;
   activeThreadBranchOverride?: string | null;
   onActiveThreadBranchOverrideChange?: (branch: string | null) => void;
@@ -826,6 +827,13 @@ export const BranchToolbar = memo(function BranchToolbar({
     ref,
     () => ({
       openBranchPicker: () => branchSelectorRef.current?.open(),
+      toggleWorkspace: () => {
+        if (!showGitControls || envModeLocked || forceNewWorktree) return false;
+        onEnvModeChange(effectiveEnvMode === "local" ? "worktree" : "local", {
+          focusComposer: false,
+        });
+        return true;
+      },
       usePreviousWorktree: () => {
         if (!showGitControls || !canUsePreviousWorktree || !previousWorktreeSeed) return;
         onUsePreviousWorktree();
@@ -835,6 +843,10 @@ export const BranchToolbar = memo(function BranchToolbar({
     }),
     [
       canUsePreviousWorktree,
+      effectiveEnvMode,
+      envModeLocked,
+      forceNewWorktree,
+      onEnvModeChange,
       onComposerFocusRequest,
       owner,
       onUsePreviousWorktree,

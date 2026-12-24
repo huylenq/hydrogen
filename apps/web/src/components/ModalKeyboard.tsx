@@ -3,6 +3,7 @@ import { describeModalCommand } from "../modalKeyboardCommands";
 import { useAtomValue } from "@effect/atom-react";
 import {
   MODAL_COMMANDS,
+  MODAL_LIST_COMMANDS,
   resolveModalSequence,
   type ModalCommand,
 } from "@t3tools/client-runtime/keyboard";
@@ -51,6 +52,7 @@ import {
   focusedDiffVimTarget,
   isDiffVimCommand,
 } from "../customizations/huy/diffVim";
+import { TYPE_TO_FOCUS_INTERACTIVE_SELECTOR } from "./chat/composerFocusRedirect";
 import { useSidebar } from "./ui/sidebar";
 import { resolveThreadRouteRef } from "../threadRoutes";
 import {
@@ -67,6 +69,23 @@ const GROUP_LABELS: Record<string, string> = {
 };
 const keyLabel = (key: string) => (key === " " ? "Space" : key);
 
+function isConversationVoiceKey(event: KeyboardEvent): boolean {
+  const { key, target, altKey, ctrlKey, metaKey, shiftKey } = event;
+  if (key !== " " && key !== "Enter" && key !== "Escape") return false;
+  if (altKey || (key !== "Enter" && (metaKey || ctrlKey)) || (key !== " " && shiftKey))
+    return false;
+  if (!(target instanceof Element)) return false;
+  if (target === document.body || target === document.documentElement) return true;
+  // Answer text can focus its citation source or a nested scroller. Controls keep their own keys.
+  return (
+    Boolean(target.closest('[data-modal-surface="conversation"]')) &&
+    !target.closest(TYPE_TO_FOCUS_INTERACTIVE_SELECTOR) &&
+    !modalEventIsEditable(event) &&
+    !modalEventIsEmbedded(event) &&
+    !modalEventIsQuestion(event)
+  );
+}
+
 export function ModalKeyboard({
   hasThread,
   workingSessionGrid = false,
@@ -78,6 +97,7 @@ export function ModalKeyboard({
   const updateSettings = updateClientSettings;
   const keybindings = useAtomValue(primaryServerKeybindingsAtom);
   const composer = useComposerHandleContext();
+  const hasConversation = hasThread && !workingSessionGrid;
   const navigate = useNavigate();
   const pathname = useLocation({ select: (location) => location.pathname });
   const routeRef = resolveThreadRouteRef(useParams({ strict: false }));
@@ -208,7 +228,6 @@ export function ModalKeyboard({
           "modelPicker.toggle",
           "composer.effort",
           "composer.branch",
-          "composer.workspace",
           "chat.new",
         ].includes(command)
       )
@@ -379,6 +398,24 @@ export function ModalKeyboard({
         clearModalSequence();
         return;
       }
+      const reading = hasConversation && current.surface === "conversation";
+      // Leave w Space and other sequences to the resolver.
+      if (reading && !current.pending.length && isConversationVoiceKey(event)) {
+        if (event.key === "Escape") {
+          // Let the recording's own listener cancel it, including a held press.
+          if (!current.help && composer?.current?.isVoiceInputActive()) return;
+        } else if (event.shiftKey) {
+          // Suppress the browser's Shift+Space page scroll too.
+          consume();
+          return;
+        } else if (composer?.current?.handleVoiceKey(event)) {
+          return;
+        } else if (event.key === " ") {
+          consume();
+          if (!event.repeat) showModalFeedback(gt`Voice input is not available`);
+          return;
+        }
+      }
       const diffHost = diffVimTargetFor(event);
       // Control+J/K scroll unless an app shortcut uses the chord in any context: this listener
       // cannot see the context the app's own dispatch checks (`mod` is Control off Mac). A focused
@@ -462,7 +499,13 @@ export function ModalKeyboard({
             (action) => (isDiffVimCommand(action) ? diffHost.available(action) : available(action)),
             DIFF_VIM_LAYERED_BINDINGS,
           )
-        : resolveModalSequence(current.pending, key, event.repeat, available);
+        : resolveModalSequence(
+            current.pending,
+            key,
+            event.repeat,
+            available,
+            reading ? MODAL_COMMANDS : MODAL_LIST_COMMANDS,
+          );
       if (result.kind === "pass") return;
       consume();
       if (result.kind === "pending") {
@@ -510,6 +553,8 @@ export function ModalKeyboard({
     };
   }, [
     describe,
+    gt,
+    hasConversation,
     sessionTarget,
     composer,
     enabled,
@@ -529,10 +574,23 @@ export function ModalKeyboard({
   if (!hints && !state.feedback) return null;
   const prefix = state.help ? [] : state.pending;
   const diffHost = focusedDiffVimTarget();
-  const entries = (diffHost ? DIFF_VIM_LAYERED_BINDINGS : MODAL_COMMANDS).filter(
+  const reading = hasConversation && state.surface === "conversation";
+  const bindings = diffHost
+    ? DIFF_VIM_LAYERED_BINDINGS
+    : reading
+      ? MODAL_COMMANDS
+      : MODAL_LIST_COMMANDS;
+  const entries = bindings.filter(
     (binding) => state.help || prefix.every((key, index) => binding.keys[index] === key),
   );
   const groups = new Map<string, { label: string; reason: string | null; matching: boolean }>();
+  if (state.help && reading && !diffHost) {
+    groups.set("Space", {
+      label: gt`Tap to toggle, hold to talk`,
+      reason: null,
+      matching: !state.pending.length,
+    });
+  }
   for (const binding of entries) {
     const rest = binding.keys.slice(prefix.length);
     const key = state.help ? binding.keys.map(keyLabel).join(" ") : keyLabel(rest[0] ?? "");

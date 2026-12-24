@@ -19,7 +19,11 @@ export const MODAL_COMMANDS = [
   { keys: ["m"], command: "modelPicker.toggle", label: msg("Choose model") },
   { keys: ["e"], command: "composer.effort", label: msg("Choose reasoning effort") },
   { keys: ["b"], command: "composer.branch", label: msg("Choose branch") },
-  { keys: ["x"], command: "composer.workspace", label: msg("Choose checkout / worktree") },
+  {
+    keys: ["x"],
+    command: "composer.toggleWorkspace",
+    label: msg("Toggle current checkout / new worktree"),
+  },
   { keys: ["d"], command: "review.focus", label: msg("Open and focus changes") },
   { keys: ["r"], command: "thread.rename", label: msg("Rename thread") },
   { keys: [","], command: "settings", label: msg("Settings") },
@@ -46,9 +50,6 @@ export const MODAL_COMMANDS = [
   { keys: ["G"], command: "last", label: msg("Last item / bottom") },
   { keys: ["j"], command: "next", label: msg("Next item / block") },
   { keys: ["k"], command: "previous", label: msg("Previous item / block") },
-  // Space reads on like `j`; callers pass Shift+Space as its own token so it reads back.
-  { keys: [" "], command: "next", label: msg("Next item / block") },
-  { keys: ["Shift+Space"], command: "previous", label: msg("Previous item / block") },
   // Control+J/K: callers pass these tokens only when no app shortcut claims the chord.
   { keys: ["Ctrl+j"], command: "scroll.down", label: msg("Scroll down") },
   { keys: ["Ctrl+k"], command: "scroll.up", label: msg("Scroll up") },
@@ -73,6 +74,13 @@ export const MODAL_COMMANDS = [
   { keys: ["/"], command: "threadSwitcher.toggle", label: msg("Switch thread") },
   { keys: ["?"], command: "help", label: msg("Keyboard help") },
   { keys: ["Enter"], command: "activate", label: msg("Open selected item") },
+] as const;
+
+/** Space steps through lists only. Neither direction is a conversation reading motion. */
+export const MODAL_LIST_COMMANDS = [
+  ...MODAL_COMMANDS,
+  { keys: [" "], command: "next", label: msg("Next item / block") },
+  { keys: ["Shift+Space"], command: "previous", label: msg("Previous item / block") },
 ] as const;
 
 export type ModalCommand = (typeof MODAL_COMMANDS)[number]["command"];

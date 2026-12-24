@@ -11,9 +11,11 @@ import { useEffect, useLayoutEffect, useRef } from "react";
 import type { KeybindingCommand } from "@t3tools/contracts";
 import { PANEL_KEY_COMMANDS, registerAppCommands, runAppCommand } from "../../appCommands";
 
+type ChatCommand = KeybindingCommand | "composer.toggleWorkspace";
+
 /** Bind the current chat actions without changing command priority on each render. */
 export function useChatCommands(
-  execute: (command: KeybindingCommand, repeat: boolean) => boolean,
+  execute: (command: ChatCommand, repeat: boolean) => boolean,
   focusReview: () => boolean,
 ) {
   const current = useRef({ execute, focusReview });
@@ -21,7 +23,7 @@ export function useChatCommands(
   useLayoutEffect(() => {
     current.current = { execute, focusReview };
   });
-  const executeCurrent = useStableCallback((command: KeybindingCommand, repeat: boolean) =>
+  const executeCurrent = useStableCallback((command: ChatCommand, repeat: boolean) =>
     current.current.execute(command, repeat),
   );
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Keeps long-lived registered keyboard handlers on the committed chat actions.
@@ -57,6 +59,8 @@ export function useChatCommandDispatcher(input: {
   useChatCommands(
     (command, repeat) => {
       if (!input.active) return false;
+      if (command === "composer.toggleWorkspace")
+        return input.branchToolbarRef.current?.toggleWorkspace() ?? false;
       if (command === "git.commit" && input.commit()) return true;
       const handler =
         input.commands[command] ??

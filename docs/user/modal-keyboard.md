@@ -43,7 +43,7 @@ These keys work in Normal mode, outside text fields, embedded tools, and open di
 | `H` / `L` | Focus the area to the left/right                                |
 | `h` / `l` | Move within the current area; collapse/expand in a conversation |
 | `Esc`     | Focus Conversation or show Flow overview                        |
-| `Space`   | Same as `j`; `Shift+Space` is the same as `k`                   |
+| `Space`   | Tap or hold to record in a conversation or new draft            |
 | `q`       | Open and focus Flow bar                                         |
 | `F`       | Toggle Flow mode                                                |
 | `i`       | Focus composer                                                  |
@@ -53,7 +53,8 @@ These keys work in Normal mode, outside text fields, embedded tools, and open di
 | `z i`     | Turn the reading lamp on or off                                 |
 | `c`       | Cite the reading cursor's block in the composer                 |
 | `m` / `e` | Choose a model / reasoning effort                               |
-| `b` / `x` | Choose a branch / checkout or worktree                          |
+| `b`       | Choose a branch                                                 |
+| `x`       | Switch between Current checkout and New worktree                |
 | `d`       | Open and focus review changes                                   |
 | `r`       | Rename the focused thread, or the open thread                   |
 | `/`       | Search and switch threads                                       |
@@ -75,9 +76,18 @@ Press `r` to rename the focused sidebar thread or Flow session; from a conversat
 the right panel, it renames the open thread. The current title is selected for editing.
 Enter saves, and Escape cancels. Renaming requires permission to operate on that environment.
 
-Use `m`/`e` for model/effort and `b`/`x` for branch/workspace. In these pickers,
-`j`/`k` moves between choices and Enter confirms. Use `h`/`l` to move between the
-model picker's provider, model, and effort columns, or close/open a nested option menu.
+Use `j` and `k` to move between conversation blocks. Even when an answer has focus, `Space` records voice and `Shift+Space` leaves your reading position unchanged.
+
+Tap `Space` to record hands-free. Tap again to stop and review, or press `Enter` to send immediately. For a short message, hold `Space` while speaking and release to review. Press `Esc` while recording to discard it. Voice follows your [Raw audio and dictation settings](./voice-input.md). Press `i` to write spaces as usual.
+
+Press `m` and type the number beside a model, then the number beside a reasoning level. For example, `m 2 1` chooses the second available model and its first reasoning level. Press `e` to go straight to effort. A number or Enter on a level applies it and closes the picker.
+
+Before choosing the level, use `s` for Standard, `f` for Fast, `u` for Ultrafast, `c` for Ultracode or `p` for Permissions when available. Other options show their own letters. A letter toggles a switch or opens a menu where you can press a number to choose a value. Use `j` and `k` to move through choices, Enter to confirm, and `h` and `l` to move between columns or leave and enter a submenu.
+
+On a new thread, press `w g` to see the Flow overview. Press `w g` again to return to the same draft with your text intact.
+
+Press `x` to switch workspace modes without leaving Normal mode. Use `mod+Shift+X` for the full workspace menu, including any previous worktree.
+
 Model and branch pickers opened in Normal mode browse first: press `/` or `i` to
 search, then Escape to return to navigation with the filter intact. Another Escape
 closes the picker. While searching, `j` and `k` type normally; `Ctrl+j`/`Ctrl+k`
@@ -98,7 +108,7 @@ whole sequence without waiting. There is no typing deadline.
 | `w w`     | Return to the previous navigation area; repeat to alternate between the last two |
 | `w s`     | Toggle sidebar visibility                                                        |
 | `w q`     | Toggle Flow bar visibility; enabling hides the left sidebar if it is open        |
-| `w g`     | Toggle the Flow overview, even while threads wait on you                         |
+| `w g`     | Toggle the Flow overview, including from a new thread                            |
 | `w Space` | Toggle right-panel visibility                                                    |
 | `w t`     | Toggle terminal visibility                                                       |
 | `w m`     | Maximize or restore the open right panel, where the layout supports it           |
@@ -150,20 +160,21 @@ also cancel it.
 
 ## Move and read
 
-| Keys                                   | Flow bar             | Sidebar              | Conversation                            |
-| -------------------------------------- | -------------------- | -------------------- | --------------------------------------- |
-| `j` / `k` (or `Space` / `Shift+Space`) | Next / previous card | Next / previous item | Next / previous block                   |
-| `h` / `l` (or arrows)                  | Previous / next card |                      | Collapse / expand (files, folds, tools) |
-| `[[` / `]]`                            |                      |                      | Previous / next section                 |
-| `Ctrl+j` / `Ctrl+k`                    |                      |                      | Scroll down / up                        |
-| `gg` / `G`                             | First / last card    | First / last item    | Top / bottom                            |
-| `J` / `K`                              |                      |                      | Next / previous message you sent        |
-| `zt` / `zz` / `zb`                     |                      |                      | Scroll block to top / center / bottom   |
-| `Enter`                                | Open focused thread  | Open focused item    | Use the focused control's usual action  |
+| Keys                    | Flow bar             | Sidebar              | Conversation                            |
+| ----------------------- | -------------------- | -------------------- | --------------------------------------- |
+| `j` / `k`               | Next / previous card | Next / previous item | Next / previous block                   |
+| `Space` / `Shift+Space` | Next / previous card | Next / previous item | Record voice / unassigned               |
+| `h` / `l` (or arrows)   | Previous / next card |                      | Collapse / expand (files, folds, tools) |
+| `[[` / `]]`             |                      |                      | Previous / next section                 |
+| `Ctrl+j` / `Ctrl+k`     |                      |                      | Scroll down / up                        |
+| `gg` / `G`              | First / last card    | First / last item    | Top / bottom                            |
+| `J` / `K`               |                      |                      | Next / previous message you sent        |
+| `zt` / `zz` / `zb`      |                      |                      | Scroll block to top / center / bottom   |
+| `Enter`                 | Open focused thread  | Open focused item    | Use the focused control's usual action  |
 
 In a conversation, a block is a paragraph, heading, list item, table, or code block of an answer, the header and each folder or file of the changed-files card after it, or any other timeline entry. Sections start at each message, at headings, at paragraphs or list items that open in bold, and at a changed-files card; when `[[` or `]]` stops, the heading or bold text that made it a section briefly lights up. The reading cursor marks your place: a bar beside the block you are on, or a highlighted border around a message you sent. The page stays still while it moves through the middle of the screen; before it gets within a fifth of the top or bottom, the conversation scrolls a little under half a screen toward where you are reading, so your place never sits at an edge. The block brightens as it moves so you can follow it. A quick step back scrolls only as far as it needs, so the block you left stays in view. A block taller than the window scrolls half a screen at a time before `j` moves on. `k`, `[[`, and `K` first return to the start of the block, section, or message you are partway through. Your first `j` or `k` shows the reading cursor on the first block that starts on screen. `Ctrl+j` and `Ctrl+k` scroll only when no other shortcut uses them; on Windows and Linux they open the terminal and command palette unless you change those.
 
-With the reading cursor in a changed-files card, `h` and `l` work like a file tree: `l` opens a file's diff, expands a folder or steps into an open one, and on the card's header opens the turn's full diff; `h` collapses an open folder or steps out to the folder above, then the header. A finished turn's "Worked for …" fold and a group of tool calls such as "Ran 3 commands" work the same way: `l` expands one and then steps into what it reveals, and `h` collapses it. Inside an open group, `j` and `k` move from call to call, `l` and `h` show and hide a call's output, and `h` on a call steps back to the group. `h` from anything inside an open "Worked for …" fold steps back out to it. `Enter` opens or toggles whatever the cursor is on. On a visual reply (an agent's HTML page), `Enter` moves the keyboard into the page; Escape, when the page doesn't use it, returns to the conversation with the reading cursor on that page. Elsewhere in a conversation, `Enter` moves to the composer.
+With the reading cursor in a changed-files card, `h` and `l` work like a file tree: `l` opens a file's diff, expands a folder or steps into an open one, and on the card's header opens the turn's full diff; `h` collapses an open folder or steps out to the folder above, then the header. A finished turn's "Worked for …" fold and a group of tool calls such as "Ran 3 commands" work the same way: `l` expands one and then steps into what it reveals, and `h` collapses it. Inside an open group, `j` and `k` move from call to call, `l` and `h` show and hide a call's output, and `h` on a call steps back to the group. `h` from anything inside an open "Worked for …" fold steps back out to it. `Enter` opens or toggles whatever the cursor is on. On a visual reply (an agent's HTML page), `Enter` moves the keyboard into the page; Escape, when the page doesn't use it, returns to the conversation with the reading cursor on that page. With a raw voice message recording or attached, press your send shortcut from the conversation to submit it in one step. Otherwise, `Enter` moves to the composer when there is nothing to open.
 
 As in Vim, `zt`, `zz`, and `zb` scroll the conversation so the reading cursor's block sits near the top, in the middle, or near the bottom.
 

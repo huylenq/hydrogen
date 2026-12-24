@@ -195,7 +195,8 @@ import {
   useAttachmentUploadStore,
 } from "../../lib/attachmentUploadQueue";
 import { attachmentUploadBlockReason } from "../../lib/attachmentUploadState";
-import { useDictationShortcut } from "../../speech/useDictationShortcut";
+import { useModalKeyboardStore } from "../../modalKeyboardStore";
+import { pressDictationShortcut, useDictationShortcut } from "../../speech/useDictationShortcut";
 import { useDictationSubmissionShortcut } from "../../speech/useDictationSubmissionShortcut";
 import {
   useEnvironmentSpeechInput,
@@ -456,6 +457,7 @@ export interface ChatComposerHandle {
   openControl: (command: KeybindingCommand) => void;
   isModelPickerOpen: () => boolean;
   isVoiceInputActive: () => boolean;
+  handleVoiceKey: (event: KeyboardEvent) => boolean;
   /** Stops the running turn through the visible Stop button; false when none is mounted. */
   requestStop: () => boolean;
   isCaretAtStart: () => boolean;
@@ -2345,7 +2347,13 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   const speechInput = useEnvironmentSpeechInput({
     acceptsAudio,
     attachAudio: async (wav) => {
-      const { staged } = await stageComposerAttachments([recordingFile(wav)]);
+      const { staged } = await stageComposerAttachments([recordingFile(wav)], {
+        // Inserting the recording chip must not turn the next Normal key into typed text.
+        focus:
+          view !== window ||
+          !settings.modalKeyboardEnabled ||
+          useModalKeyboardStore.getState().mode !== "normal",
+      });
       if (!staged) throw new Error(gt`Could not finish voice recording.`);
     },
     environmentId,
@@ -3047,33 +3055,51 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     submitComposerRef.current = (mode, intent, options) =>
       submitComposerStable(undefined, mode, intent, options);
   }, [submitComposerStable]);
+  const handleVoiceSubmissionKey = (event: KeyboardEvent) => {
+    const intent = composerSubmissionIntentForKey({
+      event,
+      keybindings,
+      context: getShortcutContext(event.target),
+      isSoftwareKeyboardOpen,
+      hasSoftwareKeyboard,
+      isDraftThread: routeKind === "draft",
+      isRunning: phase === "running" || phase === "connecting",
+      sendShortcut: settings.sendShortcut,
+      prompt: promptRef.current,
+    });
+    if (!intent) return false;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    submitComposer(
+      undefined,
+      resolveComposerDispatchMode({
+        running: phase === "running" || phase === "connecting",
+        alternateModifier: intent === "alternate",
+        canSteer,
+        activeTurnDefault: followUpBehavior,
+      }),
+      intent,
+    );
+    return true;
+  };
+  const voiceMessageReady =
+    !backgroundThread &&
+    !hiddenThread &&
+    speechInput.rawAudio &&
+    speechInput.state.phase === "idle" &&
+    composerFiles.some((file) => voiceMessageDuration(file) !== null);
+  const handleVoiceKey = useStableCallback((event: KeyboardEvent) => {
+    if (backgroundThread || hiddenThread) return false;
+    if (event.key === " ") {
+      return pressDictationShortcut(view, event, speechInput, dictationDisabled, "auto");
+    }
+    if (speechInput.preparing || (!voiceInputActive && !voiceMessageReady)) return false;
+    return handleVoiceSubmissionKey(event);
+  });
   useDictationSubmissionShortcut({
-    enabled: voiceInputActive && !speechInput.preparing,
+    enabled: (voiceInputActive && !speechInput.preparing) || voiceMessageReady,
     onKeyDown: (event) => {
-      const intent = composerSubmissionIntentForKey({
-        event,
-        keybindings,
-        context: getShortcutContext(event.target),
-        isSoftwareKeyboardOpen,
-        hasSoftwareKeyboard,
-        isDraftThread: routeKind === "draft",
-        isRunning: phase === "running" || phase === "connecting",
-        sendShortcut: settings.sendShortcut,
-        prompt: promptRef.current,
-      });
-      if (!intent) return;
-      event.preventDefault();
-      event.stopImmediatePropagation();
-      submitComposer(
-        undefined,
-        resolveComposerDispatchMode({
-          running: phase === "running" || phase === "connecting",
-          alternateModifier: intent === "alternate",
-          canSteer,
-          activeTurnDefault: followUpBehavior,
-        }),
-        intent,
-      );
+      if (voiceInputActive || event.key === "Enter") handleVoiceSubmissionKey(event);
     },
   });
   const handleSubmitMessage = (event: React.MouseEvent<HTMLButtonElement>) => {
@@ -4568,6 +4594,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       compactContext: compactThreadContextStable,
       isModelPickerOpen: () => isComposerModelPickerOpen,
       isVoiceInputActive: () => voiceInputActive,
+      handleVoiceKey,
       requestStop: () => {
         const stop = (isComposerCollapsedMobile ? collapsedStopRef : footerStopRef).current;
         stop?.requestStop();
@@ -4743,6 +4770,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       projectSelectionRequired,
       speechInput.freezesEditor,
       voiceInputActive,
+      handleVoiceKey,
       applyPromptReplacementStable,
       isComposerModelPickerOpen,
       openModelPickerStable,

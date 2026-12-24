@@ -5,6 +5,8 @@ import { createModelSelection } from "@t3tools/shared/model";
 import { T, useGT, useMessages } from "gt-react";
 import { type ComponentProps, memo, use, useId, useRef, useState } from "react";
 
+import { Kbd } from "../ui/kbd";
+import { pickerNumber } from "../../customizations/huy/modelPickerKeys";
 import { Menu as MenuPrimitive } from "@base-ui/react/menu";
 import { Menu, MenuPopup, MenuTrigger } from "../ui/menu";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
@@ -105,6 +107,7 @@ export const ComposerFooterModeControls = memo(function ComposerFooterModeContro
  * or the overflow menu.
  */
 export function ComposerPermissionsSection(props: {
+  numbered?: boolean;
   runtimeMode: RuntimeMode;
   runtimeModeOptions: ReadonlyArray<RuntimeModeOption>;
   onRuntimeModeChange: (mode: RuntimeMode) => void;
@@ -148,7 +151,9 @@ export function ComposerPermissionsSection(props: {
           next.focus();
         }}
       >
-        {props.runtimeModeOptions.map((option) => {
+        {props.runtimeModeOptions.map((option, index) => {
+          const shortcut =
+            props.numbered && !option.disabledReason ? pickerNumber(index) : undefined;
           const OptionIcon = option.icon;
           return (
             <MenuPrimitive.RadioItem
@@ -157,6 +162,7 @@ export function ComposerPermissionsSection(props: {
               disabled={option.disabledReason !== undefined}
               label={option.label}
               aria-label={option.label}
+              aria-keyshortcuts={shortcut}
               aria-describedby={`${descriptionId}-${option.mode}`}
               closeOnClick
               onPointerEnter={() => setPreviewMode(option.mode)}
@@ -165,6 +171,7 @@ export function ComposerPermissionsSection(props: {
               onBlur={() => setPreviewMode(null)}
               className="flex h-6 flex-1 cursor-pointer items-center justify-center text-muted-foreground outline-none first:rounded-l-md last:rounded-r-md data-disabled:cursor-not-allowed data-disabled:opacity-40 data-checked:bg-input/72 data-checked:text-foreground data-highlighted:text-foreground not-data-checked:data-highlighted:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset forced-colors:data-checked:outline-2 forced-colors:data-checked:outline-solid forced-colors:data-checked:-outline-offset-2"
             >
+              {shortcut ? <Kbd aria-hidden="true">{shortcut}</Kbd> : null}
               <OptionIcon aria-hidden="true" className="size-3.5" />
             </MenuPrimitive.RadioItem>
           );

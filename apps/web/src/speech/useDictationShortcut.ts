@@ -180,6 +180,39 @@ function beginHold(press: HoldPress) {
   press.view.addEventListener("blur", releaseHoldOnBlur);
 }
 
+/** Both the configured chord and Vim Space own the physical press until release. */
+export function pressDictationShortcut(
+  view: Window,
+  event: KeyboardEvent,
+  speech: SpeechActions,
+  disabled: boolean,
+  mode: HoldPress["mode"],
+) {
+  const canStart = speech.state.phase === "idle" || speech.state.phase === "error";
+  if (canStart && (!speech.available || disabled)) return false;
+  event.preventDefault();
+  event.stopPropagation();
+  if (event.repeat || (!canStart && speech.state.phase !== "recording")) return true;
+  // macOS may omit the previous non-modifier keyup while Command is held.
+  endHold();
+  holdGeneration += 1;
+  if (speech.state.phase === "recording") {
+    void speech.stop();
+    return true;
+  }
+  beginHold({
+    view,
+    generation: holdGeneration,
+    code: event.code || event.key,
+    modifiers: ["Alt", "Control", "Meta", "Shift"].filter((key) => event.getModifierState(key)),
+    startedAt: performance.now(),
+    mode,
+    starting: speech.start(),
+    recording: speech.bindRecording(),
+  });
+  return true;
+}
+
 export function useDictationShortcut(input: ShortcutInput) {
   const view = useOwnerWindow();
   const id = useRef(Symbol("dictation-target"));
@@ -238,28 +271,7 @@ export function useDictationShortcut(input: ShortcutInput) {
         }),
       });
       if (command !== "composer.dictation") return;
-      const canStart = speech.state.phase === "idle" || speech.state.phase === "error";
-      if (canStart && (!speech.available || disabled)) return;
-      event.preventDefault();
-      event.stopPropagation();
-      if (event.repeat || (!canStart && speech.state.phase !== "recording")) return;
-      // macOS may omit the previous non-modifier keyup while Command is held.
-      endHold();
-      holdGeneration += 1;
-      if (speech.state.phase === "recording") {
-        void speech.stop();
-        return;
-      }
-      beginHold({
-        view,
-        generation: holdGeneration,
-        code: event.code || event.key,
-        modifiers: ["Alt", "Control", "Meta", "Shift"].filter((key) => event.getModifierState(key)),
-        startedAt: performance.now(),
-        mode,
-        starting: speech.start(),
-        recording: speech.bindRecording(),
-      });
+      pressDictationShortcut(view, event, speech, disabled, mode);
     };
     const relay = (event: KeyboardEvent) => {
       relayedFrom.set(event, id.current);

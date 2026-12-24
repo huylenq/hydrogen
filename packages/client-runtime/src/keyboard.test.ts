@@ -2,6 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   layerModalBindings,
   MODAL_COMMANDS,
+  MODAL_LIST_COMMANDS,
   modalReturnIndex,
   modalTargetIndex,
   resolveModalSequence,
@@ -86,7 +87,7 @@ describe("modal keyboard sequences", () => {
       ["m", "modelPicker.toggle"],
       ["e", "composer.effort"],
       ["b", "composer.branch"],
-      ["x", "composer.workspace"],
+      ["x", "composer.toggleWorkspace"],
       ["d", "review.focus"],
       ["r", "thread.rename"],
       [",", "settings"],
@@ -155,6 +156,21 @@ describe("modal keyboard sequences", () => {
     });
   });
 
+  it("keeps both Space motions in lists and out of conversations", () => {
+    for (const [key, command] of [
+      [" ", "next"],
+      ["Shift+Space", "previous"],
+    ] as const) {
+      for (const repeat of [false, true]) {
+        expect(resolveModalSequence([], key, repeat, all)).toEqual({ kind: "pass" });
+        expect(resolveModalSequence([], key, repeat, all, MODAL_LIST_COMMANDS)).toEqual({
+          kind: "command",
+          command,
+        });
+      }
+    }
+  });
+
   it("reads by block, section, and turn, with Control+J/K scrolling and holdable motions", () => {
     for (const [key, command] of [
       ["j", "next"],
@@ -165,9 +181,6 @@ describe("modal keyboard sequences", () => {
       ["K", "message.previous"],
       ["Ctrl+j", "scroll.down"],
       ["Ctrl+k", "scroll.up"],
-      // Space reads on like j; Shift+Space reads back.
-      [" ", "next"],
-      ["Shift+Space", "previous"],
     ] as const) {
       for (const repeat of [false, true]) {
         expect(resolveModalSequence([], key, repeat, all)).toEqual({ kind: "command", command });

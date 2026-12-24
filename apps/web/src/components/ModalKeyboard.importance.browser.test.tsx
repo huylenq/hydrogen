@@ -10,6 +10,9 @@ import { useModalKeyboardStore } from "../modalKeyboardStore";
 import { captureModalReturnFocus, modalPickerFinalFocus } from "../modalKeyboardDom";
 import { useSessionImportanceStore } from "../customizations/huy/sessionImportance";
 import { ModalKeyboard } from "./ModalKeyboard";
+import { dispatchTimelineCommand } from "../customizations/huy/useHuyChatIntegration";
+import { ComposerHandleContext } from "../composerHandleContext";
+import type { ChatComposerHandle } from "./chat/ChatComposer";
 import { WorkingSessionGrid } from "../customizations/huy/BalancedWorkingSessions";
 import { registerAppCommands } from "../appCommands";
 import { CustomSnoozeDialogHost } from "./LazyRootDialogs";
@@ -270,6 +273,70 @@ it("flags the open thread from a conversation and leaves editing keys alone", as
   await press("f");
   expect(useSessionImportanceStore.getState().keys.has(openKey)).toBe(true);
   expect(useModalKeyboardStore.getState().pending).toEqual([]);
+});
+
+it("reserves bare Space and Enter for voice only in the conversation", async () => {
+  const keys: string[] = [];
+  const composer = {
+    handleVoiceKey(event: KeyboardEvent) {
+      keys.push(event.key);
+      event.preventDefault();
+      return true;
+    },
+  } as ChatComposerHandle;
+  await act(() =>
+    render(
+      <ComposerHandleContext value={{ current: composer }}>
+        <ModalKeyboard hasThread />
+        <main data-modal-surface="conversation" tabIndex={-1}>
+          <div data-assistant-citation-source="answer" tabIndex={-1}>
+            <p data-reading-cursor="">Answer text</p>
+            <button type="button">Copy</button>
+          </div>
+        </main>
+        <textarea />
+      </ComposerHandleContext>,
+    ),
+  );
+  await act(() => host.querySelector("main")!.focus());
+  await press(" ");
+  await press("Enter");
+  expect(keys).toEqual([" ", "Enter"]);
+  keys.length = 0;
+  const answer = host.querySelector<HTMLElement>("[data-assistant-citation-source]")!;
+  await act(() => answer.focus());
+  await press("?");
+  expect(host.querySelector('[data-modal-command="Space"]')?.textContent).toContain(
+    "Tap to toggle, hold to talk",
+  );
+  expect(host.querySelector('[data-modal-command="Shift+Space"]')).toBeNull();
+  await press("?");
+  vi.mocked(dispatchTimelineCommand).mockClear();
+  await press("j");
+  await press(" ");
+  await press("Enter");
+  await act(() => {
+    const shifted = new KeyboardEvent("keydown", {
+      key: " ",
+      shiftKey: true,
+      bubbles: true,
+      cancelable: true,
+    });
+    document.activeElement!.dispatchEvent(shifted);
+    expect(shifted.defaultPrevented).toBe(true);
+  });
+  await press("k");
+  await act(() => host.querySelector("button")!.focus());
+  await press(" ");
+  await act(() => answer.focus());
+  expect(vi.mocked(dispatchTimelineCommand).mock.calls).toEqual([["next"], ["previous"]]);
+  expect(keys).toEqual([" ", "Enter"]);
+  await press("w");
+  await press(" ");
+  await act(() => host.querySelector("textarea")!.focus());
+  await press(" ");
+  await press("Enter");
+  expect(keys).toEqual([" ", "Enter"]);
 });
 
 it("does not flag the underlying route from an empty grid", async () => {

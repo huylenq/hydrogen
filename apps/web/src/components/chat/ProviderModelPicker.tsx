@@ -1,5 +1,7 @@
 import { useOwnerWindow } from "~/lib/ownerWindow";
-import { getClientSettings } from "../../hooks/useSettings";
+import { useClientSettings } from "../../hooks/useSettings";
+import { handleModelPickerKey } from "../../customizations/huy/modelPickerKeys";
+import { flushSync } from "react-dom";
 import { modalPickerFinalFocus } from "../../modalKeyboardDom";
 import {
   ANTIGRAVITY_DEFAULT_MODEL,
@@ -99,7 +101,7 @@ function lockBackgroundScroll(popup: HTMLElement | null) {
 }
 
 /** What a docked effort column needs from its picker: the model it serves. */
-export const DockedPickerContext = createContext<{ modelLabel: string }>({ modelLabel: "" });
+export const DockedPickerContext = createContext({ modelLabel: "", vim: false });
 
 export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
   environmentId: EnvironmentId | null;
@@ -138,8 +140,8 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
   /** Composer shortcuts this trigger answers besides the picker's own. */
   triggerShortcuts?: string;
   /**
-   * Docks an effort column beside the list and a footer under both. The popup then stays open
-   * until Escape or an outside press, and picking a model moves focus to its levels.
+   * Docks an effort column beside the list and a footer under both. Picking a model moves
+   * focus to its levels. In Vim mode, confirming a level finishes the pick.
    */
   effortColumn?: ReactNode;
   footer?: ReactNode;
@@ -172,6 +174,7 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
   const isCoarsePointer = useMediaQuery({ pointer: "coarse" });
   const size = props.size ?? "sm";
   const docked = props.effortColumn !== undefined;
+  const vim = useClientSettings((settings) => settings.modalKeyboardEnabled) && owner === window;
 
   const activeEntry =
     props.instanceEntries.find((entry) => entry.instanceId === props.activeInstanceId) ?? null;
@@ -244,6 +247,12 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
 
   const handleInstanceModelChange = (instanceId: ProviderInstanceId, model: string) => {
     if (props.disabled) return;
+    if (docked && vim) {
+      // Commit the new rows before a second digit can land on the model list.
+      flushSync(() => props.onInstanceModelChange(instanceId, model));
+      focusEffort("any");
+      return;
+    }
     props.onInstanceModelChange(instanceId, model);
     if (!docked) {
       setIsMenuOpen(false);
@@ -490,7 +499,7 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
       <PopoverPopup
         {...(props.isComposerOwned ? composerFloatingLayerProps : {})}
         finalFocus={() =>
-          modalPickerFinalFocus(owner === window && getClientSettings().modalKeyboardEnabled) ??
+          modalPickerFinalFocus(vim) ??
           (props.isComposerOwned ? (composerFloatingLayerProps.finalFocus?.() ?? true) : true)
         }
         aria-label={gt`Choose model`}
@@ -502,7 +511,13 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
             unlock?.();
           };
         }}
-        initialFocus={isCoarsePointer ? popupRef : searchInputRef}
+        initialFocus={() => {
+          if (vim && docked && triggerRef.current?.dataset.openToEffort && focusEffort("any")) {
+            takeOpenTarget(triggerRef.current);
+            return false;
+          }
+          return isCoarsePointer ? popupRef.current : searchInputRef.current;
+        }}
         align={props.popupAlign ?? "start"}
         // Docked, the popup opens above the composer and slides over it when that space is short,
         // so a short window gets its full height (Floating UI sizes to the viewport) instead of a sliver.
@@ -514,8 +529,13 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
         touchBackdrop
       >
         {props.effortColumn ? (
-          <DockedPickerContext value={{ modelLabel: triggerTitle }}>
-            <div className="flex max-h-(--available-height) flex-col">
+          <DockedPickerContext value={{ modelLabel: triggerTitle, vim }}>
+            <div
+              className="flex max-h-(--available-height) flex-col"
+              onKeyDownCapture={(event) => {
+                if (vim) handleModelPickerKey(event, () => setIsMenuOpen(false));
+              }}
+            >
               {/* One fixed height, so a model with more options never resizes the popup. Short
                   windows shrink it and keep the footer. */}
               <div className="flex h-86.5 min-h-0 max-sm:h-auto max-sm:flex-col">
@@ -525,12 +545,8 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
                   className="flex min-h-0 w-48 flex-col sm:shrink-0 border-l border-border/70 bg-muted/40 max-sm:h-64 max-sm:w-full max-sm:border-t max-sm:border-l-0"
                   onKeyDown={(event) => {
                     if (event.nativeEvent.isComposing || event.keyCode === 229) return;
-                    const left =
-                      event.key === "ArrowLeft" ||
-                      (owner === window &&
-                        getClientSettings().modalKeyboardEnabled &&
-                        event.key === "h");
-                    if (!left || event.altKey || event.ctrlKey || event.metaKey) return;
+                    if (event.altKey || event.ctrlKey || event.metaKey) return;
+                    if (event.key !== "ArrowLeft" && !(vim && event.key === "h")) return;
                     event.preventDefault();
                     event.stopPropagation();
                     searchInputRef.current?.focus();

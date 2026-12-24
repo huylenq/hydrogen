@@ -1,3 +1,4 @@
+import { barePickerKey } from "../../customizations/huy/modelPickerKeys";
 import { T, useGT, useLocale, useMessages, plural, part } from "gt-react";
 import { useLegendListRef } from "~/hooks/useLegendListRef";
 import {
@@ -393,6 +394,7 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
   } = props;
   const [searchQuery, setSearchQuery] = useState("");
   const vimSearch = useVimPickerSearch();
+  const [searchFocused, setSearchFocused] = useState(false);
   const modelListRef = useRef<LegendListRef | null>(null);
   const pickerContentRef = useRef<HTMLDivElement>(null);
   const view = useOwnerWindow();
@@ -889,11 +891,11 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
       ),
     ))();
 
-  const modelJumpLabelByKey = modelJumpLabelsByKey(
-    modelJumpModelKeys,
-    keybindings,
-    props.terminalOpen,
-  );
+  const vimNumbers = view === window && vimSearch.readOnly;
+  const modelJumpLabelByKey =
+    vimNumbers && searchFocused
+      ? new Map(modelJumpModelKeys.map((key, index) => [key, String(index + 1)]))
+      : modelJumpLabelsByKey(modelJumpModelKeys, keybindings, props.terminalOpen);
   const badgedInstanceIds = new Set(
     instanceEntries
       .filter((entry) => shouldShowInstanceBadge(entry, instanceEntries))
@@ -949,7 +951,13 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
       );
       return;
     }
-    const jumpIndex = modelPickerJumpIndexFromCommand(command ?? "");
+    const jumpIndex =
+      vimNumbers &&
+      event.target === searchInputRef.current &&
+      barePickerKey(event) &&
+      /^[1-9]$/.test(event.key)
+        ? Number(event.key) - 1
+        : modelPickerJumpIndexFromCommand(command ?? "");
     if (jumpIndex === null) {
       return;
     }
@@ -1073,7 +1081,11 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
               }
               readOnly={vimSearch.readOnly}
               onPointerDown={vimSearch.onPointerDown}
-              onBlur={vimSearch.onBlur}
+              onFocus={() => setSearchFocused(true)}
+              onBlur={() => {
+                setSearchFocused(false);
+                vimSearch.onBlur();
+              }}
               aria-description={
                 vimSearch.readOnly ? gt`j/k to navigate; / or i to search` : undefined
               }

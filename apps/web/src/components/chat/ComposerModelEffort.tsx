@@ -1,3 +1,5 @@
+import { Kbd } from "../ui/kbd";
+import { modelOptionKeys, pickerNumber, speedKeys } from "../../customizations/huy/modelPickerKeys";
 import {
   buildTraitsTriggerDisplay,
   getDescriptorStringValue,
@@ -190,7 +192,12 @@ const COLUMN_ROW =
   "flex h-8 w-full shrink-0 cursor-pointer items-center gap-2 rounded-sm px-2 text-left text-sm text-foreground outline-none hover:bg-foreground/[0.09] focus-visible:bg-foreground/[0.09] disabled:cursor-not-allowed disabled:opacity-64";
 const COLUMN_LABEL = "px-2 pt-1.5 pb-1 font-medium text-muted-foreground text-xs";
 
+function PickerHint({ shortcut }: { shortcut: string | undefined }) {
+  return shortcut ? <Kbd aria-hidden="true">{shortcut}</Kbd> : null;
+}
+
 function ColumnRow(props: {
+  shortcut: string | undefined;
   label: string;
   /** Shown on hover; the column is too narrow to print it under the label. */
   description?: string | undefined;
@@ -210,6 +217,7 @@ function ColumnRow(props: {
     "data-effort-row": true,
     // Focus lands on a level after a model pick, and a typed letter finds one by its label.
     "data-effort-level": props.label,
+    "aria-keyshortcuts": props.shortcut,
     // Up and Down move between rows.
     tabIndex: props.tabStop ? 0 : -1,
     className: COLUMN_ROW,
@@ -217,6 +225,7 @@ function ColumnRow(props: {
   } as const;
   const content = (
     <>
+      <PickerHint shortcut={props.shortcut} />
       <span className="min-w-0 flex-1 truncate">{props.label}</span>
       {props.selected ? (
         <>
@@ -284,6 +293,9 @@ function moveBetweenRows(event: KeyboardEvent<HTMLElement>) {
 function EffortLevels(props: { traits: TraitsSelectionInput }) {
   const traits = useTraitsSelection(props.traits);
   const { effort, others } = columnControls(traits.selectDescriptors, traits.booleanDescriptors);
+  const shortcuts = use(DockedPickerContext).vim
+    ? modelOptionKeys(others.map((control) => control.descriptor.label))
+    : [];
   if (traits.modelIsUnavailable) {
     return (
       <>
@@ -314,6 +326,7 @@ function EffortLevels(props: { traits: TraitsSelectionInput }) {
             control.kind === "boolean" ? (
               <OptionSwitchRow
                 key={control.descriptor.id}
+                shortcut={shortcuts[index]}
                 descriptor={control.descriptor}
                 traits={traits}
                 tabStop={(!effort || locked) && index === 0}
@@ -321,6 +334,7 @@ function EffortLevels(props: { traits: TraitsSelectionInput }) {
             ) : (
               <OptionMenuRow
                 key={control.descriptor.id}
+                shortcut={shortcuts[index]}
                 descriptor={control.descriptor}
                 traits={traits}
                 tabStop={(!effort || locked) && index === 0}
@@ -339,13 +353,15 @@ function EffortRows(props: { control: ColumnControl; traits: TraitsSelection; lo
   const gt = useGT();
   const messages = useMessages();
   const { control, traits } = props;
+  const vim = use(DockedPickerContext).vim;
   const { descriptor } = control;
   if (control.kind === "boolean") {
     return (
       <div role="radiogroup" aria-label={descriptor.label} className="flex flex-col gap-0.5">
-        {([true, false] as const).map((value) => (
+        {([true, false] as const).map((value, index) => (
           <ColumnRow
             key={String(value)}
+            shortcut={vim ? pickerNumber(index) : undefined}
             label={
               value ? gt({ context: "option state" })`On` : gt({ context: "option state" })`Off`
             }
@@ -372,6 +388,7 @@ function EffortRows(props: { control: ColumnControl; traits: TraitsSelection; lo
       {choices.map((option, index) => (
         <ColumnRow
           key={option.id}
+          shortcut={vim && !locked ? pickerNumber(index) : undefined}
           label={option.label}
           selected={option.id === value}
           tabStop={shown ? option.id === value : index === 0}
@@ -397,11 +414,32 @@ function OptionRowText(props: { label: string; value: string }) {
   );
 }
 
+/** A letter can open a menu from either column. Return there so the next digit
+ * still selects a model or a level, even after visiting Permissions in the footer. */
+function usePickerOptionMenu() {
+  const vim = use(DockedPickerContext).vim;
+  const [open, setMenuOpen] = useState(false);
+  const origin = useRef<HTMLElement | null>(null);
+  function setOpen(next: boolean) {
+    if (next && vim) {
+      const active = document.activeElement;
+      origin.current =
+        active instanceof HTMLElement &&
+        active.matches("[data-effort-row], [data-model-picker-content] input:read-only")
+          ? active
+          : null;
+    }
+    setMenuOpen(next);
+  }
+  return { open, setOpen, finalFocus: () => (origin.current?.isConnected ? origin.current : true) };
+}
+
 /**
  * One select besides reasoning, such as an agent's session mode. It names the current choice and
  * opens the rest beside the column, so any number of options leaves the levels in place.
  */
 function OptionMenuRow(props: {
+  shortcut: string | undefined;
   descriptor: SelectDescriptor;
   traits: TraitsSelection;
   /** Holds the column's tab stop when the model has no levels. */
@@ -409,7 +447,7 @@ function OptionMenuRow(props: {
 }) {
   const gt = useGT();
   const { descriptor, traits } = props;
-  const [open, setOpen] = useState(false);
+  const { open, setOpen, finalFocus } = usePickerOptionMenu();
   const triggerRef = useRef<HTMLButtonElement>(null);
   const popupRef = useRef<HTMLDivElement>(null);
   const choices = selectableProviderOptionChoices(descriptor);
@@ -437,6 +475,7 @@ function OptionMenuRow(props: {
             ref={triggerRef}
             type="button"
             data-effort-row
+            aria-keyshortcuts={props.shortcut}
             tabIndex={props.tabStop ? 0 : -1}
             aria-label={`${descriptor.label}: ${current}`}
             className={cn(OPTION_ROW, "data-popup-open:bg-foreground/[0.09]")}
@@ -455,6 +494,7 @@ function OptionMenuRow(props: {
           />
         }
       >
+        <PickerHint shortcut={props.shortcut} />
         <OptionRowText label={descriptor.label} value={current} />
         <ChevronRightIcon
           aria-hidden="true"
@@ -470,6 +510,7 @@ function OptionMenuRow(props: {
         collisionAvoidance={{ fallbackAxisSide: "end" }}
         className="max-w-72"
         data-model-picker-option-menu
+        finalFocus={finalFocus}
         {...composerFloatingLayerProps}
         onBlur={(event) => {
           // Base UI skips focus-out dismissal when a shortcut moves focus programmatically.
@@ -502,8 +543,14 @@ function OptionMenuRow(props: {
             if (next !== value) traits.changeSelect(descriptor, next);
           }}
         >
-          {choices.map((choice) => (
-            <MenuRadioItem key={choice.id} value={choice.id} closeOnClick>
+          {choices.map((choice, index) => (
+            <MenuRadioItem
+              key={choice.id}
+              value={choice.id}
+              closeOnClick
+              aria-keyshortcuts={props.shortcut ? pickerNumber(index) : undefined}
+            >
+              <PickerHint shortcut={props.shortcut ? pickerNumber(index) : undefined} />
               <span className="flex items-center gap-3">
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span className="truncate">{choice.label}</span>
@@ -530,6 +577,7 @@ function OptionMenuRow(props: {
 
 /** A two-state option toggles in place; a menu would add a click for nothing. */
 function OptionSwitchRow(props: {
+  shortcut: string | undefined;
   descriptor: BooleanDescriptor;
   traits: TraitsSelection;
   tabStop: boolean;
@@ -539,6 +587,7 @@ function OptionSwitchRow(props: {
   const checked = descriptor.currentValue === true;
   return (
     <label className={cn(OPTION_ROW, "has-focus-visible:bg-foreground/[0.09]")}>
+      <PickerHint shortcut={props.shortcut} />
       <OptionRowText
         label={descriptor.label}
         value={checked ? gt({ context: "option state" })`On` : gt({ context: "option state" })`Off`}
@@ -549,6 +598,7 @@ function OptionSwitchRow(props: {
         onCheckedChange={(next) => traits.changeBoolean(descriptor.id, next)}
         aria-label={descriptor.label}
         data-effort-row
+        aria-keyshortcuts={props.shortcut}
         tabIndex={props.tabStop ? 0 : -1}
       />
     </label>
@@ -595,7 +645,7 @@ export function ComposerEffortColumn(props: { traits: TraitsSelectionInput | nul
       </div>
       {/* pt-2.5 puts the first level on the same line as the first model. */}
       <div
-        className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto overscroll-contain px-2 pt-2.5 pb-1.5"
+        className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto overscroll-contain px-2 pt-2.5 pb-1.5 not-focus-within:[&_[data-effort-level]_kbd]:opacity-40"
         // Capture, so Up and Down on an option row move rows instead of opening its menu.
         onKeyDownCapture={moveBetweenRows}
       >
@@ -616,16 +666,19 @@ function SpeedSegment(props: {
   onPick: () => void;
 }) {
   const { speed } = props;
+  const shortcut = use(DockedPickerContext).vim ? speedKeys[speed ?? "standard"] : undefined;
   const buttonProps = {
     type: "button",
     role: "radio",
     "aria-checked": props.checked,
+    "aria-keyshortcuts": shortcut,
     "data-checked": props.checked || undefined,
     className: FOOTER_SEGMENT,
     onClick: props.onPick,
   } as const;
   const content = (
     <>
+      <PickerHint shortcut={shortcut} />
       {speed ? <FastBolt ultra={speed === "ultrafast"} /> : null}
       {props.label}
     </>
@@ -684,6 +737,7 @@ function SpeedControl(props: { traits: TraitsSelectionInput }) {
 
 function UltracodeControl(props: { traits: TraitsSelectionInput }) {
   const traits = useTraitsSelection(props.traits);
+  const shortcut = use(DockedPickerContext).vim ? "c" : undefined;
   const { ultracodeToggle } = splitSpeed(traits.selectDescriptors, traits.booleanDescriptors);
   if (traits.modelIsUnavailable || !ultracodeToggle) return null;
   const on = ultracodeToggle.currentValue === true;
@@ -692,10 +746,12 @@ function UltracodeControl(props: { traits: TraitsSelectionInput }) {
       <button
         type="button"
         aria-pressed={on}
+        aria-keyshortcuts={shortcut}
         data-checked={on || undefined}
         className={FOOTER_SEGMENT}
         onClick={() => traits.changeBoolean(ultracodeToggle.id, !on)}
       >
+        <PickerHint shortcut={shortcut} />
         <WorkflowIcon aria-hidden="true" className="size-3" />
         {ultracodeToggle.label}
       </button>
@@ -711,7 +767,8 @@ function PermissionsMenu(props: {
 }) {
   const gt = useGT();
   const triggerRef = useRef<HTMLButtonElement>(null);
-  const [menuOpen, setMenuOpen] = useState(false);
+  const { open: menuOpen, setOpen: setMenuOpen, finalFocus } = usePickerOptionMenu();
+  const shortcut = use(DockedPickerContext).vim ? "p" : undefined;
   const current = props.options.find((option) => option.mode === props.runtimeMode);
   if (!current) return null;
   const CurrentIcon = current.icon;
@@ -729,11 +786,13 @@ function PermissionsMenu(props: {
             ref={triggerRef}
             type="button"
             data-composer-permissions-trigger
+            aria-keyshortcuts={shortcut}
             aria-label={gt`Permissions: ${{ mode: current.label }}`}
             className="ms-auto flex h-7 cursor-pointer items-center gap-1.5 rounded-md px-2 text-muted-foreground text-xs outline-none hover:bg-foreground/[0.09] hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset data-popup-open:bg-foreground/[0.09] data-popup-open:text-foreground"
           />
         }
       >
+        <PickerHint shortcut={shortcut} />
         <CurrentIcon aria-hidden="true" className="size-3.5" />
         {current.label}
         <ChevronUpIcon aria-hidden="true" className="size-3" />
@@ -741,6 +800,8 @@ function PermissionsMenu(props: {
       <MenuPopup
         side="top"
         align="end"
+        data-model-picker-option-menu
+        finalFocus={finalFocus}
         {...composerFloatingLayerProps}
         onBlur={(event) => {
           // Base UI skips focus-out dismissal when focus returns to the pre-open trigger.
@@ -753,7 +814,20 @@ function PermissionsMenu(props: {
           }
         }}
         onKeyDown={(event) => {
+          adaptVimPickerKey(event, Boolean(shortcut));
           const modified = event.shiftKey || event.altKey || event.ctrlKey || event.metaKey;
+          if (
+            shortcut &&
+            !modified &&
+            event.key === "h" &&
+            !event.nativeEvent.isComposing &&
+            event.keyCode !== 229
+          ) {
+            event.preventDefault();
+            event.stopPropagation();
+            setMenuOpen(false);
+            return;
+          }
           if (event.key !== "Tab" || modified) return;
           // Tab past the last footer item hits the popover's guard and focuses its trigger.
           event.preventDefault();
@@ -762,6 +836,7 @@ function PermissionsMenu(props: {
         }}
       >
         <ComposerPermissionsSection
+          numbered={Boolean(shortcut)}
           runtimeMode={props.runtimeMode}
           runtimeModeOptions={props.options}
           onRuntimeModeChange={props.onChange}

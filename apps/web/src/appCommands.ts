@@ -2,6 +2,7 @@ import type { KeybindingCommand } from "@t3tools/contracts";
 
 export type AppCommand =
   | KeybindingCommand
+  | "composer.toggleWorkspace"
   | "thread.snooze"
   | "thread.rename"
   | "question.focus"
