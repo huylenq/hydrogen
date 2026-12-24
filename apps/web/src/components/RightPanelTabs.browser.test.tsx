@@ -5,10 +5,12 @@ import { DEFAULT_RESOLVED_KEYBINDINGS } from "@t3tools/shared/keybindings";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
+import { runAppCommand } from "~/appCommands";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "~/components/ui/input-group";
 import type { RightPanelSurface } from "~/rightPanelStore";
 import { act, render } from "../../test/render";
 import { RightPanelTabs, type RightPanelTabsProps } from "./RightPanelTabs";
+import { ChatRightPanel } from "./chat/ChatRightPanel";
 import { subscribePreviewAction } from "./preview/previewActionBus";
 
 const navigateHistory = vi.hoisted(() => vi.fn());
@@ -103,6 +105,59 @@ function panel(
   };
   return <RightPanelTabs {...props} {...overrides} />;
 }
+
+it("migrates a chat width once and restores the workspace split after a clamp and reopen", async () => {
+  const key = "test:chat-split";
+  const viewport = { width: window.innerWidth, height: window.innerHeight };
+  await using _cleanup = {
+    async [Symbol.asyncDispose]() {
+      localStorage.removeItem(key);
+      await page.viewport(viewport.width, viewport.height);
+    },
+  };
+  await page.viewport(1400, 800);
+  localStorage.setItem(key, "480");
+  const props = panel(DIFF_SURFACE).props as RightPanelTabsProps;
+  const chat = (open: boolean) => (
+    <div className="flex" style={{ width: "calc(100vw - 200px)" }}>
+      <div className="flex-1" />
+      {open && (
+        <ChatRightPanel
+          {...props}
+          threadRef={{
+            environmentId: EnvironmentId.make("environment-local"),
+            threadId: ThreadId.make("split"),
+          }}
+          sheet={false}
+          maximized={false}
+          open
+          widthStorageKey={key}
+          workspaceLayoutElement={null}
+          sheetAnimationDurationMs={0}
+          onCloseSheet={() => {}}
+        />
+      )}
+    </div>
+  );
+  await using screen = await render(chat(true));
+  const width = () =>
+    screen.getByRole("separator").element().parentElement!.getBoundingClientRect().width;
+  expect(width()).toBe(480);
+  await page.viewport(1000, 800);
+  await expect.poll(width).toBe(360);
+  await screen.rerender(chat(false));
+  await page.viewport(1600, 800);
+  await screen.rerender(chat(true));
+  expect(width()).toBe(560);
+  await page.viewport(1200, 800);
+  await expect.poll(width).toBe(400);
+  await act(() => {
+    runAppCommand("rightPanel.widen");
+  });
+  expect(width()).toBe(480);
+  await page.viewport(1400, 800);
+  await expect.poll(width).toBe(576);
+});
 
 // Chromium focuses on an uncancelled mousedown and runs history back/forward on an
 // uncancelled button 3/4 mouseup.

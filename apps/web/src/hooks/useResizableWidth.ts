@@ -6,13 +6,20 @@ import { useResizeDrag } from "./useResizeDrag";
 import { useStableCallback } from "./useStableCallback";
 
 // Null while no width is saved, so an unsaved width survives a responsive default changing.
-const StoredWidthSchema = Schema.NullOr(Schema.Finite);
+const StoredWidthSchema = Schema.NullOr(
+  Schema.Union([
+    Schema.Finite,
+    Schema.Struct({ ratio: Schema.Finite.check(Schema.isGreaterThan(0), Schema.isLessThan(1)) }),
+  ]),
+);
 
 /** The host must size itself from this custom property. */
 export const RESIZABLE_WIDTH_PROPERTY = "--resizable-width";
 
 export interface UseResizableWidthOptions {
   readonly storageKey: string;
+  /** Row width for proportional sizing. Null waits for measurement, omitted keeps pixel widths. */
+  readonly relativeTo?: number | null | undefined;
   readonly defaultWidth: number;
   readonly minWidth: number;
   readonly maxWidth: number;
@@ -36,7 +43,7 @@ export function useResizableWidth(options: UseResizableWidthOptions): {
   /** Grows (or, with a negative delta, shrinks) the panel within its bounds and persists it. */
   readonly resizeBy: (delta: number) => void;
 } {
-  const { storageKey, defaultWidth, minWidth, maxWidth, edge } = options;
+  const { storageKey, defaultWidth, minWidth, maxWidth, edge, relativeTo } = options;
 
   const clamp = (value: number): number => {
     if (!Number.isFinite(value)) return defaultWidth;
@@ -45,7 +52,13 @@ export function useResizableWidth(options: UseResizableWidthOptions): {
 
   // Panels that share a key follow each other's drags, in this tab and in others.
   const [storedWidth] = useLocalStorage(storageKey, null, StoredWidthSchema);
-  const clampedWidth = clamp(storedWidth ?? defaultWidth);
+  const preferredWidth =
+    typeof storedWidth === "number"
+      ? storedWidth
+      : storedWidth && relativeTo
+        ? Math.round(storedWidth.ratio * relativeTo)
+        : defaultWidth;
+  const clampedWidth = clamp(preferredWidth);
   const latestOptions = useRef({ clamp, storageKey, width: clampedWidth });
   const resizeBy = (delta: number) => {
     const current = latestOptions.current;
@@ -58,11 +71,21 @@ export function useResizableWidth(options: UseResizableWidthOptions): {
   });
   const currentStorageKey = useStableCallback(() => storageKey);
 
-  const commitWidth = (nextStorageKey: string, nextWidth: number) =>
+  // A drag may outlive a window resize. Use the row width at release.
+  const commitWidth = useStableCallback((nextStorageKey: string, nextWidth: number) => {
+    if (relativeTo === null) return;
+    const value = relativeTo ? { ratio: nextWidth / relativeTo } : nextWidth;
     // A width storage rejects still applies for this session.
-    writeLocalStorageValue(nextStorageKey, nextWidth, null, StoredWidthSchema, {
+    writeLocalStorageValue(nextStorageKey, value, null, StoredWidthSchema, {
       keepRejected: true,
     });
+  });
+
+  // Old preferences have no row measurement. Preserve the visible split on first inline use.
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Migrate only pixel values, never persist a temporary clamp of a saved ratio.
+  useLayoutEffect(() => {
+    if (relativeTo && typeof storedWidth === "number") commitWidth(storageKey, clampedWidth);
+  }, [relativeTo, storedWidth, commitWidth, storageKey, clampedWidth]);
 
   const drag = useResizeDrag<HTMLElement>((event) => {
     const host = event.currentTarget.parentElement;
@@ -100,9 +123,8 @@ export function useResizableWidth(options: UseResizableWidthOptions): {
     const changedThread = latestOptions.current.storageKey !== storageKey;
     latestOptions.current = { clamp, storageKey, width: clampedWidth };
     if (changedThread) cancel();
-  }, [cancel, clamp, clampedWidth, storageKey]);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reapplies the live drag pointer position to the DOM before paint when the bounds change
-  useLayoutEffect(() => refresh({ min: minWidth, max: maxWidth }), [refresh, minWidth, maxWidth]);
+    else refresh({ min: minWidth, max: maxWidth });
+  }, [cancel, clamp, clampedWidth, storageKey, refresh, minWidth, maxWidth]);
 
   return {
     width: clampedWidth,
