@@ -3,6 +3,7 @@ import * as KeyedLock from "@t3tools/shared/KeyedLock";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import {
   CommandId,
+  LiveVoiceError,
   isOrchestrationV2WorkActive,
   ModelSelection,
   type OrchestrationV2AppThread,
@@ -2935,8 +2936,32 @@ export const layerWithOptions = (
               ),
             ),
           );
+        const voice = runtime.liveVoice;
         return {
           ...runtime,
+          ...(voice && {
+            liveVoice: (input: Parameters<typeof voice>[0]) =>
+              voice({
+                ...input,
+                // Ending voice can precede turn.terminal. Keep that run loaded independently.
+                adopt: (text, reuse) =>
+                  input.adopt(text, reuse).pipe(
+                    Effect.tap((turn) =>
+                      busyTurn(turn, () => Effect.void).pipe(
+                        Effect.tapError((cause) =>
+                          Effect.logWarning("Could not pin voice task", cause._tag),
+                        ),
+                        Effect.mapError(
+                          () =>
+                            new LiveVoiceError({
+                              message: "The voice task lost its provider session.",
+                            }),
+                        ),
+                      ),
+                    ),
+                  ),
+              }),
+          }),
           // Pi replaces its session snapshot as metadata changes.
           get providerSession() {
             return runtime.providerSession;

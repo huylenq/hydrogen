@@ -13,6 +13,7 @@ import {
   CodexSettings,
   EnvironmentId,
   MessageId,
+  LiveVoiceError,
   type ModelSelection,
   NodeId,
   type OrchestrationV2ProviderThread,
@@ -7351,6 +7352,8 @@ it.effect(
               assert.include(params as Record<string, unknown>, {
                 threadId,
                 version: "v3",
+                clientManagedHandoffs: false,
+                delegationAckFiller: false,
                 flushTranscriptTailOnSessionEnd: true,
                 includeStartupContext: true,
               });
@@ -7403,7 +7406,11 @@ it.effect(
             seen.push(sdp);
           }),
         stop: Effect.void,
-        transcript: (role, text) => seen.push(role + " " + text),
+        adopt: () => Effect.die("Unexpected handoff"),
+        transcript: (role, text) =>
+          Effect.sync(() => {
+            seen.push(role + " " + text);
+          }),
       });
       assert.isTrue(Exit.isFailure(yield* Effect.exit(call)));
       assert.deepEqual(calls, []);
@@ -7420,10 +7427,142 @@ it.effect(
         initialItems: [],
         answer: () => Deferred.succeed(ready, undefined).pipe(Effect.asVoid),
         stop: Effect.never,
-        transcript: () => {},
+        adopt: () => Effect.die("Unexpected handoff"),
+        transcript: () => Effect.void,
       }).pipe(Effect.forkChild);
       yield* Deferred.await(ready);
       yield* Fiber.interrupt(pending);
       assert.deepEqual(calls.slice(2), ["thread/realtime/start", "thread/realtime/stop"]);
+      const failure = yield* Effect.flip(
+        voice({
+          threadId: ThreadId.make("voice"),
+          nativeId: threadId,
+          callId: "tail",
+          offer: "offer",
+          initialItems: [],
+          answer: () => Effect.void,
+          stop: Effect.void,
+          adopt: () => Effect.die("unexpected task"),
+          transcript: (role) =>
+            role === "assistant"
+              ? Effect.fail(new LiveVoiceError({ message: "tail failed" }))
+              : Effect.void,
+        }),
+      );
+      assert.equal(failure.message, "tail failed");
     }).pipe(Effect.scoped),
+);
+
+it.effect.each([true, false])(
+  "Live Voice adopts one native task with transcript first = %s",
+  (first) =>
+    Effect.gen(function* () {
+      let starts = 0;
+      let voiceThread = "";
+      const { thread, harness, controller, nativeThreadId } = yield* openCodexHarness({
+        scenario: "live-voice-handoff",
+        runtimePolicy: { runtimeMode: "approval-required" },
+        client: {
+          onRequest: (method, _params, ctrl, other) => {
+            if (method === "account/read") return Effect.succeed({ account: { type: "chatgpt" } });
+            if (method === "turn/start") starts++;
+            if (method === "thread/realtime/start")
+              return ctrl
+                .emitNotification("thread/realtime/sdp", { threadId: voiceThread, sdp: "answer" })
+                .pipe(Effect.as({}));
+            if (method === "thread/realtime/stop")
+              return ctrl
+                .emitNotification("thread/realtime/closed", {
+                  threadId: voiceThread,
+                  reason: "requested",
+                })
+                .pipe(Effect.as({}));
+            return other();
+          },
+        },
+      });
+      const { turn } = yield* thread.turn("Mango the owl found a hat.");
+      const root = turn.input;
+      const threadId = nativeThreadId();
+      voiceThread = threadId;
+      const turnId = "spoken-task";
+      const prompt = "Write another story about a kite.";
+      const result = "Mango tied a bell to her kite. Now she could hear the wind.";
+      const runId = RunId.make("live-voice-task");
+      const seen: string[] = [];
+      const ready = yield* Deferred.make<void>();
+      const stop = yield* Deferred.make<void>();
+      const fiber = yield* harness.session.liveVoice!({
+        threadId: root.threadId,
+        nativeId: threadId,
+        offer: "offer",
+        callId: "test",
+        initialItems: [],
+        answer: () => Deferred.succeed(ready, undefined).pipe(Effect.asVoid),
+        stop: Deferred.await(stop),
+        transcript: (_role, text) =>
+          Effect.sync(() => {
+            seen.push(text);
+          }),
+        adopt: (text, reuse) =>
+          Effect.sync(() => {
+            assert.equal(text, prompt);
+            assert.equal(reuse, first);
+            if (!reuse) seen.push(text);
+            return {
+              ...root,
+              runId,
+              runOrdinal: 2,
+              providerTurnOrdinal: 2,
+              attemptId: RunAttemptId.make("voice-attempt"),
+              rootNodeId: NodeId.make("voice-root"),
+              message: { ...root.message, text },
+            };
+          }),
+      }).pipe(Effect.forkChild);
+      yield* Deferred.await(ready);
+      const transcript = controller.emitNotification("thread/realtime/transcript/done", {
+        threadId,
+        role: "user",
+        text: prompt,
+      });
+      if (first) yield* transcript;
+      yield* controller.emitNotification("thread/realtime/itemAdded", {
+        threadId,
+        item: { type: "handoff_request", input_transcript: prompt },
+      });
+      yield* controller.emitTurnStarted({ threadId, turnId });
+      if (!first) yield* transcript;
+      const approval = yield* controller
+        .sendServerRequest("item/commandExecution/requestApproval", {
+          threadId,
+          turnId,
+          itemId: "command",
+          cwd: "/w",
+          startedAtMs: 2,
+          command: "echo test",
+          reason: "test",
+        })
+        .pipe(Effect.forkChild);
+      const request = yield* harness.awaitEventOf(
+        "runtime_request.updated",
+        (e) => e.runtimeRequest.status === "pending",
+      );
+      assert.equal(request.runtimeRequest.providerTurnId, yield* deriveCodexTurnId(turnId));
+      yield* turn.respond({ requestId: request.runtimeRequest.id, decision: "decline" });
+      yield* Fiber.join(approval);
+      yield* controller.emitAgentText({ threadId, turnId, text: result });
+      yield* controller.completeTurn({ threadId, turnId, status: "completed" });
+      yield* harness.awaitEventOf("turn.terminal", (e) => e.runOrdinal === 2);
+      yield* controller.emitNotification("thread/realtime/transcript/done", {
+        threadId,
+        role: "assistant",
+        text: "Here it is! " + result,
+      });
+      yield* Deferred.succeed(stop, undefined);
+      yield* Fiber.join(fiber);
+      assert.deepEqual(seen, [prompt]);
+      assert.equal(harness.assistantText({ threadId: root.threadId, runId }), result);
+      assert.equal(starts, 1);
+    }).pipe(Effect.scoped, Effect.provide(layerAdapterTest)),
 );

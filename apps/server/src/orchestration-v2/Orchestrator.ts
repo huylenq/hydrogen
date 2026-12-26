@@ -18299,6 +18299,8 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           "thread.pin",
           "thread.unpin",
           "thread.tag.set",
+          "thread.stop",
+          "run.interrupt",
           "runtime-request.respond",
         ].includes(command.type)) ||
       ("sourceThreadId" in command &&
@@ -20508,6 +20510,7 @@ export const layer: Layer.Layer<
   | ProviderSwitchServiceV2
   | ProjectionStoreV2
   | RuntimePolicyV2
+  | RunExecutionService.RunExecutionServiceV2
   | ServerSettings.ServerSettingsService
   | TaskFolderStore.TaskFolderStore
   | ThreadForkServiceV2

@@ -21,6 +21,7 @@ export function useLiveVoice(input: {
   environmentId: EnvironmentId;
   threadId: ThreadId;
   key: string;
+  busy: boolean;
   nativeId: string | null;
   focus: () => void;
 }) {
@@ -32,7 +33,11 @@ export function useLiveVoice(input: {
   const stop = useAtomCommand(serverEnvironment.stopLiveVoice, { reportFailure: false });
   const call = useRef<Call | null>(null);
   const phase = useLiveVoiceState((s) => (s.owner === key ? s.phase : "idle"));
-  const eligible = !!window.desktopBridge && environmentId === primary && !!nativeId;
+  const eligible =
+    !!window.desktopBridge &&
+    environmentId === primary &&
+    !!nativeId &&
+    (!input.busy || phase !== "idle");
   const toggle = useStableCallback(() => {
     if (call.current) {
       call.current.end();

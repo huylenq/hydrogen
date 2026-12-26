@@ -717,6 +717,8 @@ export interface RunExecutionServiceV2StartRootRunInput {
   readonly providerTurnOrdinal: number;
   readonly nativeThreadHasTurns?: boolean;
   readonly resume?: boolean;
+  /** Codex V3 has already started this turn. Attach the consumer without sending a second prompt. */
+  readonly alreadyStarted?: boolean;
   readonly loadInheritedBackgroundTurnItems?: () => Effect.Effect<
     ReadonlyArray<InheritedBackgroundTurnItemRoute>,
     unknown
@@ -2668,8 +2670,9 @@ export const layer: Layer.Layer<
           input.message.attachments.length === 0 &&
           input.message.text.trim().toLowerCase() === "/compact";
         const { message: _message, ...resumeInput } = turnInput;
-        const startTurn =
-          input.resume === true
+        const startTurn = input.alreadyStarted
+          ? Effect.void
+          : input.resume === true
             ? (input.session.resumeTurn?.({ ...resumeInput, messageId: input.message.messageId }) ??
               Effect.fail(
                 new ProviderAdapter.ProviderAdapterTurnStartError({

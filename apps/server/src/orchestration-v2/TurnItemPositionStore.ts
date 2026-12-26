@@ -57,7 +57,10 @@ export function preparePosition(
   const run =
     runOrdinal !== undefined
       ? sql`${runOrdinal}`
-      : sql`(SELECT ordinal FROM orchestration_v2_projection_runs
+      : runId === null && turnItemId.startsWith("live-voice:turn-item:")
+        ? // Voice replies belong after the current run. Other run-less imports predate all runs.
+          sql`(SELECT MAX(ordinal) FROM orchestration_v2_projection_runs WHERE thread_id = ${threadId})`
+        : sql`(SELECT ordinal FROM orchestration_v2_projection_runs
     WHERE thread_id = ${threadId} AND run_id = ${runId})`;
   const bounds = sql`WITH bounds AS (SELECT ${run} * 1000000 AS base)`;
   const position = sql<{

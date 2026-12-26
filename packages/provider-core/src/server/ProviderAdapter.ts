@@ -1041,7 +1041,15 @@ export interface ProviderAdapterSessionRuntime {
       readonly initialItems: ReadonlyArray<{ role: "user" | "assistant"; text: string }>;
       readonly stop: Effect.Effect<void>;
       readonly answer: (sdp: string) => Effect.Effect<void>;
-      readonly transcript: (role: "user" | "assistant", text: string) => void;
+      readonly transcript: (
+        role: "user" | "assistant",
+        text: string,
+      ) => Effect.Effect<void, LiveVoiceError>;
+      /** Adopt an already-started native delegation without dispatching a second prompt. */
+      readonly adopt: (
+        text: string,
+        reuseTranscript: boolean,
+      ) => Effect.Effect<ProviderAdapterTurnInput, LiveVoiceError>;
     },
   ) => Effect.Effect<void, LiveVoiceError>;
   readonly unloadThread?: (input: {

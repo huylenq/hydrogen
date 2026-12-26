@@ -21,6 +21,7 @@ import {
   type ModelSelection,
   type OrchestrationProjectShell,
   type OrchestrationV2Command,
+  type OrchestrationV2DomainEvent,
   type OrchestrationV2ProjectedTurnItem,
   type OrchestrationV2ProviderThread,
   type OrchestrationV2Run,
@@ -684,6 +685,24 @@ export async function rejectPendingCommand(message: string): Promise<void> {
         message,
       }),
     ),
+  );
+}
+
+export function publishThreadEvent(event: OrchestrationV2DomainEvent) {
+  const queue = threadSubscribers.get(event.threadId);
+  if (!queue) throw new Error("Thread is not subscribed");
+  Effect.runSync(Queue.offer(queue, { kind: "event", sequence: ++sequence, event }));
+}
+
+/** Replace a subscribed thread from a fresh server snapshot, as on reconnect. */
+export function publishThreadSnapshot(thread: FakeThread) {
+  const queue = threadSubscribers.get(thread.id);
+  if (!queue) throw new Error("Thread is not subscribed");
+  Effect.runSync(
+    Queue.offerAll(queue, [
+      { kind: "snapshot", snapshotSequence: ++sequence, projection: projectionOf(thread) },
+      { kind: "synchronized" },
+    ]),
   );
 }
 

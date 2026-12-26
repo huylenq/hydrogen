@@ -5,6 +5,8 @@ import {
   ProviderThreadId,
   ProviderSessionId,
   WS_METHODS,
+  TurnItemId,
+  EventId,
   type LiveVoiceInput,
   type LiveVoiceTarget,
   type OrchestrationV2ProviderThread,
@@ -32,6 +34,8 @@ import {
   dispatchedCommands,
   answerRpc,
   installFakeEnvironment,
+  publishThreadSnapshot,
+  publishThreadEvent,
   threadWithHistory,
   type FakeDriver,
 } from "../../test/fakeEnvironment";
@@ -131,12 +135,44 @@ it("sends a Codex follow-up on a cold Claude thread without compacting first", a
 it("toggles Live Voice on one native thread with a silent WebRTC peer and preserves the draft", async () => {
   await import("~/index.css");
   const original = { width: window.innerWidth, height: window.innerHeight };
-  await page.viewport(1280, 800);
-  const prior = threadWithHistory("voice-test", 2);
-  // A prior voice exchange has no associated agent run.
-  const thread = {
-    ...prior,
-    items: prior.items.map((item) => (item.ordinal < 2 ? item : { ...item, runId: null })),
+  await page.viewport(1200, 1140);
+  const prior = threadWithHistory("voice-test", 4);
+  const messages = [
+    "Write a story about Mango the owl.",
+    "Mango found a red hat in the snow. A mouse was sleeping inside.",
+    "What color was the hat?",
+    "The hat was red.",
+    "Write another story about a kite.",
+    "Mango tied a bell to her kite. Now she could hear the wind.",
+    "keep this draft",
+    "Mango flew a kite.",
+  ];
+  const items = prior.items
+    .map((item, i) => {
+      const time = DateTime.makeUnsafe(1773774748000 + i * 1000);
+      const legacy = i === 2 || i === 3;
+      return {
+        ...item,
+        text: messages[i]!,
+        startedAt: time,
+        completedAt: time,
+        updatedAt: time,
+        ...(legacy
+          ? { id: TurnItemId.make("live-voice:turn-item:" + i), runId: null, ordinal: i - 1 }
+          : { ordinal: (i < 2 ? 1 : i < 6 ? 2 : 3) * 1_000_000 + (i % 2) + 1 }),
+      };
+    })
+    .toSorted((a, b) => a.ordinal - b.ordinal);
+  const thread = { ...prior, runs: [prior.runs[0]!], items: items.slice(0, 4) };
+  const expectOrder = async (count: number) => {
+    let previous = Number.NEGATIVE_INFINITY;
+    for (const text of messages.slice(0, count)) {
+      const row = page.getByText(text, { exact: true });
+      await expect.element(row).toBeVisible();
+      const top = row.element().getBoundingClientRect().top;
+      expect(top, text).toBeGreaterThan(previous);
+      previous = top;
+    }
   };
   const driver = ProviderDriverKind.make("codex");
   const nativeId = "01a2b130-3a20-70a2-aee9-2b30fecb3436";
@@ -215,7 +251,7 @@ it("toggles Live Voice on one native thread with a silent WebRTC peer and preser
   });
   await using _app = await render(<AppRoot router={router} />, { router: false });
   const editor = page.getByTestId("composer-editor");
-  await expect.element(page.getByText("Answer 1 for voice-test.")).toBeVisible();
+  await expectOrder(4);
   await userEvent.type(editor, "keep this draft");
   const start = page.getByRole("button", { name: "Live Voice", exact: true });
   await start.click();
@@ -224,11 +260,50 @@ it("toggles Live Voice on one native thread with a silent WebRTC peer and preser
     .element(page.getByRole("button", { name: "End Live Voice", exact: true }))
     .toBeEnabled();
   expect(target).toMatchObject({ threadId: thread.id, nativeId });
+  const task = {
+    ...thread,
+    providerThreads: [providerThread],
+    runs: [...thread.runs, { ...prior.runs[2]!, ordinal: 2 }],
+    items: items.slice(0, 6),
+  };
+  const run = task.runs[1]!;
+  const event = { threadId: thread.id, runId: run.id, occurredAt: items[4]!.updatedAt };
+  publishThreadEvent({
+    ...event,
+    id: EventId.make("voice-start"),
+    type: "run.created",
+    payload: { ...run, status: "running", completedAt: null },
+  });
+  publishThreadEvent({
+    ...event,
+    id: EventId.make("voice-prompt"),
+    type: "turn-item.updated",
+    payload: items[4]!,
+  });
+  await expectOrder(5);
+  await expect
+    .element(page.getByRole("button", { name: "End Live Voice", exact: true }))
+    .toBeEnabled();
+  expect(mic.getAudioTracks()[0]?.readyState).toBe("live");
+  publishThreadEvent({
+    ...event,
+    id: EventId.make("voice-reply"),
+    type: "turn-item.updated",
+    payload: items[5]!,
+  });
+  publishThreadEvent({
+    ...event,
+    id: EventId.make("voice-completed"),
+    type: "run.updated",
+    payload: run,
+  });
+  await expectOrder(6);
   await userEvent.click(editor);
   await userEvent.keyboard("{Enter}");
   expect(dispatchedCommands().filter((c) => c.type === "message.dispatch")).toEqual([]);
   await userEvent.keyboard("{Control>}{Alt>}v{/Alt}{/Control}");
   await expect.element(start).toBeEnabled();
+  await expectOrder(6);
   expect(mic.getAudioTracks()[0]?.readyState).toBe("ended");
   expect(capture).toHaveBeenCalledOnce();
   await expect.element(editor).toHaveTextContent("keep this draft");
@@ -238,4 +313,14 @@ it("toggles Live Voice on one native thread with a silent WebRTC peer and preser
       { threadId: thread.id, text: "keep this draft" },
     ]),
   );
+  const sent = dispatchedCommands().find((c) => c.type === "message.dispatch")!;
+  const reloaded = {
+    ...task,
+    runs: [...task.runs, { ...prior.runs[3]!, ordinal: 3, userMessageId: sent.messageId }],
+    items: items.map((i) =>
+      i.type === "user_message" && i.ordinal === 3000001 ? { ...i, messageId: sent.messageId } : i,
+    ),
+  };
+  publishThreadSnapshot(reloaded);
+  await expectOrder(8);
 });

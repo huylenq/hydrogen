@@ -3,6 +3,13 @@ import type { ProviderAdapterSessionRuntime } from "@t3tools/provider-core/serve
 import type { CodexAppServerClient } from "effect-codex-app-server/client";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
+import * as Schema from "effect/Schema";
+
+const isVoiceError = Schema.is(LiveVoiceError);
+const isHandoff = Schema.is(
+  Schema.Struct({ type: Schema.Literal("handoff_request"), input_transcript: Schema.String }),
+);
+const words = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
 
 type LiveVoice = NonNullable<ProviderAdapterSessionRuntime["liveVoice"]>;
 const failure = (message: string) => new LiveVoiceError({ message });
@@ -20,7 +27,13 @@ export const makeCodexLiveVoice = Effect.fn("CodexLiveVoice.make")(function* (
     {
       answer: Deferred.Deferred<string>;
       closed: Deferred.Deferred<void>;
-      failed: Deferred.Deferred<void>;
+      failed: Deferred.Deferred<LiveVoiceError>;
+      adopt: Parameters<LiveVoice>[0]["adopt"];
+      pending?: string;
+      turnId?: string;
+      readback?: string;
+      spoken?: string;
+      adopted?: string;
       transcript: Parameters<LiveVoice>[0]["transcript"];
     }
   >();
@@ -28,17 +41,43 @@ export const makeCodexLiveVoice = Effect.fn("CodexLiveVoice.make")(function* (
     const call = calls.get(threadId);
     return call ? Deferred.succeed(call.answer, sdp).pipe(Effect.asVoid) : Effect.void;
   });
+  yield* client.handleServerNotification("thread/realtime/itemAdded", ({ threadId, item }) =>
+    Effect.sync(() => {
+      const call = calls.get(threadId);
+      if (call && isHandoff(item)) call.pending = item.input_transcript.trim();
+    }),
+  );
   yield* client.handleServerNotification(
     "thread/realtime/transcript/done",
     ({ threadId, role, text }) =>
-      Effect.sync(() => {
-        if ((role === "user" || role === "assistant") && text.trim())
-          calls.get(threadId)?.transcript(role, text.trim());
+      Effect.gen(function* () {
+        const call = calls.get(threadId);
+        const body = text.trim();
+        if (!call || !body || (role !== "user" && role !== "assistant")) return;
+        // The final transcript can precede or follow the handoff. The adopted run owns its prompt.
+        if (role === "user") {
+          const duplicate = call.adopted && words(call.adopted) === words(body);
+          delete call.adopted;
+          if (duplicate) return;
+          delete call.readback;
+          call.spoken = body;
+        } else {
+          delete call.spoken;
+          const readback = call.readback;
+          delete call.readback;
+          if (readback) {
+            const spoken = words(body);
+            if (spoken === readback || (readback.length > 30 && spoken.endsWith(readback))) return;
+          }
+        }
+        yield* call
+          .transcript(role, body)
+          .pipe(Effect.catch((e) => Deferred.succeed(call.failed, e)));
       }),
   );
   yield* client.handleServerNotification("thread/realtime/error", ({ threadId }) => {
     const call = calls.get(threadId);
-    return call ? Deferred.succeed(call.failed, undefined).pipe(Effect.asVoid) : Effect.void;
+    return call ? Deferred.succeed(call.failed, unavailable).pipe(Effect.asVoid) : Effect.void;
   });
   yield* client.handleServerNotification("thread/realtime/closed", ({ threadId }) => {
     const call = calls.get(threadId);
@@ -57,7 +96,8 @@ export const makeCodexLiveVoice = Effect.fn("CodexLiveVoice.make")(function* (
     const call = {
       answer: yield* Deferred.make<string>(),
       closed: yield* Deferred.make<void>(),
-      failed: yield* Deferred.make<void>(),
+      failed: yield* Deferred.make<LiveVoiceError>(),
+      adopt: input.adopt,
       transcript: input.transcript,
     };
     if (calls.has(threadId)) return yield* failure("Live Voice is already running on this thread.");
@@ -84,12 +124,17 @@ export const makeCodexLiveVoice = Effect.fn("CodexLiveVoice.make")(function* (
           outputModality: "audio",
           transport: { type: "webrtc", sdp: input.offer },
           includeStartupContext: true,
-          initialItems: input.initialItems,
+          initialItems: [
+            {
+              role: "developer",
+              text: "The following messages are past task context. Wait for the user's new spoken request. When you delegate a request, wait for the task result and use that answer. If asked to read it aloud, read the full final answer verbatim without rewriting it.",
+            },
+            ...input.initialItems,
+          ],
           flushTranscriptTailOnSessionEnd: true,
-          // Keep work and approvals in Hydrogen's normal typed run lifecycle.
-          clientManagedHandoffs: true,
-          realtimeStartInstructions:
-            "Use voice for conversation. Ask the user to switch back to typing for tool use or changes. Do not execute tasks during this call.",
+          // Codex starts the delegated turn itself and forwards its result to the voice model.
+          clientManagedHandoffs: false,
+          delegationAckFiller: false,
         })
         .pipe(
           Effect.timeout("10 seconds"),
@@ -103,15 +148,22 @@ export const makeCodexLiveVoice = Effect.fn("CodexLiveVoice.make")(function* (
       yield* input.answer(yield* Deferred.await(call.answer));
     }).pipe(Effect.timeout("25 seconds"));
     const disconnected = Effect.raceFirst(
-      Deferred.await(call.failed),
-      Deferred.await(call.closed),
-    ).pipe(Effect.andThen(Effect.fail(unavailable)));
+      Deferred.await(call.failed).pipe(Effect.flatMap(Effect.fail)),
+      Deferred.await(call.closed).pipe(Effect.andThen(Effect.fail(unavailable))),
+    );
     yield* begin.pipe(
       Effect.andThen(input.stop),
       Effect.raceFirst(disconnected),
       Effect.raceFirst(client.awaitTermination),
-      Effect.mapError(() => unavailable),
+      Effect.mapError((e) => (isVoiceError(e) ? e : unavailable)),
       Effect.andThen(finish),
+      // Final transcript notifications may still arrive during stop, after the race above.
+      Effect.andThen(
+        Effect.gen(function* () {
+          if (yield* Deferred.isDone(call.failed))
+            return yield* Deferred.await(call.failed).pipe(Effect.flatMap(Effect.fail));
+        }),
+      ),
       Effect.ensuring(finish.pipe(Effect.ignore)),
       Effect.ensuring(
         Effect.sync(() => {
@@ -120,5 +172,23 @@ export const makeCodexLiveVoice = Effect.fn("CodexLiveVoice.make")(function* (
       ),
     );
   });
-  return run;
+  return Object.assign(run, {
+    adoptTurn: Effect.fnUntraced(function* (threadId: string, turnId: string) {
+      const call = calls.get(threadId);
+      if (!call?.pending) return;
+      const text = call.pending;
+      delete call.pending;
+      call.turnId = turnId;
+      const reuse = call.spoken !== undefined && words(call.spoken) === words(text);
+      if (!reuse) call.adopted = text;
+      delete call.spoken;
+      return yield* call
+        .adopt(text, reuse)
+        .pipe(Effect.tapError((e) => Deferred.succeed(call.failed, e)));
+    }),
+    recordReply(threadId: string, turnId: string, text: string) {
+      const call = calls.get(threadId);
+      if (call?.turnId === turnId) call.readback = words(text);
+    },
+  });
 });

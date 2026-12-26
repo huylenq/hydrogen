@@ -1,4 +1,5 @@
 import { makeLiveVoice, liveVoiceHistory } from "./LiveVoice.ts";
+import { RunExecutionServiceV2 } from "./RunExecutionService.ts";
 import { RuntimePolicyV2 } from "./RuntimePolicy.ts";
 import { importedMessageEvents } from "./importedHistory.ts";
 import * as BackgroundCompactionService from "./BackgroundCompactionService.ts";
@@ -3014,10 +3015,21 @@ it.effect(
                     Effect.gen(function* () {
                       assert.deepEqual(input.initialItems, [{ role: "user", text: "lime 443" }]);
                       assert.equal(input.nativeId, nativeId);
+                      yield* input.transcript("user", "orange panda");
+                      const task = yield* input.adopt("orange panda", true);
+                      assert.equal(task.providerThread.nativeThreadRef?.nativeId, nativeId);
+                      assert.equal(task.runOrdinal, 1);
+                      const saved = yield* store
+                        .getThreadRecords(threadId, ["turnItems", "runs"])
+                        .pipe(Effect.orDie);
+                      assert.equal(saved.runs[0]?.userMessageId, task.message.messageId);
+                      assert.deepEqual(
+                        saved.turnItems.map((i) => i.ordinal).toSorted((a, b) => a - b),
+                        [1, 1000001],
+                      );
+                      yield* input.transcript("assistant", "lime 443, orange panda");
                       yield* input.answer("answer");
                       yield* input.stop;
-                      input.transcript("user", "orange panda");
-                      input.transcript("assistant", "lime 443, orange panda");
                     }),
                 })),
               ),
@@ -3060,6 +3072,10 @@ it.effect(
         assert.equal(stats.interruptCount, 0);
         assert.deepEqual(stats.unloadedNativeThreadIds, []);
         const records = yield* store.getThreadRecords(threadId, ["turnItems"]);
+        assert.deepEqual(
+          records.turnItems.map((i) => i.ordinal).toSorted((a, b) => a - b),
+          [1, 1000001, 1000002],
+        );
         assert.deepEqual(liveVoiceHistory(records.turnItems), [
           { role: "user", text: "lime 443" },
           { role: "user", text: "orange panda" },
@@ -3069,6 +3085,15 @@ it.effect(
         Effect.provide(
           Layer.mergeAll(
             layerTest({ state, idleTimeoutMs: 1000 }),
+            Layer.succeed(RunExecutionServiceV2, {
+              forkBaseline: () => Effect.die("unexpected fork"),
+              startRootRun: (input) =>
+                Effect.sync(() => {
+                  assert.isTrue(input.alreadyStarted);
+                  assert.equal(input.run.id, input.attempt.runId);
+                  assert.equal(input.rootNode.checkpointScopeId, input.checkpointScope.id);
+                }),
+            }),
             Layer.succeed(RuntimePolicyV2, { resolve: () => Effect.succeed(runtimePolicy) }),
             BackgroundCompactionService.layer,
           ),

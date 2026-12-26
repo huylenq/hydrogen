@@ -6140,6 +6140,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
           }),
         );
 
+        const liveVoice = yield* makeCodexLiveVoice(client);
         yield* client.handleServerNotification("turn/started", (payload) =>
           Effect.gen(function* () {
             const context = (yield* Ref.get(activeTurns)).get(payload.turn.id);
@@ -6195,6 +6196,25 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
               continuedRuns.set(goalHold.context.providerTurnId, goalRun);
               continuedRuns.set(next.providerTurnId, goalRun);
               yield* Deferred.succeed(goalHold.next, next);
+              return;
+            }
+            // A V3 delegation is already running on this thread. Attach the normal tool,
+            // approval and terminal handlers before consuming any of its items.
+            const adoption = yield* Effect.exit(
+              liveVoice.adoptTurn(payload.threadId, payload.turn.id),
+            );
+            if (Exit.isFailure(adoption)) {
+              yield* client
+                .request("turn/interrupt", { threadId: payload.threadId, turnId: payload.turn.id })
+                .pipe(Effect.ignore, Effect.forkIn(scope));
+              return;
+            }
+            if (adoption.value) {
+              yield* registerRootTurn({
+                turnInput: adoption.value,
+                nativeTurnId: payload.turn.id,
+                startedAt: codexTimestamp(payload.turn.startedAt),
+              });
               return;
             }
             // Pause orphan goal turns so they cannot work without an owning run.
@@ -6681,6 +6701,8 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
             }
             const { context, settled } = resolved;
 
+            if (payload.item.type === "agentMessage")
+              liveVoice.recordReply(payload.threadId, payload.turnId, payload.item.text);
             // A non-streaming reply may carry its first text only on completion.
             if (
               !settled &&
@@ -9642,7 +9664,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
         });
 
         const runtime: ProviderAdapter.ProviderAdapterSessionRuntime = {
-          liveVoice: yield* makeCodexLiveVoice(client),
+          liveVoice,
           instanceId: adapterOptions.instanceId,
           driver: CODEX_PROVIDER,
           providerSessionId: input.providerSessionId,

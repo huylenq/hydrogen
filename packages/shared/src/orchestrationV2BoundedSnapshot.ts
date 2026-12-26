@@ -1,8 +1,10 @@
 import type {
   OrchestrationV2ProjectedTurnItem,
+  OrchestrationV2TurnItem,
   OrchestrationV2ThreadProjection,
 } from "@t3tools/contracts";
 
+import * as DateTime from "effect/DateTime";
 import { restoreSnapshotBodies } from "./orchestrationV2DedupedBodies.ts";
 
 function isLocalTimelineRow(
@@ -42,9 +44,43 @@ export function boundedSnapshotProjection(snapshot: {
   readonly projection: OrchestrationV2ThreadProjection;
   readonly turnItemsOmitLocalVisible?: true | undefined;
 }): OrchestrationV2ThreadProjection {
-  return restoreSnapshotBodies(
+  const projection = restoreSnapshotBodies(
     snapshot.turnItemsOmitLocalVisible === true
       ? restoreLocalVisibleTurnItems(snapshot.projection)
       : snapshot.projection,
   );
+  const rows = projection.visibleTurnItems;
+  const ordered = orderLegacyVoice(rows, (row) => row.item);
+  return ordered === rows
+    ? projection
+    : {
+        ...projection,
+        visibleTurnItems: ordered.map((row, i) => ({ ...row, position: rows[i]!.position })),
+      };
+}
+
+// Early Live Voice builds allocated transcripts in the pre-run import range. Reinsert
+// just those rows by time on read, preserving stored cursors and all other relative order.
+export function orderLegacyVoice<T>(
+  rows: readonly T[],
+  itemOf: (row: T) => OrchestrationV2TurnItem,
+): readonly T[] {
+  const legacy = (row: T) => {
+    const item = itemOf(row);
+    return (
+      item.ordinal < 1_000_000 && item.runId === null && item.id.startsWith("live-voice:turn-item:")
+    );
+  };
+  if (!rows.some(legacy)) return rows;
+  const pending = rows.filter(legacy);
+  const ordered: T[] = [];
+  const time = (row: T) => DateTime.toEpochMillis(itemOf(row).startedAt ?? itemOf(row).updatedAt);
+  let index = 0;
+  for (const row of rows) {
+    if (legacy(row)) continue;
+    while (index < pending.length && time(pending[index]!) < time(row))
+      ordered.push(pending[index++]!);
+    ordered.push(row);
+  }
+  return ordered.concat(pending.slice(index));
 }

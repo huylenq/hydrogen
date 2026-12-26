@@ -320,7 +320,7 @@ function checkpointIdForScopeOrdinal(
   });
 }
 
-const makeRootRunScope = Effect.fn("CheckpointService.makeRootRunScope")(function* (input: {
+export const makeRootRunScope = Effect.fn("CheckpointService.makeRootRunScope")(function* (input: {
   readonly idAllocator: IdAllocator.IdAllocatorV2["Service"];
   readonly threadId: ThreadId;
   readonly runId: RunId;

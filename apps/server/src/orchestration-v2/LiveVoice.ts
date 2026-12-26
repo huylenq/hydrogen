@@ -1,5 +1,11 @@
 import {
+  CommandId,
   LiveVoiceError,
+  type OrchestrationV2Run,
+  type OrchestrationV2RunAttempt,
+  type OrchestrationV2ExecutionNode,
+  type OrchestrationV2DomainEvent,
+  type MessageId,
   LiveVoiceTarget,
   type LiveVoiceInput,
   type LiveVoiceEvent,
@@ -7,6 +13,8 @@ import {
   type ThreadId,
 } from "@t3tools/contracts";
 import { estimateTextTokens } from "@t3tools/provider-core/server/handoffBudget";
+import { IdAllocatorV2 } from "@t3tools/provider-core/server/IdAllocator";
+import { orderLegacyVoice } from "@t3tools/shared/orchestrationV2BoundedSnapshot";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
@@ -15,9 +23,11 @@ import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import { BackgroundCompactions } from "./BackgroundCompactionService.ts";
 import { EventSinkV2 } from "./EventSink.ts";
-import { importedMessageEvents, type ImportedHistoryMessage } from "./importedHistory.ts";
+import { importedMessageEvents } from "./importedHistory.ts";
 import { ProjectionStoreV2 } from "./ProjectionStore.ts";
 import { ProviderSessionManagerV2 } from "./ProviderSessionManager.ts";
+import { makeRootRunScope } from "./CheckpointService.ts";
+import { RunExecutionServiceV2 } from "./RunExecutionService.ts";
 import { RuntimePolicyV2 } from "./RuntimePolicy.ts";
 import { ThreadCommandExecutor } from "./ThreadCommandExecutor.ts";
 
@@ -26,7 +36,10 @@ import { ThreadCommandExecutor } from "./ThreadCommandExecutor.ts";
 export function liveVoiceHistory(items: ReadonlyArray<OrchestrationV2TurnItem>) {
   const history: Array<{ role: "user" | "assistant"; text: string }> = [];
   let tokens = 7680;
-  for (const item of items.toSorted((a, b) => b.ordinal - a.ordinal)) {
+  for (const item of orderLegacyVoice(
+    items.toSorted((a, b) => a.ordinal - b.ordinal),
+    (item) => item,
+  ).toReversed()) {
     if (
       item.status !== "completed" ||
       (item.type !== "user_message" && item.type !== "assistant_message")
@@ -40,7 +53,7 @@ export function liveVoiceHistory(items: ReadonlyArray<OrchestrationV2TurnItem>) 
     const text = item.text.trim();
     if (!text) continue;
     tokens -= estimateTextTokens(text);
-    if (tokens < 0 || history.length >= 128) break;
+    if (tokens < 0 || history.length >= 127) break;
     history.push({ role: item.type === "user_message" ? "user" : "assistant", text });
   }
   return history.reverse();
@@ -50,6 +63,8 @@ const error = (message: string) => new LiveVoiceError({ message });
 const isVoiceError = Schema.is(LiveVoiceError);
 const sameCall = Schema.toEquivalence(LiveVoiceTarget);
 export const makeLiveVoice = Effect.gen(function* () {
+  const execution = yield* RunExecutionServiceV2;
+  const ids = yield* IdAllocatorV2;
   const store = yield* ProjectionStoreV2;
   const sink = yield* EventSinkV2;
   const lock = yield* ThreadCommandExecutor;
@@ -144,37 +159,244 @@ export const makeLiveVoice = Effect.gen(function* () {
         )
           return yield* error("The original Codex thread is unavailable or busy.");
         if (yield* Deferred.isDone(signal)) return;
-        const messages: ImportedHistoryMessage[] = [];
-        const save = Effect.gen(function* () {
-          if (!messages.length) return;
-          const ordinal = yield* store.getNextTurnItemOrdinal(threadId);
-          yield* sink.write({
-            events: messages.flatMap((message, index) =>
-              importedMessageEvents({
-                prefix: "live-voice",
-                threadId,
-                index: ordinal + index - 1,
-                message,
-              }),
-            ),
+        // V3 can answer directly or delegate. Either way the transcript is display-only.
+        // Native history (including the tail flush) supplies context on the next typed turn.
+        let lastUser: { messageId: MessageId; itemId: OrchestrationV2TurnItem["id"] } | undefined;
+        const transcript = Effect.fnUntraced(function* (role: "user" | "assistant", text: string) {
+          const events = importedMessageEvents({
+            prefix: "live-voice",
+            threadId,
+            index: (yield* store.getNextTurnItemOrdinal(threadId)) - 1,
+            message: { role, text, createdAt: DateTime.formatIso(yield* DateTime.now) },
           });
+          yield* sink.write({ events });
+          for (const event of events) {
+            if (event.type === "turn-item.updated" && event.payload.type === "user_message")
+              lastUser = { messageId: event.payload.messageId, itemId: event.payload.id };
+          }
         });
-        // The native tail flush supplies model context. Project text for display only,
-        // never dispatch another user turn or send the transcript as a prompt.
-        const result = yield* Effect.exit(
-          voice({
-            ...input,
-            initialItems,
-            answer,
-            stop: Deferred.await(signal),
-            transcript: (role, text) =>
-              messages.push({ role, text, createdAt: DateTime.formatIso(DateTime.nowUnsafe()) }),
-          }),
-        ).pipe(Effect.onInterrupt(() => save.pipe(Effect.ignore)));
-        yield* save.pipe(
-          Effect.mapError(() => error("Could not save the voice transcript in Hydrogen.")),
-        );
-        return yield* result;
+        // Codex already owns this turn. Record a running root, with no turn/start outbox entry.
+        const adopt = Effect.fn("LiveVoice.adopt")(function* (text: string, reuse: boolean) {
+          const { runs, providerTurns, providerThreads } = yield* store.getThreadRecords(threadId, [
+            "runs",
+            "providerTurns",
+            "providerThreads",
+          ]);
+          const owner = providerThreads.find((t) => t.id === providerThread.id);
+          if (!owner || owner.nativeThreadRef?.nativeId !== nativeId)
+            return yield* error("Voice thread changed.");
+          const now = yield* DateTime.now;
+          const ordinal = runs.reduce((max, r) => Math.max(max, r.ordinal), 0) + 1;
+          const runId = ids.derive.run({ threadId, ordinal });
+          const rootNodeId = ids.derive.rootNode({ runId });
+          const attemptId = ids.derive.runAttempt({ runId, attemptOrdinal: 1 });
+          const providerThreadId = owner.id;
+          const providerInstanceId = modelSelection.instanceId;
+          const messageId =
+            reuse && lastUser
+              ? lastUser.messageId
+              : yield* ids.allocate.message({ threadId, ordinal });
+          const itemId =
+            reuse && lastUser ? lastUser.itemId : ids.derive.userTurnItem({ messageId });
+          lastUser = undefined;
+          const running = {
+            ...owner,
+            status: "active" as const,
+            firstRunOrdinal: owner.firstRunOrdinal ?? ordinal,
+            lastRunOrdinal: ordinal,
+            updatedAt: now,
+          };
+          const envelope = {
+            threadId,
+            runId,
+            nodeId: rootNodeId,
+            providerInstanceId,
+            occurredAt: now,
+          };
+          const eventId = ids.allocate.event({ threadId });
+          const shared = {
+            providerThreadId,
+            rootNodeId,
+            status: "running" as const,
+            startedAt: now,
+            completedAt: null,
+          };
+          const prompt = {
+            threadId,
+            runId,
+            nodeId: rootNodeId,
+            createdBy: "user" as const,
+            creationSource: "server" as const,
+            text,
+            attachments: [],
+            updatedAt: now,
+          };
+          const cwd = runtimePolicy.cwd ?? thread.worktreePath;
+          if (!cwd) return yield* error("This voice task has no working directory.");
+          const checkpointScope = yield* makeRootRunScope({
+            idAllocator: ids,
+            threadId,
+            runId,
+            rootNodeId,
+            providerThreadId,
+            cwd,
+            createdAt: now,
+          });
+          const run: OrchestrationV2Run = {
+            ...shared,
+            id: runId,
+            threadId,
+            ordinal,
+            providerInstanceId,
+            modelSelection,
+            userMessageId: messageId,
+            activeAttemptId: attemptId,
+            queuePosition: null,
+            requestedAt: now,
+            checkpointId: null,
+            contextHandoffId: null,
+          };
+          const attempt: OrchestrationV2RunAttempt = {
+            ...shared,
+            id: attemptId,
+            runId,
+            attemptOrdinal: 1,
+            providerInstanceId,
+            providerTurnId: null,
+            reason: "initial",
+            nativeThreadId: nativeId,
+            startedModes: {
+              runtimeMode: thread.runtimeMode,
+              interactionMode: thread.interactionMode,
+            },
+          };
+          const rootNode: OrchestrationV2ExecutionNode = {
+            ...shared,
+            id: rootNodeId,
+            threadId,
+            runId,
+            parentNodeId: null,
+            kind: "root_turn",
+            countsForRun: true,
+            providerTurnId: null,
+            nativeItemRef: null,
+            runtimeRequestId: null,
+            checkpointScopeId: checkpointScope.id,
+          };
+          const events: OrchestrationV2DomainEvent[] = [
+            {
+              ...envelope,
+              id: yield* eventId,
+              type: "run.created",
+              payload: run,
+            },
+            {
+              ...envelope,
+              id: yield* eventId,
+              type: "run-attempt.created",
+              payload: attempt,
+            },
+            {
+              ...envelope,
+              id: yield* eventId,
+              type: "node.updated",
+              payload: rootNode,
+            },
+            {
+              ...envelope,
+              id: yield* eventId,
+              type: "checkpoint-scope.created",
+              payload: checkpointScope,
+            },
+            {
+              ...envelope,
+              id: yield* eventId,
+              type: "provider-thread.updated",
+              driver: owner.driver,
+              payload: running,
+            },
+            {
+              ...envelope,
+              id: yield* eventId,
+              type: "message.updated",
+              payload: { ...prompt, id: messageId, role: "user", streaming: false, createdAt: now },
+            },
+            {
+              ...envelope,
+              id: yield* eventId,
+              type: "turn-item.updated",
+              payload: {
+                ...prompt,
+                id: itemId,
+                type: "user_message",
+                messageId,
+                providerThreadId,
+                providerTurnId: null,
+                nativeItemRef: null,
+                parentItemId: null,
+                ordinal: yield* store.getNextTurnItemOrdinal(threadId),
+                status: "completed",
+                title: null,
+                startedAt: now,
+                completedAt: now,
+                inputIntent: "turn_start",
+              },
+            },
+          ];
+          yield* sink.write({ events });
+          const turn = {
+            threadId,
+            appThread: thread,
+            runId,
+            runOrdinal: ordinal,
+            rootNodeId,
+            attemptId,
+            providerThread: running,
+            modelSelection,
+            runtimePolicy,
+            providerTurnOrdinal:
+              providerTurns.reduce(
+                (max, t) =>
+                  t.providerThreadId === providerThreadId ? Math.max(max, t.ordinal) : max,
+                0,
+              ) + 1,
+            message: {
+              messageId,
+              text,
+              attachments: [],
+              createdBy: "user" as const,
+              creationSource: "server" as const,
+            },
+          };
+          // Install the same subscriber as a typed turn before Codex emits the first item.
+          yield* execution.startRootRun({
+            ...turn,
+            commandId: CommandId.make(`command:live-voice:${runId}`),
+            run,
+            attempt,
+            rootNode,
+            checkpointScope,
+            providerSessionId,
+            session,
+            alreadyStarted: true,
+            nativeThreadHasTurns: true,
+          });
+          return turn;
+        });
+        return yield* voice({
+          ...input,
+          initialItems,
+          answer,
+          stop: Deferred.await(signal),
+          transcript: (role, text) =>
+            transcript(role, text).pipe(
+              Effect.mapError(() => error("Could not save the voice transcript in Hydrogen.")),
+            ),
+          adopt: (text, reuse) =>
+            adopt(text, reuse).pipe(
+              Effect.mapError(() => error("Could not attach the voice task to this thread.")),
+            ),
+        });
       }),
     );
   });

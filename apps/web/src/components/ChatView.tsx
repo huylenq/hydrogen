@@ -3425,13 +3425,13 @@ export default function ChatView(props: ChatViewProps) {
     threadId,
     key: routeThreadKey,
     focus: focusComposerStable,
+    busy: isSendBusy,
     nativeId:
       !embedded &&
       !poppedOut &&
       !backgroundThread &&
       canOperateThread &&
       isServerThread &&
-      !isSendBusy &&
       activeProviderThread?.nativeThreadRef?.driver === "codex" &&
       activeProviderThread.nativeThreadRef.strength === "strong"
         ? activeProviderThread.nativeThreadRef.nativeId
