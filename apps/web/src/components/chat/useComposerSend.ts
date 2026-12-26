@@ -1,4 +1,5 @@
 import * as Equal from "effect/Equal";
+import { useLiveVoiceState } from "../../speech/liveVoiceState";
 import { useHuyActionLifecycle } from "../../customizations/huy/useHuyActionLifecycle";
 import { type M, useMessages, msg } from "gt-react";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
@@ -482,6 +483,7 @@ export function useComposerSend(input: ComposerSendInput) {
     },
   ) => {
     e?.preventDefault();
+    if (routeThreadKey && useLiveVoiceState.getState().owner === routeThreadKey) return;
     // What the user pressed send on; uploads below can take a while, and a redirect must not
     // decline approvals for a draft that changed meanwhile.
     let promptAtSend = detachedOverride ? detachedOverride.prompt : promptRef.current;

@@ -4,6 +4,8 @@ import * as NodeCrypto from "node:crypto";
 import type { OrchestrationV2HistoricalMessage } from "@t3tools/contracts";
 import {
   type AgentFeedbackMode,
+  type LiveVoiceError,
+  type LiveVoiceInput,
   ChatAttachment,
   CheckpointId,
   MessageId,
@@ -1033,6 +1035,15 @@ export interface ProviderAdapterSessionRuntime {
     /** A delayed Stop must not interrupt a task resumed after this request. */
     readonly requestedAt?: NonNullable<OrchestrationV2Subagent["startedAt"]>;
   }) => Effect.Effect<void | ProviderAdapterSubagentOutcome, ProviderAdapterError>;
+  /** The client owns WebRTC media. The provider owns conversation history and signaling. */
+  readonly liveVoice?: (
+    input: LiveVoiceInput & {
+      readonly initialItems: ReadonlyArray<{ role: "user" | "assistant"; text: string }>;
+      readonly stop: Effect.Effect<void>;
+      readonly answer: (sdp: string) => Effect.Effect<void>;
+      readonly transcript: (role: "user" | "assistant", text: string) => void;
+    },
+  ) => Effect.Effect<void, LiveVoiceError>;
   readonly unloadThread?: (input: {
     readonly providerThread: OrchestrationV2ProviderThread;
     /** Wait for native unload before another runtime takes over this thread. */

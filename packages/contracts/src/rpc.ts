@@ -590,6 +590,8 @@ export const WS_METHODS = {
   providerAuthComplete: "provider.auth.complete",
   chatGptReconnectProfile: "provider.chatgpt.reconnect-profile",
   chatGptImportProfile: "provider.chatgpt.import-profile",
+  liveVoice: "provider.liveVoice",
+  stopLiveVoice: "provider.stopLiveVoice",
   chatGptHandoffSubscribe: "provider.chatgpt.handoff.subscribe",
   providerAuthRespond: "provider.auth.respond",
   providerAuthCancel: "provider.auth.cancel",
@@ -944,6 +946,36 @@ const WsChatGptImportProfileRpc = Rpc.make(WS_METHODS.chatGptImportProfile, {
   payload: ChatGptImportProfileInput,
   success: ProviderAuthState,
   error: ProviderSetupRpcError,
+});
+export const LiveVoiceTarget = Schema.Struct({
+  threadId: ThreadId,
+  nativeId: Schema.String.check(Schema.isUUID()),
+  callId: Schema.String.check(Schema.isUUID()),
+});
+export type LiveVoiceTarget = typeof LiveVoiceTarget.Type;
+export const LiveVoiceInput = Schema.Struct({
+  ...LiveVoiceTarget.fields,
+  offer: Schema.String.check(Schema.isMaxLength(65536)),
+});
+export type LiveVoiceInput = typeof LiveVoiceInput.Type;
+export const LiveVoiceEvent = Schema.Union([
+  Schema.Struct({ type: Schema.Literal("answer"), sdp: Schema.String }),
+  Schema.Struct({ type: Schema.Literal("ended") }),
+]);
+export type LiveVoiceEvent = typeof LiveVoiceEvent.Type;
+export class LiveVoiceError extends Schema.TaggedError<LiveVoiceError>()("LiveVoiceError", {
+  message: Schema.String,
+}) {}
+const WsLiveVoiceRpc = Rpc.make(WS_METHODS.liveVoice, {
+  payload: LiveVoiceInput,
+  success: LiveVoiceEvent,
+  error: Schema.Union([LiveVoiceError, EnvironmentAuthorizationError]),
+  stream: true,
+});
+const WsStopLiveVoiceRpc = Rpc.make(WS_METHODS.stopLiveVoice, {
+  payload: LiveVoiceTarget,
+  success: Schema.Void,
+  error: Schema.Union([LiveVoiceError, EnvironmentAuthorizationError]),
 });
 const WsChatGptHandoffSubscribeRpc = Rpc.make(WS_METHODS.chatGptHandoffSubscribe, {
   payload: ChatGptHandoffInput,
@@ -2807,6 +2839,8 @@ export const WsRpcGroup = RpcGroup.make(
   WsProviderAuthCompleteRpc,
   WsChatGptReconnectProfileRpc,
   WsChatGptImportProfileRpc,
+  WsLiveVoiceRpc,
+  WsStopLiveVoiceRpc,
   WsChatGptHandoffSubscribeRpc,
   WsProviderAuthRespondRpc,
   WsProviderAuthCancelRpc,

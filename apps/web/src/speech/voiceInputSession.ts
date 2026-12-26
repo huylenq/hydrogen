@@ -23,6 +23,7 @@ import type {
 } from "@t3tools/contracts";
 import { DEFAULT_CLIENT_SETTINGS, EnvironmentInternalError } from "@t3tools/contracts";
 import { resolveSpeechVocabulary } from "@t3tools/shared/speech";
+import { useLiveVoiceState } from "./liveVoiceState";
 import * as Schema from "effect/Schema";
 import { useEffect, useSyncExternalStore } from "react";
 
@@ -366,7 +367,7 @@ export class VoiceInputSession {
     target: VoiceInputTarget,
     onSpeechStatus?: (status: EnvironmentSpeechStatus) => void,
   ): Promise<void> {
-    if (this.disposed) return Promise.resolve();
+    if (this.disposed || useLiveVoiceState.getState().owner) return Promise.resolve();
     const busyElsewhere =
       voiceInputBlocksSubmission(this.controller.currentState) &&
       this.target?.ownerKey !== target.ownerKey;

@@ -1,3 +1,4 @@
+import { makeLiveVoice } from "./LiveVoice.ts";
 import { graphemeSegmenter } from "../utils/graphemePrefix.ts";
 
 import type {
@@ -499,6 +500,7 @@ export interface OrchestratorV2DispatchResult {
 }
 
 export interface OrchestratorV2Shape {
+  readonly voice: Effect.Success<typeof makeLiveVoice>;
   readonly resumeQueuedRuns: Effect.Effect<number, OrchestratorV2Error>;
   readonly recoverDelegatedTasks: Effect.Effect<void>;
   readonly recoverDelegatedTask: (
@@ -1954,6 +1956,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       .resolve({ thread, modelSelection, includeWorkspace: false })
       .pipe(Effect.map((policy) => policy.cwd));
   const threadForkService = yield* ThreadForkServiceV2;
+  const voice = yield* makeLiveVoice;
   const threadDispatch = yield* ThreadCommandExecutor.ThreadCommandExecutor;
   // Usage snapshots repeat the running turn. Once the queue is empty, only parking
   // another steer under the thread lock can give this attempt something to deliver.
@@ -18287,6 +18290,27 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           readonly reason: string;
         }
       | undefined;
+    if (
+      cascadeIds.some(voice.held) ||
+      (voice.held(commandThreadId(command)) &&
+        ![
+          "thread.visit",
+          "thread.mark-unread",
+          "thread.pin",
+          "thread.unpin",
+          "thread.tag.set",
+          "runtime-request.respond",
+        ].includes(command.type)) ||
+      ("sourceThreadId" in command &&
+        command.sourceThreadId !== undefined &&
+        voice.held(command.sourceThreadId))
+    ) {
+      return yield* new OrchestratorCommandRejectedError({
+        commandId: command.commandId,
+        commandType: command.type,
+        cause: "End Live Voice before changing this thread.",
+      });
+    }
     let updateDelegatedCompletionOnlyRunId: RunId | undefined;
     switch (command.type) {
       case "thread.create": {
@@ -20184,6 +20208,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     );
 
   return OrchestratorV2.of({
+    voice,
     resumeQueuedRuns,
     recoverDelegatedTasks,
     recoverDelegatedTask,

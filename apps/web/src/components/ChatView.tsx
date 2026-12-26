@@ -1,5 +1,6 @@
 import type { ComposerDispatchMode } from "@t3tools/client-runtime/state/composer-dispatch";
 import type { ComposerSubmissionIntent } from "../composer-logic";
+import { useLiveVoice } from "../customizations/huy/LiveVoice";
 import { useHuyChatIntegration } from "../customizations/huy/useHuyChatIntegration";
 import { useNarrowWorkspace } from "../customizations/huy/useHuyWorkspaceGeometry";
 import { HuyChatHeader } from "../customizations/huy/HuyFlowHeader";
@@ -3419,6 +3420,23 @@ export default function ChatView(props: ChatViewProps) {
     if (activeRightPanelSurface) closeRightPanelSurface(activeRightPanelSurface);
   });
 
+  const voice = useLiveVoice({
+    environmentId,
+    threadId,
+    key: routeThreadKey,
+    focus: focusComposerStable,
+    nativeId:
+      !embedded &&
+      !poppedOut &&
+      !backgroundThread &&
+      canOperateThread &&
+      isServerThread &&
+      !isSendBusy &&
+      activeProviderThread?.nativeThreadRef?.driver === "codex" &&
+      activeProviderThread.nativeThreadRef.strength === "strong"
+        ? activeProviderThread.nativeThreadRef.nativeId
+        : null,
+  });
   const findStepRef = useHydrogenChatShortcuts({
     commit: () =>
       !embedded &&
@@ -3449,6 +3467,10 @@ export default function ChatView(props: ChatViewProps) {
       ...terminalShortcuts,
       ...rightPanelShortcuts,
       ...threadLifecycleShortcuts,
+      "chat.liveVoice": ({ event }) => {
+        if (!voice.toggle) return false;
+        if (!event.repeat) voice.toggle();
+      },
       "rightPanel.close": ({ event }) => {
         if (!activeRightPanelSurface) return false;
         if (!event.repeat) closeActiveRightPanelSurfaceStable();
@@ -4188,10 +4210,13 @@ export default function ChatView(props: ChatViewProps) {
     "rightPanel.toggleMaximized",
   );
   const panelToggleControls = (
-    <PanelLayoutControls
-      {...panelToggleControlProps}
-      showThreadPanelControl={!inlineRightPanelOwnsTitleBar}
-    />
+    <>
+      {voice.button}
+      <PanelLayoutControls
+        {...panelToggleControlProps}
+        showThreadPanelControl={!inlineRightPanelOwnsTitleBar}
+      />
+    </>
   );
   const threadPanelHeaderControl = <ThreadPanelHeaderControl {...panelToggleControlProps} />;
   const panelLayoutControls = (
@@ -4608,23 +4633,25 @@ export default function ChatView(props: ChatViewProps) {
                                 canResume={canResume && missingWorkspace === null}
                                 isRevertingCheckpoint={isRevertingCheckpoint}
                                 sendDisabledReason={
-                                  !canOperateThread
-                                    ? gt`This connection cannot change threads.`
-                                    : ((missingWorkspace && !queuedRunEdit.isEditing
-                                        ? gt`Workspace folder missing`
-                                        : null) ??
-                                      threadHandoffSendBlockReason(activeThreadShell, messages) ??
-                                      (isEnvironmentChanging
-                                        ? gt`Preparing machine`
-                                        : isRevertingCheckpoint
-                                          ? gt`Rewinding conversation`
-                                          : feedbackUploading
-                                            ? gt`Sending feedback`
-                                            : threadDetailLoading
-                                              ? gt`Messages loading`
-                                              : worktreeSetupBlocksSend
-                                                ? gt`Preparing worktree`
-                                                : projectCloneSendBlockReason))
+                                  voice.active
+                                    ? gt`End Live Voice to send a message.`
+                                    : !canOperateThread
+                                      ? gt`This connection cannot change threads.`
+                                      : ((missingWorkspace && !queuedRunEdit.isEditing
+                                          ? gt`Workspace folder missing`
+                                          : null) ??
+                                        threadHandoffSendBlockReason(activeThreadShell, messages) ??
+                                        (isEnvironmentChanging
+                                          ? gt`Preparing machine`
+                                          : isRevertingCheckpoint
+                                            ? gt`Rewinding conversation`
+                                            : feedbackUploading
+                                              ? gt`Sending feedback`
+                                              : threadDetailLoading
+                                                ? gt`Messages loading`
+                                                : worktreeSetupBlocksSend
+                                                  ? gt`Preparing worktree`
+                                                  : projectCloneSendBlockReason))
                                 }
                                 isPreparingWorktree={isPreparingWorktree && !sendQueuesBehindSetup}
                                 scrollToEndShown={showScrollToBottom && !isThreadFindActive}

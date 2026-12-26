@@ -109,6 +109,7 @@ import {
   ProjectWriteFileError,
   ProjectMutationError,
   ProviderUploadFeedbackError,
+  LiveVoiceError,
   ProviderSetupError,
   RelayClientInstallFailedError,
   type RelayClientInstallProgressEvent,
@@ -4243,6 +4244,18 @@ const layerWsRpc = (
             providerAuth.complete(input, currentSessionId),
           [WS_METHODS.chatGptReconnectProfile]: (input) => providerAuth.reconnectProfile(input),
           [WS_METHODS.chatGptImportProfile]: (input) => providerAuth.importProfile(input),
+          [WS_METHODS.liveVoice]: (input) =>
+            currentSession.subject === "desktop-bootstrap"
+              ? orchestrationEngine.voice.start(input)
+              : Stream.fail(
+                  new LiveVoiceError({ message: "Live Voice needs the local desktop connection." }),
+                ),
+          [WS_METHODS.stopLiveVoice]: (input) =>
+            currentSession.subject === "desktop-bootstrap"
+              ? orchestrationEngine.voice.stop(input)
+              : Effect.fail(
+                  new LiveVoiceError({ message: "Live Voice needs the local desktop connection." }),
+                ),
           [WS_METHODS.chatGptHandoffSubscribe]: (input) =>
             subscribeChatGptHandoff(input, currentSessionId),
           [WS_METHODS.providerAuthCancel]: (input) => providerAuth.cancel(input, currentSessionId),

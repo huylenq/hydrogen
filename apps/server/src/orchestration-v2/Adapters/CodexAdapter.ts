@@ -110,6 +110,7 @@ import type {
   ResolvedMcpServer,
   RuntimeMode,
 } from "@t3tools/contracts";
+import { makeCodexLiveVoice } from "./CodexLiveVoice.ts";
 import * as CodexClient from "effect-codex-app-server/client";
 import * as CodexErrors from "effect-codex-app-server/errors";
 import * as CodexSchema from "effect-codex-app-server/schema";
@@ -2112,6 +2113,18 @@ export function makeCodexAppServerProtocolLogger(input: {
 
   const routeThread = makeCodexProtocolThreadRouter();
   return (event) => {
+    // Realtime signaling contains SDP, transcript text and potentially audio. Skip raw and decoded envelopes.
+    const payload = event.payload;
+    if (
+      typeof payload === "string"
+        ? payload.includes("thread/realtime/")
+        : payload !== null &&
+          typeof payload === "object" &&
+          "method" in payload &&
+          typeof payload.method === "string" &&
+          payload.method.startsWith("thread/realtime/")
+    )
+      return Effect.void;
     if (!shouldPersistProviderEvent("native", event)) return Effect.void;
     const threadId = event.stage === "decoded" ? routeThread(event.direction, event.payload) : null;
     return nativeEventLogger
@@ -9629,6 +9642,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
         });
 
         const runtime: ProviderAdapter.ProviderAdapterSessionRuntime = {
+          liveVoice: yield* makeCodexLiveVoice(client),
           instanceId: adapterOptions.instanceId,
           driver: CODEX_PROVIDER,
           providerSessionId: input.providerSessionId,

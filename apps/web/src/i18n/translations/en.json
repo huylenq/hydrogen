@@ -1,4 +1,13 @@
 {
+  "020c69faa2c6c16b": "Live Voice",
+  "21f675d314d40240": "End Live Voice",
+  "5e508c41fb80b824": "Ending voice…",
+  "4030ed1cc9400fcb": "End Live Voice to send a message.",
+  "085b98d50698c971": "Live Voice with ChatGPT uses your microphone and recent conversation.",
+  "406684cb39826adc": "Live Voice could not start. Check microphone access and try again.",
+  "097e585f191141b4": "Codex did not confirm voice shutdown. Check the thread before continuing.",
+  "b1485adb4ff6f91e": "Live Voice could not play audio.",
+  "5972b495c2a359d3": "Live Voice disconnected. Check the connection and try again.",
   "a412efdadf33bfca": "This model accepts audio. You can turn on raw audio in Voice settings.",
   "86e2b95d33827ca8": "Voice settings",
   "fb3692e31c480e22": "Record audio",

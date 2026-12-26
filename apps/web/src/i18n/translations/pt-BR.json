@@ -1,4 +1,13 @@
 {
+  "020c69faa2c6c16b": "Voz ao vivo",
+  "21f675d314d40240": "Encerrar voz ao vivo",
+  "5e508c41fb80b824": "Encerrando voz…",
+  "4030ed1cc9400fcb": "Encerre a voz ao vivo para enviar uma mensagem.",
+  "085b98d50698c971": "A voz ao vivo com o ChatGPT usa seu microfone e a conversa recente.",
+  "406684cb39826adc": "Não foi possível iniciar a voz ao vivo. Confira o acesso ao microfone e tente novamente.",
+  "097e585f191141b4": "O Codex não confirmou o encerramento da voz. Confira a conversa antes de continuar.",
+  "b1485adb4ff6f91e": "Não foi possível reproduzir o áudio da voz ao vivo.",
+  "5972b495c2a359d3": "Voz ao vivo desconectada. Confira a conexão e tente novamente.",
   "a412efdadf33bfca": "Este modelo aceita áudio. Você pode ativar o áudio original nas configurações de voz.",
   "86e2b95d33827ca8": "Configurações de voz",
   "fb3692e31c480e22": "Gravar áudio",

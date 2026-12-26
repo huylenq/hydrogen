@@ -1,3 +1,7 @@
+import { makeLiveVoice, liveVoiceHistory } from "./LiveVoice.ts";
+import { RuntimePolicyV2 } from "./RuntimePolicy.ts";
+import { importedMessageEvents } from "./importedHistory.ts";
+import * as BackgroundCompactionService from "./BackgroundCompactionService.ts";
 import * as NetAddress from "effect/net/NetAddress";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
@@ -2946,5 +2950,129 @@ it.effect(
         assert.equal(yield* archivesOfChild, 1);
         assert.equal(yield* archivesOfChild, 0);
       }).pipe(Effect.provide(layerTest({ state, idleTimeoutMs: 1000, unloads })), Effect.scoped);
+    }),
+);
+
+it.effect(
+  "Live Voice pins one loaded thread, rejects stale calls and appends both speakers before typing resumes",
+  () =>
+    Effect.gen(function* () {
+      const state = yield* Ref.make(emptyState);
+      yield* Effect.gen(function* () {
+        const idAllocator = yield* IdAllocator.IdAllocatorV2;
+        const sink = yield* EventSink.EventSinkV2;
+        const store = yield* ProjectionStore.ProjectionStoreV2;
+        const sessions = yield* ProviderSessionManager.ProviderSessionManagerV2;
+        const now = yield* DateTime.now;
+        const threadId = ThreadId.make("live-voice");
+        const providerSessionId = idAllocator.derive.providerSession({
+          providerInstanceId: modelSelection.instanceId,
+        });
+        const nativeId = "01a2b130-3a20-70a2-aee9-2b30fecb3436";
+        const target = { threadId, nativeId, callId: "ac1e142e-9b49-4204-a37e-35f297b47e13" };
+        const providerThread = makeProviderThread({
+          idAllocator,
+          threadId,
+          providerSessionId,
+          now,
+          nativeThreadId: nativeId,
+        });
+        yield* sink.write({
+          events: [
+            yield* makeThreadCreatedEvent({ idAllocator, threadId, now }),
+            {
+              id: yield* idAllocator.allocate.event({ threadId }),
+              type: "provider-thread.updated",
+              threadId,
+              driver: CODEX_DRIVER,
+              occurredAt: now,
+              payload: providerThread,
+            },
+            ...importedMessageEvents({
+              prefix: "sample",
+              threadId,
+              index: 0,
+              message: { role: "user", text: "lime 443", createdAt: DateTime.formatIso(now) },
+            }),
+          ],
+        });
+        const runtime = yield* sessions.open({
+          threadId,
+          providerSessionId,
+          modelSelection,
+          runtimePolicy,
+        });
+        yield* runtime.resumeThread({ threadId, providerThread, modelSelection, runtimePolicy });
+        const voice = yield* makeLiveVoice.pipe(
+          Effect.provideService(ProviderSessionManager.ProviderSessionManagerV2, {
+            ...sessions,
+            open: (params) =>
+              sessions.open(params).pipe(
+                Effect.map((session) => ({
+                  ...session,
+                  liveVoice: (input) =>
+                    Effect.gen(function* () {
+                      assert.deepEqual(input.initialItems, [{ role: "user", text: "lime 443" }]);
+                      assert.equal(input.nativeId, nativeId);
+                      yield* input.answer("answer");
+                      yield* input.stop;
+                      input.transcript("user", "orange panda");
+                      input.transcript("assistant", "lime 443, orange panda");
+                    }),
+                })),
+              ),
+          }),
+        );
+        const ready = yield* Deferred.make<void>();
+        const wrong = voice.start({
+          ...target,
+          nativeId: "01a2b130-3a20-70a2-aee9-2b30fecb3437",
+          offer: "offer",
+        });
+        assert.isTrue(Exit.isFailure(yield* Effect.exit(Stream.runDrain(wrong))));
+        assert.isFalse(voice.held(threadId));
+        const stream = voice.start({ ...target, offer: "offer" });
+        const fiber = yield* stream.pipe(
+          Stream.tap((event) =>
+            event.type === "answer" ? Deferred.succeed(ready, undefined) : Effect.void,
+          ),
+          Stream.runCollect,
+          Effect.forkChild,
+        );
+        yield* Deferred.await(ready);
+        assert.isTrue(voice.held(threadId));
+        assert.isFalse(voice.held(ThreadId.make("other")));
+        assert.isTrue(Exit.isFailure(yield* Effect.exit(Stream.runDrain(stream))));
+        assert.isTrue(
+          Exit.isFailure(yield* Effect.exit(voice.stop({ ...target, callId: "stale" }))),
+        );
+        yield* TestClock.adjust("5 minutes");
+        assert.isTrue(yield* sessions.isLive(providerSessionId));
+        yield* voice.stop(target);
+        assert.deepEqual(yield* Fiber.join(fiber), [
+          { type: "answer", sdp: "answer" },
+          { type: "ended" },
+        ]);
+        assert.isFalse(voice.held(threadId));
+        yield* runtime.resumeThread({ threadId, providerThread, modelSelection, runtimePolicy });
+        const stats = yield* Ref.get(state);
+        assert.equal(stats.resumeCount, 1);
+        assert.equal(stats.interruptCount, 0);
+        assert.deepEqual(stats.unloadedNativeThreadIds, []);
+        const records = yield* store.getThreadRecords(threadId, ["turnItems"]);
+        assert.deepEqual(liveVoiceHistory(records.turnItems), [
+          { role: "user", text: "lime 443" },
+          { role: "user", text: "orange panda" },
+          { role: "assistant", text: "lime 443, orange panda" },
+        ]);
+      }).pipe(
+        Effect.provide(
+          Layer.mergeAll(
+            layerTest({ state, idleTimeoutMs: 1000 }),
+            Layer.succeed(RuntimePolicyV2, { resolve: () => Effect.succeed(runtimePolicy) }),
+            BackgroundCompactionService.layer,
+          ),
+        ),
+      );
     }),
 );

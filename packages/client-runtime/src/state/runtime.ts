@@ -39,6 +39,8 @@ import {
   type EnvironmentRpcStreamFailure,
   type EnvironmentRpcStreamValue,
   type EnvironmentSubscriptionRpcTag,
+  type EnvironmentStreamCommandRpcTag,
+  runStreamGuarded,
   type EnvironmentUnaryRpcTag,
   EnvironmentRpcUnavailableError,
   isLostTransportCause,
@@ -1128,6 +1130,29 @@ export function createEnvironmentRpcSubscriptionAtomFamily<
           >)
         : options.transform(stream);
     },
+  });
+}
+
+/** A user-initiated stream with command permissions. Drop sensitive signaling when the last observer leaves. */
+export function createEnvironmentStreamCommand<R, ER, Tag extends EnvironmentStreamCommandRpcTag>(
+  runtime: Atom.AtomRuntime<EnvironmentRegistry.EnvironmentRegistry | R, ER>,
+  options: { readonly tag: Tag; readonly label: string },
+) {
+  return createEnvironmentSubscriptionAtomFamily(runtime, {
+    label: options.label,
+    sensitiveInput: true,
+    idleTtlMs: 0,
+    subscribe: (input: EnvironmentRpcInput<Tag>) =>
+      Stream.unwrap(
+        Effect.map(AtomRegistry.AtomRegistry, (registry) =>
+          runStreamGuarded(options.tag, input).pipe(
+            Stream.provideService(RpcPermissionGuard, {
+              authorize: (id, method, payload) =>
+                createCommandPermissions(runtime, method).authorize(registry, id, payload),
+            }),
+          ),
+        ),
+      ),
   });
 }
 

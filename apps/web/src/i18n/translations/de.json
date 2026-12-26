@@ -1,4 +1,13 @@
 {
+  "020c69faa2c6c16b": "Live-Sprachchat",
+  "21f675d314d40240": "Live-Sprachchat beenden",
+  "5e508c41fb80b824": "Sprachchat wird beendet…",
+  "4030ed1cc9400fcb": "Beende den Live-Sprachchat, um eine Nachricht zu senden.",
+  "085b98d50698c971": "Der Live-Sprachchat mit ChatGPT verwendet dein Mikrofon und den letzten Gesprächsverlauf.",
+  "406684cb39826adc": "Live-Sprachchat konnte nicht gestartet werden. Prüfe den Mikrofonzugriff und versuche es erneut.",
+  "097e585f191141b4": "Codex hat das Ende des Sprachchats nicht bestätigt. Prüfe den Thread, bevor du fortfährst.",
+  "b1485adb4ff6f91e": "Live-Sprachchat konnte kein Audio wiedergeben.",
+  "5972b495c2a359d3": "Live-Sprachchat getrennt. Prüfe die Verbindung und versuche es erneut.",
   "a412efdadf33bfca": "Dieses Modell unterstützt Audio. Du kannst Originalaudio in den Spracheinstellungen aktivieren.",
   "86e2b95d33827ca8": "Spracheinstellungen",
   "fb3692e31c480e22": "Audio aufnehmen",

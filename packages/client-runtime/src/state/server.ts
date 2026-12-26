@@ -48,6 +48,7 @@ import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
 import {
   createAtomCommandScheduler,
   createEnvironmentRpcCommand,
+  createEnvironmentStreamCommand,
   createEnvironmentQueryAtomFamily,
   createEnvironmentRpcQueryAtomFamily,
   createEnvironmentRpcSubscriptionAtomFamily,
@@ -1594,6 +1595,14 @@ export function createServerEnvironmentAtoms<R, E>(
     chatGptImportProfile: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:chatgpt:import-profile",
       tag: WS_METHODS.chatGptImportProfile,
+    }),
+    liveVoice: createEnvironmentStreamCommand(runtime, {
+      label: "environment-data:live-voice",
+      tag: WS_METHODS.liveVoice,
+    }),
+    stopLiveVoice: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:stop-live-voice",
+      tag: WS_METHODS.stopLiveVoice,
     }),
     chatGptHandoffState: createEnvironmentSubscriptionAtomFamily(runtime, {
       label: "environment-data:chatgpt:handoff",

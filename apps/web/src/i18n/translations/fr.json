@@ -1,4 +1,13 @@
 {
+  "020c69faa2c6c16b": "Voix en direct",
+  "21f675d314d40240": "Arrêter la voix en direct",
+  "5e508c41fb80b824": "Fin de la session vocale…",
+  "4030ed1cc9400fcb": "Arrêtez la voix en direct pour envoyer un message.",
+  "085b98d50698c971": "La voix en direct avec ChatGPT utilise votre micro et vos derniers échanges.",
+  "406684cb39826adc": "Impossible de lancer la voix en direct. Vérifiez l’accès au micro et réessayez.",
+  "097e585f191141b4": "Codex n’a pas confirmé la fin de la session vocale. Vérifiez le fil avant de continuer.",
+  "b1485adb4ff6f91e": "Impossible de lire le son de la voix en direct.",
+  "5972b495c2a359d3": "Voix en direct déconnectée. Vérifiez la connexion et réessayez.",
   "a412efdadf33bfca": "Ce modèle accepte les fichiers audio. Vous pouvez activer l’audio brut dans les paramètres vocaux.",
   "86e2b95d33827ca8": "Paramètres vocaux",
   "fb3692e31c480e22": "Enregistrer un son",

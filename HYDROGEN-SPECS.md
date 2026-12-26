@@ -73,6 +73,14 @@ On web and desktop, Chat and Pull Requests share three shortcuts for the inline 
 
 Custom defaults must not take over upstream defaults; when upstream adds defaults, check for conflicts across platforms (`mod` is Control off Mac).
 
+## Live Voice
+
+On an idle, saved local Codex conversation in Hydrogen desktop, click the waveform in the title bar, choose **Live Voice** in the command palette, or press **Control+Option+V** on macOS. Change the shortcut in **Settings → Keybindings**. The first use may prompt for microphone access. Once **End Live Voice** appears, speak or interrupt a reply. Toggle again to return to the same composer. The text draft stays editable and can be sent after the call ends. Leaving the conversation stops capture. Dictation and raw audio keep their existing controls and cannot share the microphone with a call.
+
+- Use the existing provider session, ChatGPT sign-in and native thread. Keep them loaded for the whole call. Never open another app, fork the thread, switch providers or fall back to an API key. Keep active work, tools and approvals in the regular Hydrogen workflow. Start voice from an idle task and return to typing to request work.
+- The desktop peer sends live microphone audio to OpenAI over WebRTC. Only signaling crosses the Hydrogen RPC. Codex V3 gets its own startup context and a bounded recent window of visible user and assistant text as native initial items. Earlier messages may fall outside the window. Use the native transcript tail for the next typed turn. Show final speech transcripts in the timeline after the call without re-dispatching them. Keep raw audio and signaling out of Hydrogen’s native protocol log.
+- Verify with a disposable local thread. Type a fresh word and ask for it by voice without repeating it. Say a different word while the assistant is speaking, end the call, then ask for the second word by typing. Check the draft, thread identity and both transcript roles. See the [adapter](apps/server/src/orchestration-v2/Adapters/CodexAdapter.test.ts), [session lifecycle](apps/server/src/orchestration-v2/ProviderSessionManager.test.ts) and [silent WebRTC browser test](apps/web/src/components/ChatView.handoffCompaction.browser.test.tsx).
+
 ## Flow
 
 Web and desktop focus mode for working through threads that need attention.

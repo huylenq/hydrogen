@@ -1,4 +1,13 @@
 {
+  "020c69faa2c6c16b": "Röstsamtal",
+  "21f675d314d40240": "Avsluta röstsamtal",
+  "5e508c41fb80b824": "Avslutar röstsamtal…",
+  "4030ed1cc9400fcb": "Avsluta röstsamtalet för att skicka ett meddelande.",
+  "085b98d50698c971": "Röstsamtal med ChatGPT använder din mikrofon och de senaste meddelandena.",
+  "406684cb39826adc": "Det gick inte att starta röstsamtalet. Kontrollera mikrofonåtkomsten och försök igen.",
+  "097e585f191141b4": "Codex bekräftade inte att röstsamtalet avslutats. Kontrollera tråden innan du fortsätter.",
+  "b1485adb4ff6f91e": "Det gick inte att spela upp ljud i röstsamtalet.",
+  "5972b495c2a359d3": "Röstsamtalet kopplades från. Kontrollera anslutningen och försök igen.",
   "a412efdadf33bfca": "Den här modellen stöder ljud. Du kan aktivera originalljud i röstinställningarna.",
   "86e2b95d33827ca8": "Röstinställningar",
   "fb3692e31c480e22": "Spela in ljud",

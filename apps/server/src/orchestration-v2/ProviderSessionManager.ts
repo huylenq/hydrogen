@@ -106,7 +106,7 @@ const RELEASE_SCOPE_CLOSE_TIMEOUT_MS = 30 * 1000;
 const PROVIDER_INTERRUPT_TIMEOUT_MS = 15 * 1000;
 
 const busyTurnPrefix = (providerThreadId: ProviderThreadId) => `${providerThreadId}#`;
-const busyTurnKey = (providerThreadId: ProviderThreadId, runOrdinal: number) =>
+const busyTurnKey = (providerThreadId: ProviderThreadId, runOrdinal: number | "voice") =>
   `${busyTurnPrefix(providerThreadId)}${runOrdinal}`;
 interface OwnBusyTurns {
   readonly providerThreadIds: ReadonlyArray<ProviderThreadId>;
@@ -312,7 +312,7 @@ export interface ProviderSessionManagerV2Shape {
     input: {
       readonly providerSessionId: ProviderSessionId;
       readonly providerThreadId: ProviderThreadId;
-      readonly runOrdinal: number;
+      readonly runOrdinal: number | "voice";
     },
     effect: Effect.Effect<A, E, R>,
   ) => Effect.Effect<A, E, R>;
@@ -2384,7 +2384,7 @@ export const layerWithOptions = (
       const markIdle = (
         providerSessionId: ProviderSessionId,
         providerThreadId: ProviderThreadId,
-        runOrdinal: number,
+        runOrdinal: number | "voice",
       ) =>
         withActivityError(
           providerSessionId,
@@ -3992,7 +3992,7 @@ export const layerWithOptions = (
           input: {
             readonly providerSessionId: ProviderSessionId;
             readonly providerThreadId: ProviderThreadId;
-            readonly runOrdinal: number;
+            readonly runOrdinal: number | "voice";
           },
           effect: Effect.Effect<A, E, R>,
         ): Effect.fn.Return<A, E, R> {

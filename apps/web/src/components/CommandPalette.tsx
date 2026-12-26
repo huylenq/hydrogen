@@ -66,6 +66,7 @@ import {
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import { useLocation, useNavigate, useRouter } from "@tanstack/react-router";
 import {
+  AudioLinesIcon,
   AppWindowIcon,
   ArrowLeftIcon,
   BotIcon,
@@ -115,6 +116,7 @@ import { useAtomValue } from "@effect/atom-react";
 import { type DraftId, useComposerDraftStore } from "../composerDraftStore";
 import { isDesktopLocalConnectionTarget } from "../connection/desktopLocal";
 import { useDesktopLocalBootstraps } from "../connection/useDesktopLocalBootstraps";
+import { useLiveVoiceState } from "../speech/liveVoiceState";
 import { useHandleNewThread } from "../hooks/useHandleNewThread";
 import { useActiveCopyReferenceTarget } from "../hooks/useActiveCopyReferenceTarget";
 import { configuredHostedAppUrl } from "../hostedPairing";
@@ -598,6 +600,7 @@ function OpenCommandPaletteDialog(props: {
   const { activeDraftThread, activeThread, defaultProjectRef, handleNewThread } =
     useHandleNewThread();
   const paletteRouteTarget = useThreadRouteTarget();
+  const voice = useLiveVoiceState();
   const projects = useProjects();
   const issuesPanelEnvironmentId =
     environments.find((environment) => environment.serverConfig?.environment.capabilities.issues)
@@ -1937,6 +1940,16 @@ function OpenCommandPaletteDialog(props: {
     });
   }
 
+  if (voice.toggle)
+    actionItems.push({
+      kind: "action",
+      value: "action:live-voice",
+      title: voice.owner ? gt`End Live Voice` : gt`Live Voice`,
+      icon: <AudioLinesIcon className={ITEM_ICON_CLASS} />,
+      disabled: voice.phase === "stopping",
+      searchTerms: ["voice", "chatgpt"],
+      run: async () => voice.toggle?.(),
+    });
   actionItems.push(...currentThreadActionItems);
 
   actionItems.push({

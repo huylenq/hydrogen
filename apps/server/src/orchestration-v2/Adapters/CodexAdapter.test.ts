@@ -66,6 +66,7 @@ import * as ModelManifest from "../../provider/ModelManifest.ts";
 import { resolveProviderCompatibility } from "../../provider/providerCompatibility.ts";
 import * as ProviderReplayHarness from "../../../testkit/ProviderReplayHarness.ts";
 import { CODEX_DEFAULT_INSTANCE_ID, CODEX_DRIVER_KIND } from "./CodexAdapterSupport.ts";
+import { makeCodexLiveVoice } from "./CodexLiveVoice.ts";
 import * as CodexAdapter from "./CodexAdapter.ts";
 import {
   codexRpcError,
@@ -372,6 +373,18 @@ describe("CodexAdapter native protocol logging", () => {
             payload: { id: requestId, result: { thread: { id: nativeThreadId } } },
           });
         });
+      for (const method of [
+        "thread/realtime/outputAudio/delta",
+        "thread/realtime/sdp",
+        "thread/realtime/start",
+      ]) {
+        yield* protocolLogger({
+          direction: "incoming",
+          stage: "decoded",
+          payload: { method, params: { data: "private" } },
+        });
+      }
+      assert.deepEqual(writes, []);
       yield* startThread(1, "thread-1", "native-1");
       yield* startThread(2, "thread-2", "native-2");
       yield* protocolLogger({
@@ -7321,3 +7334,96 @@ describe("CodexAdapter file-change approval paths", () => {
       }).pipe(Effect.scoped, Effect.provide(layerAdapterTest)),
   );
 });
+
+it.effect(
+  "Live Voice waits for scoped WebRTC signaling and a confirmed close, with ChatGPT auth only",
+  () =>
+    Effect.gen(function* () {
+      const threadId = "voice-native";
+      let auth = "apiKey";
+      const calls: string[] = [];
+      const { client } = yield* makeFakeCodexClient({
+        onRequest: (method, params, controller, other) => {
+          if (method === "account/read") return Effect.succeed({ account: { type: auth } });
+          calls.push(method);
+          if (method === "thread/realtime/start")
+            return Effect.gen(function* () {
+              assert.include(params as Record<string, unknown>, {
+                threadId,
+                version: "v3",
+                flushTranscriptTailOnSessionEnd: true,
+                includeStartupContext: true,
+              });
+              yield* controller.emitNotification("thread/realtime/sdp", {
+                threadId: "foreign",
+                sdp: "wrong",
+              });
+              yield* controller.emitNotification("thread/realtime/transcript/done", {
+                threadId: "foreign",
+                role: "user",
+                text: "wrong",
+              });
+              yield* controller.emitNotification("thread/realtime/sdp", {
+                threadId,
+                sdp: "answer",
+              });
+              yield* controller.emitNotification("thread/realtime/transcript/done", {
+                threadId,
+                role: "user",
+                text: "hello",
+              });
+              return {};
+            });
+          if (method === "thread/realtime/stop")
+            return Effect.gen(function* () {
+              yield* controller.emitNotification("thread/realtime/transcript/done", {
+                threadId,
+                role: "assistant",
+                text: "hi",
+              });
+              yield* controller.emitNotification("thread/realtime/closed", {
+                threadId,
+                reason: "requested",
+              });
+              return {};
+            });
+          return other();
+        },
+      });
+      const voice = yield* makeCodexLiveVoice(client);
+      const seen: string[] = [];
+      const call = voice({
+        threadId: ThreadId.make("voice"),
+        nativeId: threadId,
+        callId: "scratch",
+        offer: "offer",
+        initialItems: [{ role: "user", text: "previous" }],
+        answer: (sdp) =>
+          Effect.sync(() => {
+            seen.push(sdp);
+          }),
+        stop: Effect.void,
+        transcript: (role, text) => seen.push(role + " " + text),
+      });
+      assert.isTrue(Exit.isFailure(yield* Effect.exit(call)));
+      assert.deepEqual(calls, []);
+      auth = "chatgpt";
+      yield* call;
+      assert.deepEqual(calls, ["thread/realtime/start", "thread/realtime/stop"]);
+      assert.deepEqual(seen, ["user hello", "answer", "assistant hi"]);
+      const ready = yield* Deferred.make<void>();
+      const pending = yield* voice({
+        threadId: ThreadId.make("voice"),
+        nativeId: threadId,
+        callId: "next",
+        offer: "offer",
+        initialItems: [],
+        answer: () => Deferred.succeed(ready, undefined).pipe(Effect.asVoid),
+        stop: Effect.never,
+        transcript: () => {},
+      }).pipe(Effect.forkChild);
+      yield* Deferred.await(ready);
+      yield* Fiber.interrupt(pending);
+      assert.deepEqual(calls.slice(2), ["thread/realtime/start", "thread/realtime/stop"]);
+    }).pipe(Effect.scoped),
+);

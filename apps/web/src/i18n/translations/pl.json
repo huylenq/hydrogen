@@ -1,4 +1,13 @@
 {
+  "020c69faa2c6c16b": "Rozmowa głosowa",
+  "21f675d314d40240": "Zakończ rozmowę głosową",
+  "5e508c41fb80b824": "Kończenie rozmowy…",
+  "4030ed1cc9400fcb": "Zakończ rozmowę głosową, aby wysłać wiadomość.",
+  "085b98d50698c971": "Rozmowa głosowa z ChatGPT korzysta z mikrofonu i ostatnich wiadomości.",
+  "406684cb39826adc": "Nie udało się rozpocząć rozmowy głosowej. Sprawdź dostęp do mikrofonu i spróbuj ponownie.",
+  "097e585f191141b4": "Codex nie potwierdził zakończenia rozmowy głosowej. Sprawdź wątek przed kontynuowaniem.",
+  "b1485adb4ff6f91e": "Nie udało się odtworzyć dźwięku rozmowy.",
+  "5972b495c2a359d3": "Rozmowa głosowa została przerwana. Sprawdź połączenie i spróbuj ponownie.",
   "a412efdadf33bfca": "Ten model obsługuje dźwięk. W ustawieniach głosu możesz włączyć oryginalne audio.",
   "86e2b95d33827ca8": "Ustawienia głosu",
   "fb3692e31c480e22": "Nagraj dźwięk",
