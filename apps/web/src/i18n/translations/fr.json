@@ -23845,7 +23845,7 @@
   "3f03e263cdc77407": "Renvoyez quand elles apparaissent dans le brouillon.",
   "1774ab1bf4f8947d": "Largeur de panneau partagée",
   "0a29678f5952bd2d": "droite latéral panneau diff modifications navigateur redimensionner taille chaque tous fils",
-  "b782e83d7a9d58a7": "Utilise la même largeur de panneau de droite dans chaque fil. Si désactivé, chaque fil conserve sa propre largeur.",
+  "40330def00bf7c47": "Utiliser la même répartition de l’espace entre la conversation et le panneau de droite dans tous les fils. Si cette option est désactivée, chaque fil conserve sa propre répartition.",
   "73002d07c97d5cdf": "Réinitialiser la largeur de panneau partagée à la valeur par défaut",
   "7617d40445b3d64c": "Utiliser la même largeur de panneau de droite dans chaque fil",
   "ecc1823f3b7b99dc": ["Compte ", ["label"], " pour ", ["owner"], " sur ", ["host"]],

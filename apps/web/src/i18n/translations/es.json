@@ -23737,7 +23737,7 @@
   "3f03e263cdc77407": "Vuelve a enviar cuando aparezcan en el borrador.",
   "1774ab1bf4f8947d": "Ancho de panel compartido",
   "0a29678f5952bd2d": "derecho lateral panel diff cambios navegador redimensionar tamaño cada todos hilos",
-  "b782e83d7a9d58a7": "Usa un mismo ancho para el panel derecho en todos los hilos. Si está desactivado, cada hilo conserva su propio ancho.",
+  "40330def00bf7c47": "Usar la misma proporción entre la conversación y el panel derecho en todos los hilos. Si se desactiva, cada hilo recuerda su propia proporción.",
   "73002d07c97d5cdf": "Restablecer el ancho de panel compartido al valor predeterminado",
   "7617d40445b3d64c": "Usar el mismo ancho del panel derecho en todos los hilos",
   "ecc1823f3b7b99dc": ["Cuenta de ", ["label"], " para ", ["owner"], " en ", ["host"]],

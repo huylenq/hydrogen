@@ -23746,7 +23746,7 @@
   "3f03e263cdc77407": "Envie novamente quando elas aparecerem no rascunho.",
   "1774ab1bf4f8947d": "Largura de painel compartilhada",
   "0a29678f5952bd2d": "direito lateral painel diff alterações navegador redimensionar tamanho cada todas threads",
-  "b782e83d7a9d58a7": "Usa uma única largura do painel direito em todas as threads. Quando desativado, cada thread mantém sua própria largura.",
+  "40330def00bf7c47": "Usa a mesma proporção entre a conversa e o painel direito em todas as threads. Quando desativado, cada thread mantém sua própria proporção.",
   "73002d07c97d5cdf": "Redefinir a largura de painel compartilhada para o padrão",
   "7617d40445b3d64c": "Usar a mesma largura do painel direito em todas as threads",
   "ecc1823f3b7b99dc": ["Conta do ", ["label"], " para ", ["owner"], " em ", ["host"]],

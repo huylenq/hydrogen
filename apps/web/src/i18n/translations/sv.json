@@ -23570,7 +23570,7 @@
   "3f03e263cdc77407": "Skicka igen när de visas i utkastet.",
   "1774ab1bf4f8947d": "Delad panelbredd",
   "0a29678f5952bd2d": "höger sida panel diff ändringar webbläsare ändra storlek storlek varje alla trådar",
-  "b782e83d7a9d58a7": "Använd samma bredd för högerpanelen i varje tråd. När avstängt behåller varje tråd sin egen bredd.",
+  "40330def00bf7c47": "Använd samma fördelning av utrymmet mellan konversationen och högerpanelen i alla trådar. När inställningen är avstängd kommer varje tråd ihåg sin egen fördelning.",
   "73002d07c97d5cdf": "Återställ delad panelbredd till standard",
   "7617d40445b3d64c": "Använd samma bredd för högerpanelen i varje tråd",
   "ecc1823f3b7b99dc": [["label"], "-konto för ", ["owner"], " på ", ["host"]],
