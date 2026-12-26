@@ -507,6 +507,7 @@ jobs:
           name: cli-${{ inputs.platform }}-${{ inputs.arch }}
           path: release-cli/*
           if-no-files-found: error
+          retention-days: 7
           # The archive is already gzip or zip; deflating it again saves under 2%.
           compression-level: 0
 
@@ -713,6 +714,7 @@ jobs:
           name: cli-${{ inputs.platform }}-${{ inputs.arch }}
           path: release-cli/*
           if-no-files-found: error
+          retention-days: 7
           # The archive is already gzip or zip; deflating it again saves under 2%.
           compression-level: 0
 
@@ -764,6 +766,7 @@ jobs:
           name: desktop-launch-check-${{ inputs.platform }}-${{ inputs.arch }}
           path: ${{ runner.temp }}/desktop-launch-check
           if-no-files-found: ignore
+          retention-days: 7
 
       # The verify job runs what this host could not: the packaged natives and
       # the CLI. Its scripts are bundled so that job needs no install.
@@ -859,6 +862,7 @@ jobs:
           name: desktop-${{ inputs.platform }}-${{ inputs.arch }}
           path: release-publish/*
           if-no-files-found: error
+          retention-days: 7
           # Installers, zips and blockmaps are already compressed; deflating them again saves under 0.3%.
           compression-level: 0
 
@@ -868,6 +872,7 @@ jobs:
           name: resource-monitor-${{ inputs.resource_key }}
           path: resource-monitor-publish/${{ inputs.resource_key }}/*
           if-no-files-found: error
+          retention-days: 7
 
   verify:
     name: Verify
