@@ -4238,13 +4238,10 @@ export default function ChatView(props: ChatViewProps) {
     "rightPanel.toggleMaximized",
   );
   const panelToggleControls = (
-    <>
-      {voice.button}
-      <PanelLayoutControls
-        {...panelToggleControlProps}
-        showThreadPanelControl={!inlineRightPanelOwnsTitleBar}
-      />
-    </>
+    <PanelLayoutControls
+      {...panelToggleControlProps}
+      showThreadPanelControl={!inlineRightPanelOwnsTitleBar}
+    />
   );
   const threadPanelHeaderControl = <ThreadPanelHeaderControl {...panelToggleControlProps} />;
   const panelLayoutControls = (
@@ -4307,7 +4304,7 @@ export default function ChatView(props: ChatViewProps) {
             ref={threadPanelPopoverAnchorRef}
             data-chat-header
             className={cn(
-              "relative bg-background [[data-panel-animations=true]_&]:motion-safe:transition-[padding-left] [[data-panel-animations=true]_&]:motion-safe:duration-(--panel-animation-duration) [[data-panel-animations=true]_&]:motion-safe:ease-out",
+              "relative @container/voice-header bg-background [[data-panel-animations=true]_&]:motion-safe:transition-[padding-left] [[data-panel-animations=true]_&]:motion-safe:duration-(--panel-animation-duration) [[data-panel-animations=true]_&]:motion-safe:ease-out",
               isElectron
                 ? cn(
                     "drag-region flex h-[var(--workspace-topbar-height)] min-h-[var(--workspace-topbar-height)] shrink-0 items-center px-3 sm:px-5",
@@ -4342,7 +4339,6 @@ export default function ChatView(props: ChatViewProps) {
                 activeProject={activeProject ?? null}
                 parentThreadLink={headerParentThreadLink}
                 onOpenThread={onOpenRelatedThreadStable}
-                rightPanelOpen={inlineRightPanelOwnsTitleBar}
                 // A pop-out is pinned to its thread, so its project is a label there.
                 {...(poppedOut
                   ? {}
@@ -4353,6 +4349,15 @@ export default function ChatView(props: ChatViewProps) {
                 {...(threadFindEnabled ? { onFindInThread: openThreadFindStable } : {})}
               />
             </HuyChatHeader>
+            {/* Reserve room for the overlaid panel controls after the conversation actions. */}
+            <div
+              className={cn(
+                "flex shrink-0 items-center not-empty:ml-2",
+                inlineRightPanelOwnsTitleBar ? "mr-8" : "mr-28 sm:mr-24",
+              )}
+            >
+              {voice.button}
+            </div>
           </header>
         )}
 

@@ -217,10 +217,11 @@ it("initializes a fresh Claude side chat with a typed Codex turn before enabling
   );
 });
 
-it.each(["main", "side", "standalone"])(
+it.each(["main", "side", "standalone", "docked"])(
   "toggles Live Voice in %s with a synthetic microphone and preserves the draft",
   async (surface) => {
     const embedded = surface === "side";
+    const docked = surface === "docked";
     const claude = coldClaudeThread("working-parent");
     const parent = {
       ...claude,
@@ -280,7 +281,7 @@ it.each(["main", "side", "standalone"])(
     const thread = {
       ...prior,
       title: "Mango the owl",
-      ...(surface === "main" ? {} : { sideChatOf: parent.id }),
+      ...(embedded || surface === "standalone" ? { sideChatOf: parent.id } : {}),
       runs: [prior.runs[0]!],
       items: items.slice(0, 4),
     };
@@ -304,8 +305,28 @@ it.each(["main", "side", "standalone"])(
       providerSessionId: ProviderSessionId.make("local"),
       nativeThreadRef: { driver, nativeId, strength: "strong" as const },
     };
+    const side = threadWithHistory("codex-side", 1);
+    const otherCodex = {
+      ...side,
+      sideChatOf: thread.id,
+      providerThreads: [
+        {
+          ...providerThread,
+          id: ProviderThreadId.make("other-codex"),
+          appThreadId: side.id,
+          providerSessionId: ProviderSessionId.make("other-local"),
+          nativeThreadRef: {
+            ...providerThread.nativeThreadRef,
+            nativeId: "01a2b130-3a20-70a2-aee9-2b30fecb3402",
+          },
+        },
+      ],
+    };
     using _environment = installFakeEnvironment(
-      [...(surface === "main" ? [] : [parent]), { ...thread, providerThreads: [providerThread] }],
+      [
+        { ...thread, providerThreads: [providerThread] },
+        ...(docked ? [otherCodex] : thread.sideChatOf ? [parent] : []),
+      ],
       {
         providers: [CODEX_PROVIDER, CLAUDE_PROVIDER],
         acceptCommands: true,
@@ -371,12 +392,30 @@ it.each(["main", "side", "standalone"])(
         .openThread(scopeThreadRef(ENVIRONMENT_ID, parent.id), thread.id);
       await expect.element(page.getByTestId("side-thread-pane")).toBeVisible();
     }
-    const editor = embedded
-      ? page.getByTestId("side-thread-pane").getByTestId("composer-editor")
-      : page.getByTestId("composer-editor");
     await expectOrder(4);
+    const pane = page.getByTestId("side-thread-pane");
+    const sideStart = pane.getByRole("button", { name: "Live Voice", exact: true });
+    if (docked) {
+      useRightPanelStore.getState().openThread(scopeThreadRef(ENVIRONMENT_ID, thread.id), side.id);
+      await expect.element(sideStart).toBeEnabled();
+    }
+    const mainEditor = page.getByTestId("composer-editor").first();
+    const sideEditor = pane.getByTestId("composer-editor");
+    const editor = embedded ? sideEditor : mainEditor;
+    const checkHeader = (control: Element) => {
+      const header = document.querySelector("[data-chat-header]")!;
+      expect(header.contains(control)).toBe(true);
+      const bounds = control.getBoundingClientRect();
+      const divider = pane.element().getBoundingClientRect().left;
+      expect(bounds.left).toBeGreaterThan(header.getBoundingClientRect().left);
+      expect(bounds.right).toBeLessThanOrEqual(divider);
+      expect(sideStart.element().getBoundingClientRect().left).toBeGreaterThan(divider);
+    };
     await userEvent.type(editor, "keep this draft");
-    const start = page.getByRole("button", { name: "Live Voice", exact: true });
+    const buttons = page.getByRole("button", { name: "Live Voice", exact: true });
+    expect(buttons.elements()).toHaveLength(docked ? 2 : 1);
+    const start = buttons.first();
+    if (docked) checkHeader(start.element());
     const shortcut = "{Control>}[Space]{/Control}";
     // Text inputs and IME events must not activate the chat beneath them.
     const field = document.createElement("input");
@@ -397,15 +436,21 @@ it.each(["main", "side", "standalone"])(
       .element(page.getByRole("button", { name: "End Live Voice", exact: true }))
       .toBeEnabled();
     expect(target).toMatchObject({ threadId: thread.id, nativeId });
+    if (docked) {
+      await sideEditor.click();
+      checkHeader(document.querySelector('[data-live-voice="live"]')!);
+      await expect.element(sideStart).toBeDisabled();
+    }
     if (embedded) {
-      const pane = page.getByTestId("side-thread-pane").element() as HTMLElement;
-      pane.style.width = "340px";
+      const panel = pane.element() as HTMLElement;
+      panel.style.width = "340px";
       const end = page.getByRole("button", { name: "End Live Voice", exact: true }).element();
       expect(end.getBoundingClientRect().right).toBeLessThanOrEqual(
-        pane.getBoundingClientRect().right,
+        panel.getBoundingClientRect().right,
       );
-      expect(pane.firstElementChild!.scrollWidth).toBeLessThanOrEqual(pane.clientWidth);
-      pane.style.removeProperty("width");
+      expect(panel.contains(end)).toBe(true);
+      expect(panel.firstElementChild!.scrollWidth).toBeLessThanOrEqual(panel.clientWidth);
+      panel.style.removeProperty("width");
     }
     const meter = document.querySelector<HTMLCanvasElement>('[data-live-voice="live"] canvas')!;
     const ink = () => {
@@ -453,8 +498,8 @@ it.each(["main", "side", "standalone"])(
     await userEvent.click(editor);
     await userEvent.keyboard("{Enter}");
     expect(dispatchedCommands().filter((c) => c.type === "message.dispatch")).toEqual([]);
-    if (embedded) {
-      await page.getByTestId("composer-editor").first().click();
+    if (embedded || docked) {
+      await (embedded ? mainEditor : sideEditor).click();
       expect(liveVoiceAction(useLiveVoiceState.getState())).toBe(useLiveVoiceState.getState().end);
       document.activeElement!.dispatchEvent(
         new KeyboardEvent("keydown", { ...chord, repeat: true }),

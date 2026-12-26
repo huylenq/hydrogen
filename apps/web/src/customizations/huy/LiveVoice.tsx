@@ -242,12 +242,13 @@ export function useLiveVoice(input: {
                   fadeEdges="symmetric"
                   className={cn(
                     VOICE_LEVEL_PILL_METER,
-                    input.embedded ? "w-16" : "w-28",
+                    "w-16 @[32rem]/voice-header:w-28",
                     "text-success",
                   )}
                 />
               ) : null}
               <Button
+                data-slot="live-voice-end"
                 variant="destructive"
                 size="icon-xs-pill"
                 aria-label={title}
@@ -261,6 +262,7 @@ export function useLiveVoice(input: {
             </div>
           ) : (
             <Button
+              data-slot="live-voice-start"
               variant="ghost"
               size="icon-sm"
               aria-label={title}
