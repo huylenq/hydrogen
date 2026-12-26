@@ -1039,6 +1039,7 @@ export interface ProviderAdapterSessionRuntime {
   readonly liveVoice?: (
     input: LiveVoiceInput & {
       readonly initialItems: ReadonlyArray<{ role: "user" | "assistant"; text: string }>;
+      readonly sideChatInstructions?: string;
       readonly stop: Effect.Effect<void>;
       readonly answer: (sdp: string) => Effect.Effect<void>;
       readonly transcript: (

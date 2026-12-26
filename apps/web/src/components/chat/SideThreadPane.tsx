@@ -205,6 +205,7 @@ export default function SideThreadPane(props: {
     reportFailure: false,
   });
   const confirmThreadDelete = useClientSettings((settings) => settings.confirmThreadDelete);
+  const [voiceSlot, setVoiceSlot] = useState<HTMLDivElement | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [stopping, setStopping] = useState(false);
   // Closing an unused side chat deletes it, which would leave the link unreadable.
@@ -351,6 +352,7 @@ export default function SideThreadPane(props: {
           <h2 className="min-w-0 flex-1 truncate text-xs font-medium" dir={textDirection(title)}>
             {title}
           </h2>
+          <div ref={setVoiceSlot} className="shrink-0 empty:hidden" />
           <SharedTooltipTrigger
             render={
               <Button
@@ -481,6 +483,7 @@ export default function SideThreadPane(props: {
               threadId={threadId}
               routeKind="server"
               embedded={props.parentPanel}
+              sideVoiceSlot={voiceSlot}
             />
           </ComposerHandleContext>
         </BackgroundThreadContext>

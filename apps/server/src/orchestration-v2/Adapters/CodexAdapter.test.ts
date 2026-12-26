@@ -7357,6 +7357,22 @@ it.effect(
                 flushTranscriptTailOnSessionEnd: true,
                 includeStartupContext: true,
               });
+              const history = (params as { initialItems: { role: string; text: string }[] })
+                .initialItems;
+              assert.equal(history[0]?.role, "developer");
+              assert.include(history[0]?.text, "past task context");
+              if (calls.length === 1) {
+                assert.propertyVal(
+                  params as object,
+                  "realtimeStartInstructions",
+                  "Check parent-42 only when asked.",
+                );
+                assert.include(history[0]?.text, "Check parent-42 only when asked.");
+                assert.deepEqual(history.slice(1), [{ role: "user", text: "previous" }]);
+              } else {
+                assert.notProperty(params as object, "realtimeStartInstructions");
+                assert.notInclude(history[0]?.text, "parent-42");
+              }
               yield* controller.emitNotification("thread/realtime/sdp", {
                 threadId: "foreign",
                 sdp: "wrong",
@@ -7400,6 +7416,7 @@ it.effect(
         nativeId: threadId,
         callId: "scratch",
         offer: "offer",
+        sideChatInstructions: "Check parent-42 only when asked.",
         initialItems: [{ role: "user", text: "previous" }],
         answer: (sdp) =>
           Effect.sync(() => {
@@ -7430,7 +7447,7 @@ it.effect(
         adopt: () => Effect.die("Unexpected handoff"),
         transcript: () => Effect.void,
       }).pipe(Effect.forkChild);
-      yield* Deferred.await(ready);
+      yield* Effect.raceFirst(Deferred.await(ready), Fiber.join(pending));
       yield* Fiber.interrupt(pending);
       assert.deepEqual(calls.slice(2), ["thread/realtime/start", "thread/realtime/stop"]);
       const failure = yield* Effect.flip(

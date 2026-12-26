@@ -124,10 +124,20 @@ export const makeCodexLiveVoice = Effect.fn("CodexLiveVoice.make")(function* (
           outputModality: "audio",
           transport: { type: "webrtc", sdp: input.offer },
           includeStartupContext: true,
+          ...(input.sideChatInstructions
+            ? { realtimeStartInstructions: input.sideChatInstructions }
+            : {}),
           initialItems: [
             {
               role: "developer",
-              text: "The following messages are past task context. Wait for the user's new spoken request. When you delegate a request, wait for the task result and use that answer. If asked to read it aloud, read the full final answer verbatim without rewriting it.",
+              text: [
+                input.sideChatInstructions &&
+                  "Delegate main thread lookups and explicitly requested sends to the Codex task agent.",
+                input.sideChatInstructions,
+                "The following messages are past task context. Wait for the user's new spoken request. When you delegate a request, wait for the task result and use that answer. If asked to read it aloud, read the full final answer verbatim without rewriting it.",
+              ]
+                .filter(Boolean)
+                .join("\n"),
             },
             ...input.initialItems,
           ],

@@ -251,6 +251,32 @@ it.layer(NodeServices.layer)("keybindings", (it) => {
       }).pipe(Effect.provide(layerKeybindings())),
   );
 
+  it.effect.each([true, false])(
+    "migrates only the original Live Voice shortcut, with Control+Space in use = %s",
+    (taken) =>
+      Effect.gen(function* () {
+        const { keybindingsConfigPath } = yield* ServerConfig.ServerConfig;
+        const old = {
+          key: "ctrl+alt+v",
+          command: "chat.liveVoice",
+          when: "isDesktop && isMac && !terminalFocus",
+        } as const;
+        const custom = { key: "ctrl+j", command: "chat.liveVoice" } as const;
+        yield* writeKeybindingsConfig(keybindingsConfigPath, [
+          old,
+          custom,
+          ...(taken ? [{ key: "control+space", command: "chat.find" } as const] : []),
+        ]);
+        const service = yield* Keybindings.Keybindings;
+        yield* service.syncDefaultKeybindingsOnStartup;
+        const saved = yield* readKeybindingsConfig(keybindingsConfigPath);
+        assert.deepEqual(
+          saved.filter((r) => r.command === old.command),
+          [{ ...old, key: taken ? old.key : "ctrl+space" }, custom],
+        );
+      }).pipe(Effect.provide(layerKeybindings())),
+  );
+
   it.effect("moves the saved Ctrl+Tab defaults to sidebar order only once", () =>
     Effect.gen(function* () {
       const { keybindingsConfigPath } = yield* ServerConfig.ServerConfig;

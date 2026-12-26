@@ -43,6 +43,27 @@ function event(overrides: Partial<ShortcutEventLike> = {}): ShortcutEventLike {
   };
 }
 
+it("reserves only Control+Space in macOS desktop chat for Live Voice", () => {
+  const match = (
+    overrides: Partial<ShortcutEventLike>,
+    platform = "MacIntel",
+    isDesktop = true,
+    terminalFocus = false,
+  ) =>
+    resolveShortcutCommand(
+      event({ key: " ", ctrlKey: true, ...overrides }),
+      DEFAULT_RESOLVED_KEYBINDINGS,
+      { platform, context: { isDesktop, terminalFocus } },
+    );
+  assert.equal(match({}), "chat.liveVoice");
+  assert.equal(match({ shiftKey: true }), "keyboard.normal");
+  assert.notEqual(match({ ctrlKey: false }), "chat.liveVoice");
+  assert.notEqual(match({ ctrlKey: false, shiftKey: true }), "chat.liveVoice");
+  assert.notEqual(match({}, "MacIntel", false), "chat.liveVoice");
+  assert.notEqual(match({}, "MacIntel", true, true), "chat.liveVoice");
+  assert.notEqual(match({}, "Win32"), "chat.liveVoice");
+});
+
 describe("terminal word navigation", () => {
   it.each(["Win32"])("leaves Ctrl+Arrow to the terminal encoder on %s", (platform) => {
     for (const key of ["ArrowLeft", "ArrowRight"]) {

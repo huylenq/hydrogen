@@ -21,6 +21,10 @@ import * as DateTime from "effect/DateTime";
 import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
+import { createSilentAudioContext } from "~/speech/liveVoiceMeter";
+import { liveVoiceAction, useLiveVoiceState } from "~/speech/liveVoiceState";
+import { useRightPanelStore } from "~/rightPanelStore";
+import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { AppRoot } from "~/AppRoot";
 // The route loads ChatView lazily, and its first transform (React Compiler over ~4k lines)
 // takes 6-11s; importing it here keeps that out of the test's timeout.
@@ -132,110 +136,8 @@ it("sends a Codex follow-up on a cold Claude thread without compacting first", a
   expect(messages()).toEqual([sent]);
 });
 
-it("toggles Live Voice on one native thread with a silent WebRTC peer and preserves the draft", async () => {
-  await import("~/index.css");
-  const original = { width: window.innerWidth, height: window.innerHeight };
-  await page.viewport(1200, 1140);
-  const prior = threadWithHistory("voice-test", 4);
-  const messages = [
-    "Write a story about Mango the owl.",
-    "Mango found a red hat in the snow. A mouse was sleeping inside.",
-    "What color was the hat?",
-    "The hat was red.",
-    "Write another story about a kite.",
-    "Mango tied a bell to her kite. Now she could hear the wind.",
-    "keep this draft",
-    "Mango flew a kite.",
-  ];
-  const items = prior.items
-    .map((item, i) => {
-      const time = DateTime.makeUnsafe(1773774748000 + i * 1000);
-      const legacy = i === 2 || i === 3;
-      return {
-        ...item,
-        text: messages[i]!,
-        startedAt: time,
-        completedAt: time,
-        updatedAt: time,
-        ...(legacy
-          ? { id: TurnItemId.make("live-voice:turn-item:" + i), runId: null, ordinal: i - 1 }
-          : { ordinal: (i < 2 ? 1 : i < 6 ? 2 : 3) * 1_000_000 + (i % 2) + 1 }),
-      };
-    })
-    .toSorted((a, b) => a.ordinal - b.ordinal);
-  const thread = { ...prior, runs: [prior.runs[0]!], items: items.slice(0, 4) };
-  const expectOrder = async (count: number) => {
-    let previous = Number.NEGATIVE_INFINITY;
-    for (const text of messages.slice(0, count)) {
-      const row = page.getByText(text, { exact: true });
-      await expect.element(row).toBeVisible();
-      const top = row.element().getBoundingClientRect().top;
-      expect(top, text).toBeGreaterThan(previous);
-      previous = top;
-    }
-  };
-  const driver = ProviderDriverKind.make("codex");
-  const nativeId = "01a2b130-3a20-70a2-aee9-2b30fecb3436";
-  const providerThread = {
-    ...coldClaudeThread().providerThreads[0]!,
-    driver,
-    appThreadId: thread.id,
-    providerInstanceId: ProviderInstanceId.make(CODEX_PROVIDER.instanceId),
-    providerSessionId: ProviderSessionId.make("local"),
-    nativeThreadRef: { driver, nativeId, strength: "strong" as const },
-  };
-  using _environment = installFakeEnvironment([{ ...thread, providerThreads: [providerThread] }], {
-    acceptCommands: true,
-    keybindings: compileResolvedKeybindingsConfig([
-      { key: "ctrl+alt+v", command: "chat.liveVoice" },
-    ]),
-  });
-  const remote = new RTCPeerConnection();
-  const context = new AudioContext();
-  const mic = context.createMediaStreamDestination().stream;
-  const capture = vi.spyOn(navigator.mediaDevices, "getUserMedia").mockResolvedValue(mic);
-  await using _cleanup = {
-    async [Symbol.asyncDispose]() {
-      capture.mockRestore();
-      remote.close();
-      await context.close();
-      await page.viewport(original.width, original.height);
-    },
-  };
-  let target: LiveVoiceTarget | undefined;
-  const stopped = Deferred.makeUnsafe<void>();
-  using _rpc = answerRpc(WS_METHODS.liveVoice, ({ offer, ...input }: LiveVoiceInput) => {
-    target = input;
-    return Stream.concat(
-      Stream.fromEffect(
-        Effect.promise(async () => {
-          await remote.setRemoteDescription({ type: "offer", sdp: offer });
-          await remote.setLocalDescription(await remote.createAnswer());
-          if (remote.iceGatheringState !== "complete")
-            await new Promise<void>((resolve) => {
-              remote.onicegatheringstatechange = () => {
-                if (remote.iceGatheringState === "complete") resolve();
-              };
-            });
-          return { type: "answer", sdp: remote.localDescription!.sdp };
-        }),
-      ),
-      Stream.fromEffect(Deferred.await(stopped).pipe(Effect.as({ type: "ended" }))),
-    );
-  });
-  using _stop = answerRpc(WS_METHODS.stopLiveVoice, (input: LiveVoiceTarget) => {
-    expect(input).toEqual(target);
-    return Deferred.succeed(stopped, undefined).pipe(Effect.asVoid);
-  });
-  __setClientSettingsForTests({
-    ...DEFAULT_CLIENT_SETTINGS,
-    onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
-  });
-  const router = getRouter(
-    createMemoryHistory({ initialEntries: [`/${ENVIRONMENT_ID}/${thread.id}`] }),
-  );
-  await router.load();
-  using _bridge = stubGlobal("desktopBridge", {
+function desktopBridge() {
+  return stubGlobal("desktopBridge", {
     getClientPlatform: () => "darwin",
     getLocalEnvironmentEnabled: () => true,
     getLocalEnvironmentBootstraps: () => [],
@@ -249,78 +151,362 @@ it("toggles Live Voice on one native thread with a silent WebRTC peer and preser
     onTrackpadScrollBegin: () => () => {},
     onTrackpadScrollEnd: () => () => {},
   });
-  await using _app = await render(<AppRoot router={router} />, { router: false });
-  const editor = page.getByTestId("composer-editor");
-  await expectOrder(4);
-  await userEvent.type(editor, "keep this draft");
-  const start = page.getByRole("button", { name: "Live Voice", exact: true });
-  await start.click();
+}
 
-  await expect
-    .element(page.getByRole("button", { name: "End Live Voice", exact: true }))
-    .toBeEnabled();
-  expect(target).toMatchObject({ threadId: thread.id, nativeId });
-  const task = {
-    ...thread,
-    providerThreads: [providerThread],
-    runs: [...thread.runs, { ...prior.runs[2]!, ordinal: 2 }],
-    items: items.slice(0, 6),
+it("initializes a fresh Claude side chat with a typed Codex turn before enabling capture", async () => {
+  await import("~/index.css");
+  const original = { width: window.innerWidth, height: window.innerHeight };
+  await page.viewport(1250, 920);
+  await using _viewport = {
+    [Symbol.asyncDispose]: () => page.viewport(original.width, original.height),
   };
-  const run = task.runs[1]!;
-  const event = { threadId: thread.id, runId: run.id, occurredAt: items[4]!.updatedAt };
-  publishThreadEvent({
-    ...event,
-    id: EventId.make("voice-start"),
-    type: "run.created",
-    payload: { ...run, status: "running", completedAt: null },
+  const parent = coldClaudeThread("parent-for-fresh");
+  const side = { ...threadWithHistory("fresh", 0, parent.modelSelection), sideChatOf: parent.id };
+  using _environment = installFakeEnvironment([parent, side], {
+    acceptCommands: true,
+    providers: [CLAUDE_PROVIDER, CODEX_PROVIDER],
+    keybindings: compileResolvedKeybindingsConfig([
+      { key: "ctrl+space", command: "chat.liveVoice" },
+    ]),
   });
-  publishThreadEvent({
-    ...event,
-    id: EventId.make("voice-prompt"),
-    type: "turn-item.updated",
-    payload: items[4]!,
+  __setClientSettingsForTests({
+    ...DEFAULT_CLIENT_SETTINGS,
+    onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
   });
-  await expectOrder(5);
+  const router = getRouter(
+    createMemoryHistory({ initialEntries: [`/${ENVIRONMENT_ID}/${parent.id}`] }),
+  );
+  await router.load();
+  using _bridge = desktopBridge();
+  using capture = vi
+    .spyOn(navigator.mediaDevices, "getUserMedia")
+    .mockRejectedValue(new Error("Unexpected capture"));
+  await using _app = await render(<AppRoot router={router} />, { router: false });
+  await expect.element(page.getByText("Answer 2 for parent-for-fresh.")).toBeVisible();
+  useRightPanelStore.getState().openThread(scopeThreadRef(ENVIRONMENT_ID, parent.id), side.id);
+  const pane = page.getByTestId("side-thread-pane");
+  const start = pane.getByRole("button", { name: "Live Voice", exact: true });
+  const model = pane.getByRole("button", { name: "Claude Opus 4.6", exact: true });
+  await expect.element(model).toBeVisible();
+  await expect.element(start).not.toBeInTheDocument();
+  await model.click();
+  await userEvent.type(page.getByPlaceholder("Search models..."), "GPT-5.4");
+  await userEvent.keyboard("{Control>}[Space]{/Control}");
+  await page.getByRole("option", { name: "GPT-5.4", exact: false }).click();
+  await userEvent.keyboard("{Escape}");
+  await expect.element(page.getByPlaceholder("Search models...")).not.toBeInTheDocument();
+  await expect.element(start).toBeVisible();
+  await start.click();
   await expect
-    .element(page.getByRole("button", { name: "End Live Voice", exact: true }))
-    .toBeEnabled();
-  expect(mic.getAudioTracks()[0]?.readyState).toBe("live");
-  publishThreadEvent({
-    ...event,
-    id: EventId.make("voice-reply"),
-    type: "turn-item.updated",
-    payload: items[5]!,
-  });
-  publishThreadEvent({
-    ...event,
-    id: EventId.make("voice-completed"),
-    type: "run.updated",
-    payload: run,
-  });
-  await expectOrder(6);
-  await userEvent.click(editor);
-  await userEvent.keyboard("{Enter}");
-  expect(dispatchedCommands().filter((c) => c.type === "message.dispatch")).toEqual([]);
-  await userEvent.keyboard("{Control>}{Alt>}v{/Alt}{/Control}");
-  await expect.element(start).toBeEnabled();
-  await expectOrder(6);
-  expect(mic.getAudioTracks()[0]?.readyState).toBe("ended");
-  expect(capture).toHaveBeenCalledOnce();
-  await expect.element(editor).toHaveTextContent("keep this draft");
+    .element(page.getByText("Available after the first message.", { exact: true }))
+    .toBeVisible();
+  expect(capture).not.toHaveBeenCalled();
+  const editor = pane.getByTestId("composer-editor");
+  await editor.click();
+  await userEvent.type(editor, "What is the parent doing?");
+  await expect.element(editor).toHaveTextContent("What is the parent doing?");
   await userEvent.keyboard("{Enter}");
   await vi.waitFor(() =>
     expect(dispatchedCommands().filter((c) => c.type === "message.dispatch")).toMatchObject([
-      { threadId: thread.id, text: "keep this draft" },
+      {
+        threadId: side.id,
+        text: "What is the parent doing?",
+        modelSelection: { instanceId: CODEX_PROVIDER.instanceId },
+      },
     ]),
   );
-  const sent = dispatchedCommands().find((c) => c.type === "message.dispatch")!;
-  const reloaded = {
-    ...task,
-    runs: [...task.runs, { ...prior.runs[3]!, ordinal: 3, userMessageId: sent.messageId }],
-    items: items.map((i) =>
-      i.type === "user_message" && i.ordinal === 3000001 ? { ...i, messageId: sent.messageId } : i,
-    ),
-  };
-  publishThreadSnapshot(reloaded);
-  await expectOrder(8);
 });
+
+it.each(["main", "side", "standalone"])(
+  "toggles Live Voice in %s with a synthetic microphone and preserves the draft",
+  async (surface) => {
+    const embedded = surface === "side";
+    const claude = coldClaudeThread("working-parent");
+    const parent = {
+      ...claude,
+      title: "Illustrated storybook",
+      items: claude.items.map((item, i) => ({
+        ...item,
+        text: [
+          "Plan a picture book about a little owl.",
+          "I’d start with a snowy forest and give the owl a familiar landmark on every page.",
+          "How should the short stories fit together?",
+          "One adventure per spread, with a color or sound that leads into the next.",
+          "Sketch a page layout and check the margins.",
+          "I’m checking the illustration margins.",
+        ][i]!,
+      })),
+      runs: claude.runs.map((run, i) =>
+        i === 2
+          ? {
+              ...run,
+              status: "running" as const,
+              completedAt: null,
+            }
+          : run,
+      ),
+      providerThreads: claude.providerThreads.map((p) => ({ ...p, status: "active" as const })),
+    };
+    await import("~/index.css");
+    const original = { width: window.innerWidth, height: window.innerHeight };
+    await page.viewport(1440, 1050);
+    const prior = threadWithHistory("voice-" + surface, 4);
+    const messages = [
+      "Write a story about Mango the owl.",
+      "Mango found a red hat in the snow. A mouse was sleeping inside.",
+      "What color was the hat?",
+      "The hat was red.",
+      "Write another story about a kite.",
+      "Mango tied a bell to her kite. Now she could hear the wind.",
+      "keep this draft",
+      "Mango flew a kite.",
+    ];
+    const items = prior.items
+      .map((item, i) => {
+        const time = DateTime.makeUnsafe(1773774748000 + i * 1000);
+        const legacy = i === 2 || i === 3;
+        return {
+          ...item,
+          text: messages[i]!,
+          startedAt: time,
+          completedAt: time,
+          updatedAt: time,
+          ...(legacy
+            ? { id: TurnItemId.make("live-voice:turn-item:" + i), runId: null, ordinal: i - 1 }
+            : { ordinal: (i < 2 ? 1 : i < 6 ? 2 : 3) * 1_000_000 + (i % 2) + 1 }),
+        };
+      })
+      .toSorted((a, b) => a.ordinal - b.ordinal);
+    const thread = {
+      ...prior,
+      title: "Mango the owl",
+      ...(surface === "main" ? {} : { sideChatOf: parent.id }),
+      runs: [prior.runs[0]!],
+      items: items.slice(0, 4),
+    };
+    const expectOrder = async (count: number) => {
+      let previous = Number.NEGATIVE_INFINITY;
+      for (const text of messages.slice(0, count)) {
+        const row = page.getByText(text, { exact: true });
+        await expect.element(row).toBeVisible();
+        const top = row.element().getBoundingClientRect().top;
+        expect(top, text).toBeGreaterThan(previous);
+        previous = top;
+      }
+    };
+    const driver = ProviderDriverKind.make("codex");
+    const nativeId = "01a2b130-3a20-70a2-aee9-2b30fecb3436";
+    const providerThread = {
+      ...coldClaudeThread().providerThreads[0]!,
+      driver,
+      appThreadId: thread.id,
+      providerInstanceId: ProviderInstanceId.make(CODEX_PROVIDER.instanceId),
+      providerSessionId: ProviderSessionId.make("local"),
+      nativeThreadRef: { driver, nativeId, strength: "strong" as const },
+    };
+    using _environment = installFakeEnvironment(
+      [...(surface === "main" ? [] : [parent]), { ...thread, providerThreads: [providerThread] }],
+      {
+        providers: [CODEX_PROVIDER, CLAUDE_PROVIDER],
+        acceptCommands: true,
+        keybindings: compileResolvedKeybindingsConfig([
+          { key: "ctrl+space", command: "chat.liveVoice" },
+        ]),
+      },
+    );
+    const remote = new RTCPeerConnection();
+    const context = createSilentAudioContext();
+    const destination = context.createMediaStreamDestination();
+    const mic = destination.stream;
+    const capture = vi.spyOn(navigator.mediaDevices, "getUserMedia").mockResolvedValue(mic);
+    await using _cleanup = {
+      async [Symbol.asyncDispose]() {
+        capture.mockRestore();
+        remote.close();
+        await context.close();
+        await page.viewport(original.width, original.height);
+      },
+    };
+    let target: LiveVoiceTarget | undefined;
+    const stopped = Deferred.makeUnsafe<void>();
+    using _rpc = answerRpc(WS_METHODS.liveVoice, ({ offer, ...input }: LiveVoiceInput) => {
+      target = input;
+      return Stream.concat(
+        Stream.fromEffect(
+          Effect.promise(async () => {
+            await remote.setRemoteDescription({ type: "offer", sdp: offer });
+            await remote.setLocalDescription(await remote.createAnswer());
+            if (remote.iceGatheringState !== "complete")
+              await new Promise<void>((resolve) => {
+                remote.onicegatheringstatechange = () => {
+                  if (remote.iceGatheringState === "complete") resolve();
+                };
+              });
+            return { type: "answer", sdp: remote.localDescription!.sdp };
+          }),
+        ),
+        Stream.fromEffect(Deferred.await(stopped).pipe(Effect.as({ type: "ended" }))),
+      );
+    });
+    using _stop = answerRpc(WS_METHODS.stopLiveVoice, (input: LiveVoiceTarget) => {
+      expect(input).toEqual(target);
+      return Deferred.succeed(stopped, undefined).pipe(Effect.asVoid);
+    });
+    __setClientSettingsForTests({
+      ...DEFAULT_CLIENT_SETTINGS,
+      onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
+    });
+    const router = getRouter(
+      createMemoryHistory({
+        initialEntries: [`/${ENVIRONMENT_ID}/${embedded ? parent.id : thread.id}`],
+      }),
+    );
+    await router.load();
+    using _bridge = desktopBridge();
+    await using _app = await render(<AppRoot router={router} />, { router: false });
+    if (embedded) {
+      await expect.element(page.getByText("I’m checking the illustration margins.")).toBeVisible();
+      useRightPanelStore
+        .getState()
+        .openThread(scopeThreadRef(ENVIRONMENT_ID, parent.id), thread.id);
+      await expect.element(page.getByTestId("side-thread-pane")).toBeVisible();
+    }
+    const editor = embedded
+      ? page.getByTestId("side-thread-pane").getByTestId("composer-editor")
+      : page.getByTestId("composer-editor");
+    await expectOrder(4);
+    await userEvent.type(editor, "keep this draft");
+    const start = page.getByRole("button", { name: "Live Voice", exact: true });
+    const shortcut = "{Control>}[Space]{/Control}";
+    // Text inputs and IME events must not activate the chat beneath them.
+    const field = document.createElement("input");
+    editor.element().parentElement!.append(field);
+    const chord = { key: " ", code: "Space", ctrlKey: true, bubbles: true, cancelable: true };
+    field.dispatchEvent(new KeyboardEvent("keydown", chord));
+    field.remove();
+    editor.element().dispatchEvent(new KeyboardEvent("keydown", { ...chord, isComposing: true }));
+    expect(capture).not.toHaveBeenCalled();
+    const state = useLiveVoiceState.getState();
+    expect(liveVoiceAction(state)).toBe((embedded ? state.side : state.main)?.toggle);
+    document.body.dispatchEvent(new KeyboardEvent("keydown", chord));
+    expect(capture).not.toHaveBeenCalled();
+    if (surface === "standalone") await start.click();
+    else await userEvent.keyboard(shortcut);
+
+    await expect
+      .element(page.getByRole("button", { name: "End Live Voice", exact: true }))
+      .toBeEnabled();
+    expect(target).toMatchObject({ threadId: thread.id, nativeId });
+    if (embedded) {
+      const pane = page.getByTestId("side-thread-pane").element() as HTMLElement;
+      pane.style.width = "340px";
+      const end = page.getByRole("button", { name: "End Live Voice", exact: true }).element();
+      expect(end.getBoundingClientRect().right).toBeLessThanOrEqual(
+        pane.getBoundingClientRect().right,
+      );
+      expect(pane.firstElementChild!.scrollWidth).toBeLessThanOrEqual(pane.clientWidth);
+      pane.style.removeProperty("width");
+    }
+    const meter = document.querySelector<HTMLCanvasElement>('[data-live-voice="live"] canvas')!;
+    const ink = () => {
+      const { data } = meter.getContext("2d")!.getImageData(0, 0, meter.width, meter.height);
+      let alpha = 0;
+      for (let i = 3; i < data.length; i += 4) alpha += data[i]!;
+      return alpha;
+    };
+    await vi.waitFor(() => expect(ink()).toBeGreaterThan(0));
+    const silent = ink();
+    const oscillator = context.createOscillator();
+    const gain = context.createGain();
+    gain.gain.value = 0.135;
+    oscillator.connect(gain).connect(destination);
+    await context.resume();
+    oscillator.start();
+    await vi.waitFor(() => expect(ink()).toBeGreaterThan(silent * 2), { timeout: 2500 });
+    oscillator.stop();
+    await vi.waitFor(() => expect(ink()).toBe(silent), { timeout: 3000 });
+    const task = {
+      ...thread,
+      providerThreads: [providerThread],
+      runs: [...thread.runs, { ...prior.runs[2]!, ordinal: 2 }],
+      items: items.slice(0, 6),
+    };
+    const run = task.runs[1]!;
+    const event = { threadId: thread.id, runId: run.id, occurredAt: items[4]!.updatedAt };
+    publishThreadEvent({
+      ...event,
+      id: EventId.make("voice-start"),
+      type: "run.created",
+      payload: { ...run, status: "running", completedAt: null },
+    });
+    publishThreadEvent({
+      ...event,
+      id: EventId.make("voice-prompt"),
+      type: "turn-item.updated",
+      payload: items[4]!,
+    });
+    await expectOrder(5);
+    await expect
+      .element(page.getByRole("button", { name: "End Live Voice", exact: true }))
+      .toBeEnabled();
+    expect(mic.getAudioTracks()[0]?.readyState).toBe("live");
+    await userEvent.click(editor);
+    await userEvent.keyboard("{Enter}");
+    expect(dispatchedCommands().filter((c) => c.type === "message.dispatch")).toEqual([]);
+    if (embedded) {
+      await page.getByTestId("composer-editor").first().click();
+      expect(liveVoiceAction(useLiveVoiceState.getState())).toBe(useLiveVoiceState.getState().end);
+      document.activeElement!.dispatchEvent(
+        new KeyboardEvent("keydown", { ...chord, repeat: true }),
+      );
+      expect(mic.getAudioTracks()[0]?.readyState).toBe("live");
+      await userEvent.keyboard(shortcut);
+      await vi.waitFor(() => expect(mic.getAudioTracks()[0]?.readyState).toBe("ended"));
+      expect(dispatchedCommands().map((c) => c.type)).not.toContain("run.interrupt");
+    }
+    publishThreadEvent({
+      ...event,
+      id: EventId.make("voice-reply"),
+      type: "turn-item.updated",
+      payload: items[5]!,
+    });
+    publishThreadEvent({
+      ...event,
+      id: EventId.make("voice-completed"),
+      type: "run.updated",
+      payload: run,
+    });
+    await expectOrder(6);
+    if (surface === "main")
+      await page.getByRole("button", { name: "End Live Voice", exact: true }).click();
+    if (surface === "standalone") {
+      (editor.element() as HTMLElement).blur();
+      expect(document.activeElement).toBe(document.body);
+      await userEvent.keyboard(shortcut);
+    }
+    await expect.element(start).toBeEnabled();
+    await expectOrder(6);
+    expect(mic.getAudioTracks()[0]?.readyState).toBe("ended");
+    expect(capture).toHaveBeenCalledOnce();
+    await expect.element(editor).toHaveTextContent("keep this draft");
+    await editor.click();
+    await userEvent.keyboard("{Enter}");
+    await vi.waitFor(() =>
+      expect(dispatchedCommands().filter((c) => c.type === "message.dispatch")).toMatchObject([
+        { threadId: thread.id, text: "keep this draft" },
+      ]),
+    );
+    const sent = dispatchedCommands().find((c) => c.type === "message.dispatch")!;
+    const reloaded = {
+      ...task,
+      runs: [...task.runs, { ...prior.runs[3]!, ordinal: 3, userMessageId: sent.messageId }],
+      items: items.map((i) =>
+        i.type === "user_message" && i.ordinal === 3000001
+          ? { ...i, messageId: sent.messageId }
+          : i,
+      ),
+    };
+    publishThreadSnapshot(reloaded);
+    await expectOrder(8);
+  },
+);

@@ -2,6 +2,7 @@ import type { KeybindingCommand, ResolvedKeybindingsConfig } from "@t3tools/cont
 import { normalizeThreadSearchQuery } from "@t3tools/shared/String";
 import { useEffect, useEffectEvent, useRef } from "react";
 import { PANEL_KEY_COMMANDS } from "../../appCommands";
+import { useLiveVoiceState } from "../../speech/liveVoiceState";
 import { isCommandPaletteOpen } from "../../commandPaletteBus";
 import {
   findStepFromShortcut,
@@ -49,6 +50,7 @@ const SIDE_CHAT_PANE_COMMANDS: ReadonlySet<KeybindingCommand> = new Set([
 /** A side chat's own commands, run from anywhere in its pane. */
 const SIDE_CHAT_OWN_COMMANDS: ReadonlySet<KeybindingCommand> = new Set([
   "chat.find",
+  "chat.liveVoice",
   "thread.copyReference",
   "thread.toggleRead",
   "thread.steerQueuedMessage",
@@ -75,6 +77,11 @@ function trackPopupOwner(target: EventTarget | null) {
   if (!isElementOfAnyWindow(target) || target.hasAttribute("data-base-ui-focus-guard")) return;
   const pane = target.closest("[data-side-chat-pane]");
   if (pane === null && isInsidePortalledPopup(target)) return;
+  if (target.ownerDocument === document && !isCommandPaletteOpen(window)) {
+    const focusedSide = pane?.getAttribute("data-side-chat-pane") ?? null;
+    if (useLiveVoiceState.getState().focusedSide !== focusedSide)
+      useLiveVoiceState.setState({ focusedSide });
+  }
   if (pane && embeddedPanes.has(pane)) popupOwners.set(target.ownerDocument, pane);
   else popupOwners.delete(target.ownerDocument);
 }
@@ -372,6 +379,7 @@ export function useChatShortcuts(input: ChatShortcutsInput) {
         embeddedPanes.delete(pane);
         if (popupOwners.get(pane.ownerDocument) === pane) popupOwners.delete(pane.ownerDocument);
         if (!hasPaneInWindow()) {
+          if (paneWindow === window) useLiveVoiceState.setState({ focusedSide: null });
           paneWindow.removeEventListener("focusin", onPopupOwnerEvent, true);
           paneWindow.removeEventListener("pointerdown", onPopupOwnerEvent, true);
         }

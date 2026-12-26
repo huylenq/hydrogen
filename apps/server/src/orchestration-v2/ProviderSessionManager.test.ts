@@ -338,6 +338,7 @@ function makeThreadCreatedEvent(input: {
   readonly now: DateTime.Utc;
   readonly projectId?: ProjectId;
   readonly delegatedBy?: ThreadId;
+  readonly sideOf?: ThreadId;
   readonly toolOverrides?: ThreadToolOverrides;
 }) {
   return Effect.gen(function* () {
@@ -363,8 +364,14 @@ function makeThreadCreatedEvent(input: {
       branch: null,
       worktreePath: null,
       activeProviderThreadId: providerThreadId,
-      lineage:
-        input.delegatedBy === undefined
+      lineage: input.sideOf
+        ? {
+            parentThreadId: input.sideOf,
+            rootThreadId: input.sideOf,
+            relationshipToParent: "fork",
+            sideChat: true,
+          }
+        : input.delegatedBy === undefined
           ? { parentThreadId: null, relationshipToParent: null, rootThreadId: input.threadId }
           : {
               parentThreadId: input.delegatedBy,
@@ -2954,9 +2961,9 @@ it.effect(
     }),
 );
 
-it.effect(
-  "Live Voice pins one loaded thread, rejects stale calls and appends both speakers before typing resumes",
-  () =>
+it.effect.each([false, true])(
+  "Live Voice pins one loaded thread, rejects stale calls and appends both speakers before typing resumes (side chat = %s)",
+  (side) =>
     Effect.gen(function* () {
       const state = yield* Ref.make(emptyState);
       yield* Effect.gen(function* () {
@@ -2980,7 +2987,12 @@ it.effect(
         });
         yield* sink.write({
           events: [
-            yield* makeThreadCreatedEvent({ idAllocator, threadId, now }),
+            yield* makeThreadCreatedEvent({
+              idAllocator,
+              threadId,
+              now,
+              ...(side ? { sideOf: ThreadId.make("busy-parent") } : {}),
+            }),
             {
               id: yield* idAllocator.allocate.event({ threadId }),
               type: "provider-thread.updated",
@@ -3015,6 +3027,17 @@ it.effect(
                     Effect.gen(function* () {
                       assert.deepEqual(input.initialItems, [{ role: "user", text: "lime 443" }]);
                       assert.equal(input.nativeId, nativeId);
+                      if (side) {
+                        assert.include(
+                          input.sideChatInstructions,
+                          "t3_thread_read on thread busy-parent",
+                        );
+                        assert.include(
+                          input.sideChatInstructions,
+                          "Only if the user explicitly asks",
+                        );
+                        assert.include(input.sideChatInstructions, "t3_thread_send");
+                      } else assert.isUndefined(input.sideChatInstructions);
                       yield* input.transcript("user", "orange panda");
                       const task = yield* input.adopt("orange panda", true);
                       assert.equal(task.providerThread.nativeThreadRef?.nativeId, nativeId);
@@ -3051,7 +3074,7 @@ it.effect(
           Stream.runCollect,
           Effect.forkChild,
         );
-        yield* Deferred.await(ready);
+        yield* Effect.raceFirst(Deferred.await(ready), Fiber.join(fiber));
         assert.isTrue(voice.held(threadId));
         assert.isFalse(voice.held(ThreadId.make("other")));
         assert.isTrue(Exit.isFailure(yield* Effect.exit(Stream.runDrain(stream))));

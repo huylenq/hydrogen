@@ -2,15 +2,21 @@ import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import type { EnvironmentId, ThreadId, LiveVoiceTarget } from "@t3tools/contracts";
 import { useGT, useMessages } from "gt-react";
 import { AudioLinesIcon, PhoneOffIcon } from "lucide-react";
-import { useContext, useLayoutEffect, useRef } from "react";
+import { useContext, useLayoutEffect, useRef, useState } from "react";
 import { useStableCallback } from "../../hooks/useStableCallback";
-import { randomUUID } from "../../lib/utils";
+import { cn, randomUUID } from "../../lib/utils";
 import { useLiveVoiceState } from "../../speech/liveVoiceState";
 import { hasActiveVoiceInputMatching } from "../../speech/voiceInputSession";
 import { primaryEnvironmentIdAtom } from "../../state/primaryEnvironment";
 import { formatEnvironmentQueryError } from "../../state/query";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
+import { makeLiveVoiceMeter } from "../../speech/liveVoiceMeter";
+import { VoiceLevelLine } from "../../components/chat/VoiceLevelLine";
+import {
+  VOICE_LEVEL_PILL_SURFACE,
+  VOICE_LEVEL_PILL_METER,
+} from "../../components/chat/VoiceInputPill";
 import { Button } from "../../components/ui/button";
 import { toastManager } from "../../components/ui/toast";
 
@@ -22,6 +28,10 @@ export function useLiveVoice(input: {
   threadId: ThreadId;
   key: string;
   busy: boolean;
+  visible: boolean;
+  available: boolean;
+  embedded: boolean;
+  shortcut: string | null | undefined;
   nativeId: string | null;
   focus: () => void;
 }) {
@@ -33,17 +43,26 @@ export function useLiveVoice(input: {
   const stop = useAtomCommand(serverEnvironment.stopLiveVoice, { reportFailure: false });
   const call = useRef<Call | null>(null);
   const phase = useLiveVoiceState((s) => (s.owner === key ? s.phase : "idle"));
-  const eligible =
-    !!window.desktopBridge &&
-    environmentId === primary &&
-    !!nativeId &&
-    (!input.busy || phase !== "idle");
+  const endActive = useLiveVoiceState((s) => s.end);
+  const [meter] = useState(makeLiveVoiceMeter);
+  const active = phase !== "idle";
+  const offered =
+    input.visible && !!window.desktopBridge && environmentId === primary && input.available;
+  const eligible = (input.visible && active) || (offered && !!nativeId && !input.busy);
+  const needsFirst = !active && offered && !nativeId && !input.busy;
+  const slot = input.embedded ? "side" : "main";
   const toggle = useStableCallback(() => {
     if (call.current) {
       call.current.end();
       return;
     }
-    if (!eligible || !nativeId || read().owner) return;
+    if (read()[slot]?.key !== key || read().owner) return;
+    if (needsFirst) {
+      toastManager.add({ type: "info", title: gt`Available after the first message.` });
+      input.focus();
+      return;
+    }
+    if (!eligible || !nativeId) return;
     if (hasActiveVoiceInputMatching(() => true)) {
       toastManager.add({ type: "info", title: gt`Stop recording` });
       return;
@@ -56,8 +75,14 @@ export function useLiveVoice(input: {
       disposed = false,
       answered = false;
     const audio = new Audio();
-    const closeMedia = () => {
+    let disconnectMeter: (() => void) | undefined;
+    const closeMic = () => {
+      disconnectMeter?.();
+      disconnectMeter = undefined;
       mic?.getTracks().forEach((track) => track.stop());
+    };
+    const closeMedia = () => {
+      closeMic();
       peer?.close();
       audio.pause();
       audio.srcObject = null;
@@ -70,7 +95,7 @@ export function useLiveVoice(input: {
       closeMedia();
       unsubscribe?.();
       call.current = null;
-      update({ owner: null, phase: "idle" });
+      update({ owner: null, end: null, phase: "idle" });
     };
     const fail = (title: string) => {
       if (disposed) return;
@@ -86,7 +111,7 @@ export function useLiveVoice(input: {
       update({ phase: "stopping" });
       clearTimeout(timeout);
       // Stop sending and playing immediately, keep signaling until Codex flushes the tail.
-      mic?.getTracks().forEach((track) => track.stop());
+      closeMic();
       audio.pause();
       if (!unsubscribe || !answered) {
         dispose();
@@ -102,7 +127,7 @@ export function useLiveVoice(input: {
     };
     let timeout = window.setTimeout(lost, 35000);
     call.current = { end, dispose };
-    update({ phase: "connecting", owner: key });
+    update({ phase: "connecting", owner: key, end });
     window.addEventListener("pagehide", dispose);
     const connect = async () => {
       const stream = await navigator.mediaDevices.getUserMedia({
@@ -119,6 +144,7 @@ export function useLiveVoice(input: {
       const track = stream.getAudioTracks()[0];
       if (!track) return lost();
       track.onended = lost;
+      disconnectMeter = meter.connect(stream, lost);
       // Keep capture independent of playback so the user can interrupt a reply.
       rtc.addTrack(track, stream);
       const channel = rtc.createDataChannel("oai-events");
@@ -170,14 +196,13 @@ export function useLiveVoice(input: {
   });
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Leaving the owning conversation must release its microphone and cancel the RPC stream.
   useLayoutEffect(() => {
-    if (!eligible && !call.current) return;
-    update({ toggle });
+    if (!eligible && !needsFirst) return;
+    update({ [slot]: { key, threadId, toggle } });
     return () => {
-      if (read().owner === key) call.current?.dispose();
-      if (read().toggle === toggle) update({ toggle: null });
+      call.current?.dispose();
+      if (read()[slot]?.toggle === toggle) update({ [slot]: null });
     };
-  }, [key, eligible, toggle]);
-  const active = phase !== "idle";
+  }, [key, slot, threadId, eligible, needsFirst, toggle]);
   const title =
     phase === "connecting"
       ? gt`Connecting…`
@@ -186,28 +211,67 @@ export function useLiveVoice(input: {
         : active
           ? gt`End Live Voice`
           : gt`Live Voice`;
+  const hint = needsFirst
+    ? gt`Available after the first message.`
+    : active
+      ? title
+      : gt`Live Voice with ChatGPT uses your microphone and recent conversation.`;
+  const tooltip = [hint, input.shortcut].filter(Boolean).join("  ");
   return {
     active,
-    toggle: eligible || active ? toggle : null,
+    canHangUp: !!endActive,
+    toggle: endActive ?? (eligible || needsFirst ? toggle : null),
     button:
-      eligible || active ? (
+      eligible || needsFirst ? (
         <div className="pointer-events-auto [-webkit-app-region:no-drag] flex shrink-0 items-center">
-          <Button
-            variant={active ? "outline" : "ghost"}
-            size={active ? "xs" : "icon-sm"}
-            aria-label={title}
-            aria-pressed={active}
-            disabled={phase === "stopping"}
-            title={
-              active
-                ? title
-                : gt`Live Voice with ChatGPT uses your microphone and recent conversation.`
-            }
-            onClick={toggle}
-          >
-            {active ? <PhoneOffIcon /> : <AudioLinesIcon />}
-            {active ? title : null}
-          </Button>
+          {active ? (
+            <div
+              data-live-voice={phase}
+              className={cn(
+                VOICE_LEVEL_PILL_SURFACE,
+                "flex h-8 items-center gap-1.5 rounded-full pr-1 pl-3 text-xs font-medium",
+              )}
+            >
+              <span role="status" className="max-w-32 truncate">
+                {phase === "live" ? gt`Listening` : title}
+              </span>
+              {phase === "live" ? (
+                <VoiceLevelLine
+                  history={meter.history}
+                  subscribe={meter.subscribe}
+                  fadeEdges="symmetric"
+                  className={cn(
+                    VOICE_LEVEL_PILL_METER,
+                    input.embedded ? "w-16" : "w-28",
+                    "text-success",
+                  )}
+                />
+              ) : null}
+              <Button
+                variant="destructive"
+                size="icon-xs-pill"
+                aria-label={title}
+                aria-pressed
+                disabled={phase === "stopping"}
+                title={tooltip}
+                onClick={toggle}
+              >
+                <PhoneOffIcon />
+              </Button>
+            </div>
+          ) : (
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label={title}
+              aria-pressed={false}
+              disabled={!!endActive}
+              title={tooltip}
+              onClick={toggle}
+            >
+              <AudioLinesIcon />
+            </Button>
+          )}
         </div>
       ) : null,
   };

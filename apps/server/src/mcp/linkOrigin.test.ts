@@ -1,3 +1,4 @@
+import { ClaudeProviderCapabilities } from "../orchestration-v2/Adapters/ClaudeAdapterSupport.ts";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
@@ -74,6 +75,7 @@ const adapter: ProviderAdapter.ProviderAdapter["Service"] = {
   openSession: () => Effect.die("No provider process needed for these commands"),
 };
 
+const claude = ProviderInstanceId.make("claudeAgent");
 const makeTestLayer = () => {
   const layerDatabase = SqlitePersistence.layerMemory.pipe(Layer.provide(NodeServices.layer));
   const layerConfig = ServerConfig.layerTest(process.cwd(), { prefix: "t3-link-origin-" }).pipe(
@@ -98,7 +100,15 @@ const makeTestLayer = () => {
   );
   const layerOrchestrator = ProviderReplayHarness.layerWithRegistry(
     { name: "link-origin" },
-    ProviderAdapterRegistry.layerFromAdapters([adapter]),
+    ProviderAdapterRegistry.layerFromAdapters([
+      adapter,
+      {
+        ...adapter,
+        instanceId: claude,
+        driver: ProviderDriverKind.make("claudeAgent"),
+        getCapabilities: () => Effect.succeed(ClaudeProviderCapabilities),
+      },
+    ]),
     { databaseLayer: layerDatabase, runEffectWorker: false, threadGroupsEnabled: true },
   );
   const layerOrchestration = ThreadManagement.layer.pipe(
@@ -460,6 +470,99 @@ it.layer(makeTestLayer())("work a link starts", (it) => {
       const read = yield* call(laptop, "t3_thread_read", { threadId: users });
       assert.equal(read.isError, false);
     }),
+  );
+
+  it.effect(
+    "a voice side chat reads a busy Claude parent and can send only through the normal tools",
+    () =>
+      Effect.gen(function* () {
+        const orchestrator = yield* Orchestrator.OrchestratorV2;
+        const projections = yield* ProjectionStore.ProjectionStoreV2;
+        const parent = ThreadId.make("thread:voice-parent");
+        const side = ThreadId.make("thread:voice-side");
+        const codexModel = { instanceId, model: "gpt-5" };
+        const parentModel = { instanceId: claude, model: "claude-opus-4-6" };
+        yield* orchestrator.dispatch({
+          type: "thread.create",
+          commandId: CommandId.make("create:voice-parent"),
+          threadId: parent,
+          projectId,
+          title: "Layout",
+          modelSelection: parentModel,
+          runtimeMode: "full-access",
+          interactionMode: "default",
+          branch: null,
+          worktreePath: null,
+          createdBy: "user",
+          creationSource: "web",
+        });
+        const start = (threadId: ThreadId, text: string) =>
+          orchestrator.dispatch({
+            type: "message.dispatch",
+            createdBy: "user",
+            creationSource: "web",
+            commandId: CommandId.make("start:" + threadId),
+            threadId,
+            messageId: MessageId.make("message:" + threadId),
+            text,
+            attachments: [],
+            modelSelection: threadId === side ? codexModel : parentModel,
+            dispatchMode: { type: "start_immediately" },
+          });
+        yield* start(parent, "Check the margins.");
+        yield* orchestrator.dispatch({
+          type: "thread.fork",
+          commandId: CommandId.make("fork:voice"),
+          sourceThreadId: parent,
+          targetThreadId: side,
+          sourcePoint: { type: "latest_stable" },
+          sideChat: true,
+          createdBy: "user",
+          creationSource: "web",
+        });
+        yield* start(side, "Private aside. Ask the parent to check page three.");
+        const scope: McpInvocationContext.McpInvocationScope = {
+          environmentId: boxEnvironmentId,
+          requestNamespace: "session:voice-side",
+          thread: { threadId: side, providerSessionId: "session", providerInstanceId: instanceId },
+          client: undefined,
+          capabilities: new Set(["orchestration"]),
+          issuedAt: 0,
+        };
+        const before = yield* projections.getThreadProjection(parent);
+        const fork = yield* projections.getThreadProjection(side);
+        assert.equal(fork.thread.lineage.parentThreadId, parent);
+        assert.equal(fork.thread.lineage.sideChat, true);
+        assert.equal(fork.thread.modelSelection.instanceId, instanceId);
+        assert.include(
+          fork.contextHandoffs.map((h) => h.summaryText).join("\n"),
+          "t3_thread_read on thread " + parent,
+        );
+        assert.isNotNull((yield* projections.getThreadShell(parent))?.activeRunId);
+        const read = yield* call(scope, "t3_thread_read", { threadId: parent, view: "activity" });
+        assert.equal(read.isError, false, JSON.stringify(read.content));
+        assert.include(JSON.stringify(read.structuredContent), "Check the margins.");
+        assert.deepEqual(
+          (yield* projections.getThreadProjection(parent)).messages,
+          before.messages,
+        );
+        const send = { threadId: parent, message: "Check page three.", mode: "auto" };
+        const denied = yield* call({ ...scope, capabilities: new Set() }, "t3_thread_send", send);
+        assert.equal(failureCode(denied), "capability_denied");
+        assert.deepEqual(
+          (yield* projections.getThreadProjection(parent)).messages,
+          before.messages,
+        );
+        const sent = yield* call(scope, "t3_thread_send", send);
+        assert.equal(sent.isError, false, JSON.stringify(sent.content));
+        const after = yield* projections.getThreadProjection(parent);
+        assert.equal(after.thread.modelSelection.instanceId, claude);
+        assert.deepEqual(
+          after.messages.map((m) => m.text),
+          ["Check the margins.", send.message],
+        );
+        assert.equal(after.runs[0]?.status, before.runs[0]?.status);
+      }),
   );
 
   it.effect("thread groups reach agents only while the Labs setting is on", () =>

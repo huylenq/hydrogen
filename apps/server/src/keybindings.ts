@@ -109,7 +109,18 @@ const LATE_DEFAULT_KEYBINDINGS: ReadonlyArray<{
   readonly match: KeybindingRule;
   readonly add?: KeybindingRule;
   readonly replaceWith?: KeybindingRule;
+  readonly skipIfShortcutTaken?: boolean;
 }> = [
+  {
+    id: "chat.liveVoice:ctrl+space",
+    skipIfShortcutTaken: true,
+    match: {
+      key: "ctrl+alt+v",
+      command: "chat.liveVoice",
+      when: "isDesktop && isMac && !terminalFocus",
+    },
+    replaceWith: defaultKeybinding("chat.liveVoice", "ctrl+space"),
+  },
   {
     id: "thread.next:ctrl+tab",
     match: { key: "ctrl+tab", command: "thread.recent.next", when: "isDesktop" },
@@ -563,8 +574,22 @@ const make = Effect.gen(function* () {
         }
         missingDefaults.push(defaultRule);
       }
-      const matchedDefaults = pendingLateDefaults.filter(({ match }) =>
-        customConfig.some((entry) => isSameKeybindingRule(entry, match)),
+      const matchedDefaults = pendingLateDefaults.filter(
+        ({ match, replaceWith, skipIfShortcutTaken }) => {
+          // A saved shortcut can cover more contexts than the new default. Leave it alone.
+          if (
+            skipIfShortcutTaken &&
+            replaceWith &&
+            customConfig.some((entry) =>
+              hasSameShortcutContext(
+                { key: entry.key, command: entry.command },
+                { key: replaceWith.key, command: replaceWith.command },
+              ),
+            )
+          )
+            return false;
+          return customConfig.some((entry) => isSameKeybindingRule(entry, match));
+        },
       );
       for (const { add } of matchedDefaults) {
         if (

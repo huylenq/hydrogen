@@ -116,7 +116,7 @@ import { useAtomValue } from "@effect/atom-react";
 import { type DraftId, useComposerDraftStore } from "../composerDraftStore";
 import { isDesktopLocalConnectionTarget } from "../connection/desktopLocal";
 import { useDesktopLocalBootstraps } from "../connection/useDesktopLocalBootstraps";
-import { useLiveVoiceState } from "../speech/liveVoiceState";
+import { liveVoiceAction, useLiveVoiceState } from "../speech/liveVoiceState";
 import { useHandleNewThread } from "../hooks/useHandleNewThread";
 import { useActiveCopyReferenceTarget } from "../hooks/useActiveCopyReferenceTarget";
 import { configuredHostedAppUrl } from "../hostedPairing";
@@ -1940,7 +1940,8 @@ function OpenCommandPaletteDialog(props: {
     });
   }
 
-  if (voice.toggle)
+  const toggleVoice = liveVoiceAction(voice);
+  if (toggleVoice)
     actionItems.push({
       kind: "action",
       value: "action:live-voice",
@@ -1948,7 +1949,8 @@ function OpenCommandPaletteDialog(props: {
       icon: <AudioLinesIcon className={ITEM_ICON_CLASS} />,
       disabled: voice.phase === "stopping",
       searchTerms: ["voice", "chatgpt"],
-      run: async () => voice.toggle?.(),
+      shortcutCommand: "chat.liveVoice",
+      run: async () => toggleVoice(),
     });
   actionItems.push(...currentThreadActionItems);
 

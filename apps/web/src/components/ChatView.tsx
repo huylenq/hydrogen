@@ -1,5 +1,6 @@
 import type { ComposerDispatchMode } from "@t3tools/client-runtime/state/composer-dispatch";
 import type { ComposerSubmissionIntent } from "../composer-logic";
+import { createPortal } from "react-dom";
 import { useLiveVoice } from "../customizations/huy/LiveVoice";
 import { useHuyChatIntegration } from "../customizations/huy/useHuyChatIntegration";
 import { useNarrowWorkspace } from "../customizations/huy/useHuyWorkspaceGeometry";
@@ -191,7 +192,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { BackgroundThreadContext } from "./chat/backgroundThread";
+import { BackgroundThreadContext, HiddenThreadContext } from "./chat/backgroundThread";
 import { WorkspaceMutationIdContext } from "./chat/ChatMarkdownMedia";
 import { useLocation, useNavigate } from "@tanstack/react-router";
 import {
@@ -536,6 +537,7 @@ type ChatViewProps =
       forceExpandedMobileComposer?: boolean;
       /** A side chat in its parent's right panel; the parent keeps the keyboard and workspace UI. */
       embedded?: SideChatParentPanel;
+      sideVoiceSlot?: HTMLDivElement | null;
       routeKind: "server";
       draftId?: never;
     }
@@ -2128,6 +2130,7 @@ export default function ChatView(props: ChatViewProps) {
     filesHead === null ? workspaceMutationId : `${workspaceMutationId ?? ""}:${filesHead}`;
   const keybindings = useAtomValue(primaryServerKeybindingsAtom);
   const backgroundThread = use(BackgroundThreadContext);
+  const hiddenThread = use(HiddenThreadContext);
   const ownerDocument = view.document;
   const scriptKeybindings =
     environmentById.get(environmentId)?.serverConfig?.keybindings ?? DEFAULT_RESOLVED_KEYBINDINGS;
@@ -3426,13 +3429,20 @@ export default function ChatView(props: ChatViewProps) {
     key: routeThreadKey,
     focus: focusComposerStable,
     busy: isSendBusy,
-    nativeId:
-      !embedded &&
-      !poppedOut &&
-      !backgroundThread &&
+    embedded,
+    visible: view === window && !hiddenThread,
+    shortcut: shortcutLabelForCommand(keybindings, "chat.liveVoice"),
+    available:
       canOperateThread &&
       isServerThread &&
-      activeProviderThread?.nativeThreadRef?.driver === "codex" &&
+      activeThread?.lineage.relationshipToParent !== "subagent" &&
+      selectedProvider === "codex" &&
+      (embedded
+        ? sideChatParentRef !== null && props.routeKind === "server" && !!props.sideVoiceSlot
+        : !backgroundThread),
+    nativeId:
+      activeProviderThread?.providerInstanceId === activeProviderInstanceId &&
+      activeProviderThread.nativeThreadRef?.driver === "codex" &&
       activeProviderThread.nativeThreadRef.strength === "strong"
         ? activeProviderThread.nativeThreadRef.nativeId
         : null,
@@ -3468,7 +3478,25 @@ export default function ChatView(props: ChatViewProps) {
       ...rightPanelShortcuts,
       ...threadLifecycleShortcuts,
       "chat.liveVoice": ({ event }) => {
-        if (!voice.toggle) return false;
+        const target = event.target;
+        // The start button unmounts during connection. A key on the document may
+        // end that call, but must never start one in an ambiguous pane.
+        const hangUpWithoutFocus =
+          target === ownerDocument.body &&
+          voice.canHangUp &&
+          !ownerDocument.querySelector('[role="dialog"],[role="menu"]');
+        if (
+          event.isComposing ||
+          event.keyCode === 229 ||
+          !(target instanceof Element) ||
+          (!hangUpWithoutFocus && !target.closest("[data-chat-column],[data-side-chat-pane]")) ||
+          target.closest("[data-keybinding-capture],input,textarea,select,[role=menu]") ||
+          target.closest("[role=dialog]")?.closest("[data-chat-column],[data-side-chat-pane]") ||
+          (isEditableFocused(target) && !target.closest('[data-testid="composer-editor"]')) ||
+          getShortcutContext(target).modelPickerOpen ||
+          !voice.toggle
+        )
+          return false;
         if (!event.repeat) voice.toggle();
       },
       "rightPanel.close": ({ event }) => {
@@ -4252,6 +4280,9 @@ export default function ChatView(props: ChatViewProps) {
       ref={setWorkspaceLayoutElement}
       className="relative flex min-h-0 min-w-0 flex-1 overflow-hidden bg-background"
     >
+      {embedded && props.routeKind === "server" && props.sideVoiceSlot
+        ? createPortal(voice.button, props.sideVoiceSlot)
+        : null}
       {embedded ? null : (
         <DeviceSetupDialogHost threadKey={activeThreadKey} threadRef={activeThreadRef} />
       )}
