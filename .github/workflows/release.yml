@@ -241,6 +241,7 @@ jobs:
         with:
           name: release-dependency-verification
           path: ${{ runner.temp }}/pnpm-metadata/lockfile-verified.jsonl
+          retention-days: 1
 
   quality:
     name: Release quality checks
