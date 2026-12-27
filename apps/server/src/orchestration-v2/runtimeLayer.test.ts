@@ -1492,13 +1492,13 @@ it.layer(layerTest)("OrchestrationV2LayerLive", (it) => {
         Stream.runDrain,
         Effect.forkScoped,
       );
-      const call = yield* orchestrator.voice.start({ ...target, offer: "offer" }).pipe(
+      const call = yield* orchestrator.startLiveVoice({ ...target, offer: "offer" }).pipe(
         Stream.runDrain,
         Effect.tapError((e) => Effect.logError(e.message)),
         Effect.forkScoped,
       );
       yield* Fiber.join(settled);
-      yield* orchestrator.voice.stop(target);
+      yield* orchestrator.stopLiveVoice(target);
       yield* Fiber.join(call);
       yield* worker.drain();
       const result = yield* orchestrator.getThreadProjection(threadId);

@@ -4246,13 +4246,13 @@ const layerWsRpc = (
           [WS_METHODS.chatGptImportProfile]: (input) => providerAuth.importProfile(input),
           [WS_METHODS.liveVoice]: (input) =>
             currentSession.subject === "desktop-bootstrap"
-              ? orchestrationEngine.voice.start(input)
+              ? orchestrationEngine.startLiveVoice(input)
               : Stream.fail(
                   new LiveVoiceError({ message: "Live Voice needs the local desktop connection." }),
                 ),
           [WS_METHODS.stopLiveVoice]: (input) =>
             currentSession.subject === "desktop-bootstrap"
-              ? orchestrationEngine.voice.stop(input)
+              ? orchestrationEngine.stopLiveVoice(input)
               : Effect.fail(
                   new LiveVoiceError({ message: "Live Voice needs the local desktop connection." }),
                 ),

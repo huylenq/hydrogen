@@ -500,7 +500,8 @@ export interface OrchestratorV2DispatchResult {
 }
 
 export interface OrchestratorV2Shape {
-  readonly voice: Effect.Success<typeof makeLiveVoice>;
+  readonly startLiveVoice: Effect.Success<typeof makeLiveVoice>["start"];
+  readonly stopLiveVoice: Effect.Success<typeof makeLiveVoice>["stop"];
   readonly resumeQueuedRuns: Effect.Effect<number, OrchestratorV2Error>;
   readonly recoverDelegatedTasks: Effect.Effect<void>;
   readonly recoverDelegatedTask: (
@@ -20210,7 +20211,8 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     );
 
   return OrchestratorV2.of({
-    voice,
+    startLiveVoice: voice.start,
+    stopLiveVoice: voice.stop,
     resumeQueuedRuns,
     recoverDelegatedTasks,
     recoverDelegatedTask,
