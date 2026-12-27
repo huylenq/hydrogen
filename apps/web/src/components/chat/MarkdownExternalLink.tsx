@@ -1,5 +1,4 @@
 import { faviconUrlForOrigin } from "@t3tools/shared/favicon";
-import { GlobeIcon } from "lucide-react";
 import { Children, memo, useState, type ReactNode } from "react";
 
 import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
@@ -8,43 +7,50 @@ import { cn } from "../../lib/utils";
 import { sourceControlIcon } from "../../sourceControlPresentation";
 
 // Inline-level and selectable: triple-click selection stops at block-level and select-none boxes.
-const MARKDOWN_LINK_FAVICON_CLASS_NAME = "inline-block size-[14px] [vertical-align:-0.125em]";
-
-const failedFaviconHosts = new Set<string>();
+const MARKDOWN_LINK_FAVICON_CLASS_NAME =
+  "ms-[0.25em] me-[0.2em] inline-block size-[14px] [vertical-align:-0.125em]";
 
 function sourceControlHostIcon(host: string): ReactNode {
   const definition = sourceControlClients.findByPublicDomain(host);
   if (definition === undefined) return null;
   const Icon = sourceControlIcon(definition);
-  return <Icon className={MARKDOWN_LINK_FAVICON_CLASS_NAME} />;
+  return <Icon aria-hidden className={MARKDOWN_LINK_FAVICON_CLASS_NAME} />;
 }
 
 const MarkdownLinkFavicon = memo(function MarkdownLinkFavicon({ host }: { host: string }) {
-  const [failedHost, setFailedHost] = useState<string | null>(null);
   const brandIcon = sourceControlHostIcon(host);
-  const faviconUrl = brandIcon ? null : faviconUrlForOrigin(`https://${host}`);
-  return (
-    <span className="ms-[0.25em] me-[0.2em]" aria-hidden>
-      {brandIcon ? (
-        brandIcon
-      ) : faviconUrl === null || failedHost === host || failedFaviconHosts.has(host) ? (
-        <GlobeIcon className={MARKDOWN_LINK_FAVICON_CLASS_NAME} />
-      ) : (
-        <img
-          src={faviconUrl}
-          alt=""
-          loading="lazy"
-          draggable={false}
-          className={cn(MARKDOWN_LINK_FAVICON_CLASS_NAME, "rounded-sm")}
-          onError={() => {
-            failedFaviconHosts.add(host);
-            setFailedHost(host);
-          }}
-        />
-      )}
-    </span>
-  );
+  if (brandIcon) return brandIcon;
+  const src = faviconUrlForOrigin(`https://${host}`, 32);
+  return src ? <GoogleFavicon key={src} src={src} /> : null;
 });
+
+function GoogleFavicon({ src }: { src: string }) {
+  const [status, setStatus] = useState<"loading" | "loaded" | "failed">("loading");
+  if (status === "failed") return null;
+  return (
+    <img
+      src={src}
+      alt=""
+      loading="lazy"
+      referrerPolicy="no-referrer"
+      draggable={false}
+      className={
+        status === "loaded"
+          ? cn(MARKDOWN_LINK_FAVICON_CLASS_NAME, "rounded-sm")
+          : "invisible absolute size-px"
+      }
+      onLoad={({ currentTarget }) => {
+        // Google can return a decodable 16px globe even for a missing 32px icon.
+        setStatus(
+          currentTarget.naturalWidth === 16 && currentTarget.naturalHeight === 16
+            ? "failed"
+            : "loaded",
+        );
+      }}
+      onError={() => setStatus("failed")}
+    />
+  );
+}
 
 function leadingExternalLinkTextLength(text: string): number {
   const protocol = /^(?:https?:\/\/)/i.exec(text)?.[0];

@@ -20,6 +20,10 @@ Known limitation: packaged builds show both names. Finder, the Dock, the bold ap
 
 On macOS the desktop app records its own `.app` bundle in `desktop-app.json` (`{"version":1,"appPath":…,"development":…}`) in its state directory, the same directory the app control socket address is derived from, each time it starts. Lexicon reads it to launch Hydrogen when the socket is not answering, so it never assumes a checkout path or `/Applications`. A development bundle only works while its dev runner serves the renderer, so Lexicon asks for `vp run dev:desktop` in that checkout instead of launching it. The file is replaced atomically and is fork-only; upstream ignores it.
 
+## External link favicons
+
+Web and desktop Markdown links show a source-control logo when available. For other public sites, request a 32px icon from Google using only the hostname. Leave the link text alone while loading, on failure, or when Google returns its 16px default globe. Private and Tailscale links stay text-only. Never fetch a linked site for its icon. See [Markdown coverage](apps/web/src/components/ChatMarkdown.browser.test.tsx) and [host classification](packages/shared/src/hostClassification.test.ts).
+
 ## Project move
 
 `t3 project move <project> <path>` repoints a project at its moved checkout and keeps its threads. It sends `project.update` with the new `workspaceRoot`, which the server already supports, through the running server like the other `t3 project` commands. The project may be named by id or by its stored path; a stored path whose directory is gone is matched after resolving `~`, relative segments, and trailing slashes. The server refuses a path that another active project already uses. Linked worktrees keep pointing at the old `.git` until `git worktree repair` runs in the new checkout, which the command reminds you of. For the desktop dev state, run it from the checkout with `VITE_DEV_SERVER_URL` set and no `--base-dir`, so it targets `~/.t3/dev`.
