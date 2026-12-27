@@ -1,7 +1,7 @@
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import type { EnvironmentId, ThreadId, LiveVoiceTarget } from "@t3tools/contracts";
 import { useGT, useMessages } from "gt-react";
-import { AudioLinesIcon, PhoneOffIcon } from "lucide-react";
+import { PhoneIcon, PhoneOffIcon } from "lucide-react";
 import { useContext, useLayoutEffect, useRef, useState } from "react";
 import { useStableCallback } from "../../hooks/useStableCallback";
 import { cn, randomUUID } from "../../lib/utils";
@@ -18,6 +18,7 @@ import {
   VOICE_LEVEL_PILL_METER,
 } from "../../components/chat/VoiceInputPill";
 import { Button } from "../../components/ui/button";
+import { Spinner } from "../../components/ui/spinner";
 import { toastManager } from "../../components/ui/toast";
 
 type Call = { end: () => void; dispose: () => void };
@@ -203,13 +204,14 @@ export function useLiveVoice(input: {
       if (read()[slot]?.toggle === toggle) update({ [slot]: null });
     };
   }, [key, slot, threadId, eligible, needsFirst, toggle]);
+  const endLabel = gt`End Live Voice`;
   const title =
     phase === "connecting"
       ? gt`Connecting…`
       : phase === "stopping"
         ? gt`Ending voice…`
         : active
-          ? gt`End Live Voice`
+          ? endLabel
           : gt`Live Voice`;
   const hint = needsFirst
     ? gt`Available after the first message.`
@@ -223,16 +225,15 @@ export function useLiveVoice(input: {
     toggle: endActive ?? (eligible || needsFirst ? toggle : null),
     button:
       eligible || needsFirst ? (
-        <div className="pointer-events-auto [-webkit-app-region:no-drag] flex shrink-0 items-center">
+        <div data-live-voice={phase} className="pointer-events-auto max-w-full">
           {active ? (
             <div
-              data-live-voice={phase}
               className={cn(
                 VOICE_LEVEL_PILL_SURFACE,
-                "flex h-8 items-center gap-1.5 rounded-full pr-1 pl-3 text-xs font-medium",
+                "flex h-8 w-50 max-w-full items-center gap-1 rounded-full pr-1 pl-2",
               )}
             >
-              <span role="status" className="max-w-32 truncate">
+              <span role="status" className="sr-only">
                 {phase === "live" ? gt`Listening` : title}
               </span>
               {phase === "live" ? (
@@ -240,18 +241,19 @@ export function useLiveVoice(input: {
                   history={meter.history}
                   subscribe={meter.subscribe}
                   fadeEdges="symmetric"
-                  className={cn(
-                    VOICE_LEVEL_PILL_METER,
-                    "w-16 @[32rem]/voice-header:w-28",
-                    "text-success",
-                  )}
+                  className={cn(VOICE_LEVEL_PILL_METER, "flex-1")}
                 />
-              ) : null}
+              ) : (
+                <div className="flex flex-1 justify-center">
+                  <Spinner aria-hidden size="sm" tone="muted" />
+                </div>
+              )}
               <Button
                 data-slot="live-voice-end"
                 variant="destructive"
                 size="icon-xs-pill"
-                aria-label={title}
+                className="min-h-6 min-w-6"
+                aria-label={endLabel}
                 aria-pressed
                 disabled={phase === "stopping"}
                 title={tooltip}
@@ -263,15 +265,16 @@ export function useLiveVoice(input: {
           ) : (
             <Button
               data-slot="live-voice-start"
-              variant="ghost"
-              size="icon-sm"
+              variant="outline"
+              size="sm-pill"
+              className="min-w-8.5"
               aria-label={title}
               aria-pressed={false}
               disabled={!!endActive}
               title={tooltip}
               onClick={toggle}
             >
-              <AudioLinesIcon />
+              <PhoneIcon className="size-3.5" />
             </Button>
           )}
         </div>

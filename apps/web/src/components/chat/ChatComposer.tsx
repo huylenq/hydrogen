@@ -528,6 +528,7 @@ export interface ChatComposerProps {
   bannerItems: readonly ComposerBannerStackItem[];
   /** The Scroll to end button is showing just above the composer, where the level pill floats. */
   scrollToEndShown?: boolean;
+  liveVoiceControl?: React.ReactElement | null;
   resumeCompactionTokens: number | null;
   keepFullHistory: boolean;
   onToggleKeepFullHistory: () => void;
@@ -2477,30 +2478,37 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   });
   const dictationLevelFloats =
     speechInput.state.phase === "recording" || speechInput.state.phase === "transcribing";
+  const showVoicePill = dictationLevelFloats || !!props.liveVoiceControl;
   // The stack holds this form and the cards a parent renders above it, so the meter clears them all.
-  const [dictationPillHost, setDictationPillHost] = useState<HTMLElement | null>(null);
+  const [voicePillHost, setVoicePillHost] = useState<HTMLElement | null>(null);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- finds the composer stack a parent renders, in the DOM
   useLayoutEffect(() => {
-    setDictationPillHost(
-      dictationLevelFloats
+    setVoicePillHost(
+      showVoicePill
         ? (composerFormRef.current?.closest<HTMLElement>('[data-chat-composer-stack="true"]') ??
             null)
         : null,
     );
-  }, [dictationLevelFloats]);
-  const dictationPill = dictationLevelFloats ? (
+  }, [showVoicePill]);
+  const voicePill = showVoicePill ? (
     <div
-      data-chat-composer-dictation-pill="true"
+      data-chat-composer-dictation-pill={dictationLevelFloats || undefined}
       className={cn(
         "pointer-events-none absolute inset-x-0 bottom-full z-20 flex justify-center",
-        // Both sit centered above the composer, so the pill moves above the button.
-        props.scrollToEndShown && !composerSuggestionsVisible ? "mb-12" : "mb-2",
+        // Dictation floats above Scroll to end. Live Voice already has room below it.
+        dictationLevelFloats && props.scrollToEndShown && !composerSuggestionsVisible
+          ? "mb-12"
+          : "mb-2",
       )}
     >
-      <ComposerDictationLevelPill
-        ownerKey={questionAttachmentTarget ?? composerDraftTargetKey}
-        live={speechInput.state.phase === "recording"}
-      />
+      {dictationLevelFloats ? (
+        <ComposerDictationLevelPill
+          ownerKey={questionAttachmentTarget ?? composerDraftTargetKey}
+          live={speechInput.state.phase === "recording"}
+        />
+      ) : (
+        props.liveVoiceControl
+      )}
     </div>
   ) : null;
   const speechDownload = speechInput.state.phase === "idle" ? (speechInput.download ?? null) : null;
@@ -4912,11 +4920,11 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       data-chat-composer-form="true"
       {...threadContextDropTargetProps()}
     >
-      {dictationPill === null || composerSuggestionsVisible ? null : dictationPillHost ? (
-        createPortal(dictationPill, dictationPillHost)
+      {voicePill === null || composerSuggestionsVisible ? null : voicePillHost ? (
+        createPortal(voicePill, voicePillHost)
       ) : (
         // Zero height, so the composer and its banners keep their place under the floating meter.
-        <div className="relative">{dictationPill}</div>
+        <div className="relative">{voicePill}</div>
       )}
       <ComposerBanner.Dock>
         <ComposerBanner.Column>
@@ -5113,7 +5121,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                 open={composerSuggestionsVisible}
                 anchor={composerMenuAnchor}
               >
-                {dictationPill}
+                {voicePill}
                 <ComposerCommandMenu
                   listId={composerSuggestionListId}
                   items={composerMenuItems}

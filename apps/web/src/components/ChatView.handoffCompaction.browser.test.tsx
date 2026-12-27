@@ -23,6 +23,7 @@ import { page, userEvent } from "vite-plus/test/browser";
 
 import { createSilentAudioContext } from "~/speech/liveVoiceMeter";
 import { liveVoiceAction, useLiveVoiceState } from "~/speech/liveVoiceState";
+import { inspectFlowConversation, useFlowStore } from "~/flowStore";
 import { useRightPanelStore } from "~/rightPanelStore";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { AppRoot } from "~/AppRoot";
@@ -348,6 +349,7 @@ it.each(["main", "side", "standalone", "docked"])(
     const capture = vi.spyOn(navigator.mediaDevices, "getUserMedia").mockResolvedValue(mic);
     await using _cleanup = {
       async [Symbol.asyncDispose]() {
+        if (docked) useFlowStore.getState().setOpen(false);
         capture.mockRestore();
         remote.close();
         await context.close();
@@ -408,20 +410,19 @@ it.each(["main", "side", "standalone", "docked"])(
     const mainEditor = page.getByTestId("composer-editor").first();
     const sideEditor = pane.getByTestId("composer-editor");
     const editor = embedded ? sideEditor : mainEditor;
-    const checkHeader = (control: Element) => {
-      const header = document.querySelector("[data-chat-header]")!;
-      expect(header.contains(control)).toBe(true);
-      const bounds = control.getBoundingClientRect();
-      const divider = pane.element().getBoundingClientRect().left;
-      expect(bounds.left).toBeGreaterThan(header.getBoundingClientRect().left);
-      expect(bounds.right).toBeLessThanOrEqual(divider);
-      expect(sideStart.element().getBoundingClientRect().left).toBeGreaterThan(divider);
+    const checkOwner = (control: Element, owner: Element) => {
+      const stack = owner.closest("[data-chat-composer-stack]")!;
+      expect(stack.contains(control)).toBe(true);
+      expect(control.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+        stack.getBoundingClientRect().top,
+      );
     };
     await userEvent.type(editor, "keep this draft");
     const buttons = page.getByRole("button", { name: "Live Voice", exact: true });
     expect(buttons.elements()).toHaveLength(docked ? 2 : 1);
     const start = buttons.first();
-    if (docked) checkHeader(start.element());
+    checkOwner(start.element(), editor.element());
+    if (docked) checkOwner(sideStart.element(), sideEditor.element());
     const shortcut = "{Control>}[Space]{/Control}";
     // Text inputs and IME events must not activate the chat beneath them.
     const field = document.createElement("input");
@@ -441,10 +442,15 @@ it.each(["main", "side", "standalone", "docked"])(
     await expect
       .element(page.getByRole("button", { name: "End Live Voice", exact: true }))
       .toBeEnabled();
+    const live = page.getByRole("status").filter({ hasText: "Listening" });
+    await expect.element(live).toBeInTheDocument();
     expect(target).toMatchObject({ threadId: thread.id, nativeId });
     if (docked) {
+      useFlowStore.getState().setOpen(true);
+      inspectFlowConversation(scopeThreadRef(ENVIRONMENT_ID, thread.id));
+      await vi.waitFor(() => expect(document.querySelector("[data-flow]")).not.toBeNull());
       await sideEditor.click();
-      checkHeader(document.querySelector('[data-live-voice="live"]')!);
+      checkOwner(sideStart.element(), sideEditor.element());
       await expect.element(sideStart).toBeDisabled();
     }
     if (embedded) {
@@ -459,6 +465,7 @@ it.each(["main", "side", "standalone", "docked"])(
       panel.style.removeProperty("width");
     }
     const meter = document.querySelector<HTMLCanvasElement>('[data-live-voice="live"] canvas')!;
+    checkOwner(meter, editor.element());
     const ink = () => {
       const { data } = meter.getContext("2d")!.getImageData(0, 0, meter.width, meter.height);
       let alpha = 0;
@@ -505,6 +512,7 @@ it.each(["main", "side", "standalone", "docked"])(
     await userEvent.keyboard("{Enter}");
     expect(dispatchedCommands().filter((c) => c.type === "message.dispatch")).toEqual([]);
     if (embedded || docked) {
+      if (docked) useFlowStore.getState().setOpen(false);
       await (embedded ? mainEditor : sideEditor).click();
       expect(liveVoiceAction(useLiveVoiceState.getState())).toBe(useLiveVoiceState.getState().end);
       document.activeElement!.dispatchEvent(

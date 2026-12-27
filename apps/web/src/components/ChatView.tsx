@@ -1,6 +1,5 @@
 import type { ComposerDispatchMode } from "@t3tools/client-runtime/state/composer-dispatch";
 import type { ComposerSubmissionIntent } from "../composer-logic";
-import { createPortal } from "react-dom";
 import { useLiveVoice } from "../customizations/huy/LiveVoice";
 import { useHuyChatIntegration } from "../customizations/huy/useHuyChatIntegration";
 import { useNarrowWorkspace } from "../customizations/huy/useHuyWorkspaceGeometry";
@@ -537,7 +536,6 @@ type ChatViewProps =
       forceExpandedMobileComposer?: boolean;
       /** A side chat in its parent's right panel; the parent keeps the keyboard and workspace UI. */
       embedded?: SideChatParentPanel;
-      sideVoiceSlot?: HTMLDivElement | null;
       routeKind: "server";
       draftId?: never;
     }
@@ -2874,7 +2872,8 @@ export default function ChatView(props: ChatViewProps) {
     const button =
       composerOverlayElement?.parentElement?.querySelector<HTMLElement>("[data-scroll-to-end]");
     const clearance =
-      composerOverlayElement && mainSurface && button
+      // The centered call control needs the full gap even if a side banner clears the button.
+      composerOverlayElement && mainSurface && button && !stack?.querySelector("[data-live-voice]")
         ? resolveScrollToEndClearance({
             overlayHeight: nextHeight,
             mainSurfaceTop: mainSurface.getBoundingClientRect().top,
@@ -3437,9 +3436,7 @@ export default function ChatView(props: ChatViewProps) {
       isServerThread &&
       activeThread?.lineage.relationshipToParent !== "subagent" &&
       selectedProvider === "codex" &&
-      (embedded
-        ? sideChatParentRef !== null && props.routeKind === "server" && !!props.sideVoiceSlot
-        : !backgroundThread),
+      (embedded ? sideChatParentRef !== null : !backgroundThread),
     nativeId:
       activeProviderThread?.providerInstanceId === activeProviderInstanceId &&
       activeProviderThread.nativeThreadRef?.driver === "codex" &&
@@ -4277,9 +4274,6 @@ export default function ChatView(props: ChatViewProps) {
       ref={setWorkspaceLayoutElement}
       className="relative flex min-h-0 min-w-0 flex-1 overflow-hidden bg-background"
     >
-      {embedded && props.routeKind === "server" && props.sideVoiceSlot
-        ? createPortal(voice.button, props.sideVoiceSlot)
-        : null}
       {embedded ? null : (
         <DeviceSetupDialogHost threadKey={activeThreadKey} threadRef={activeThreadRef} />
       )}
@@ -4304,7 +4298,7 @@ export default function ChatView(props: ChatViewProps) {
             ref={threadPanelPopoverAnchorRef}
             data-chat-header
             className={cn(
-              "relative @container/voice-header bg-background [[data-panel-animations=true]_&]:motion-safe:transition-[padding-left] [[data-panel-animations=true]_&]:motion-safe:duration-(--panel-animation-duration) [[data-panel-animations=true]_&]:motion-safe:ease-out",
+              "relative bg-background [[data-panel-animations=true]_&]:motion-safe:transition-[padding-left] [[data-panel-animations=true]_&]:motion-safe:duration-(--panel-animation-duration) [[data-panel-animations=true]_&]:motion-safe:ease-out",
               isElectron
                 ? cn(
                     "drag-region flex h-[var(--workspace-topbar-height)] min-h-[var(--workspace-topbar-height)] shrink-0 items-center px-3 sm:px-5",
@@ -4349,15 +4343,10 @@ export default function ChatView(props: ChatViewProps) {
                 {...(threadFindEnabled ? { onFindInThread: openThreadFindStable } : {})}
               />
             </HuyChatHeader>
-            {/* Reserve room for the overlaid panel controls after the conversation actions. */}
+            {/* Leave room for the overlaid panel controls in both header layouts. */}
             <div
-              className={cn(
-                "flex shrink-0 items-center not-empty:ml-2",
-                inlineRightPanelOwnsTitleBar ? "mr-8" : "mr-28 sm:mr-24",
-              )}
-            >
-              {voice.button}
-            </div>
+              className={inlineRightPanelOwnsTitleBar ? "w-8 shrink-0" : "w-28 shrink-0 sm:w-24"}
+            />
           </header>
         )}
 
@@ -4558,7 +4547,7 @@ export default function ChatView(props: ChatViewProps) {
               className={
                 isDraftHeroState
                   ? "pointer-events-none absolute inset-0 z-20 flex flex-col before:basis-[max(0px,calc(50%-5rem))] *:shrink-0 [@media(max-height:34rem)]:before:basis-[max(0px,calc(100%-12rem))]"
-                  : "pointer-events-none absolute inset-x-0 bottom-0 z-20 pt-1.5 sm:pt-2"
+                  : "pointer-events-none absolute inset-x-0 bottom-0 z-20 pt-1.5 has-data-[live-voice]:pt-10 sm:pt-2"
               }
             >
               <div ref={draftHeroTransitionGroupRef} className="chat-composer-lane w-full">
@@ -4690,6 +4679,7 @@ export default function ChatView(props: ChatViewProps) {
                                                   : projectCloneSendBlockReason))
                                 }
                                 isPreparingWorktree={isPreparingWorktree && !sendQueuesBehindSetup}
+                                liveVoiceControl={voice.button}
                                 scrollToEndShown={showScrollToBottom && !isThreadFindActive}
                                 bannerItems={
                                   isDraftHeroState || composerBannerItems.length === 0
