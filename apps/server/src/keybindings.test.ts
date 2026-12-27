@@ -277,6 +277,34 @@ it.layer(NodeServices.layer)("keybindings", (it) => {
       }).pipe(Effect.provide(layerKeybindings())),
   );
 
+  it.effect.each([true, false])(
+    "keeps a saved panel shortcut when adding Live Voice, with the previous chord taken = %s",
+    (taken) =>
+      Effect.gen(function* () {
+        const { keybindingsConfigPath } = yield* ServerConfig.ServerConfig;
+        const saved = [
+          { key: "control+space", command: "rightPanel.toggle" } as const,
+          ...(taken ? [{ key: "ctrl+alt+v", command: "chat.find" } as const] : []),
+        ];
+        yield* writeKeybindingsConfig(keybindingsConfigPath, saved);
+        const service = yield* Keybindings.Keybindings;
+        yield* service.syncDefaultKeybindingsOnStartup;
+        yield* service.syncDefaultKeybindingsOnStartup;
+        const rules = yield* readKeybindingsConfig(keybindingsConfigPath);
+        assert.deepEqual(rules.slice(-saved.length), saved);
+        assert.deepEqual(
+          rules.filter((r) => r.command === "chat.liveVoice"),
+          [
+            {
+              command: "chat.liveVoice",
+              key: taken ? "ctrl+space" : "ctrl+alt+v",
+              when: taken ? "false" : "isDesktop && isMac && !terminalFocus",
+            },
+          ],
+        );
+      }).pipe(Effect.provide(layerKeybindings())),
+  );
+
   it.effect("moves the saved Ctrl+Tab defaults to sidebar order only once", () =>
     Effect.gen(function* () {
       const { keybindingsConfigPath } = yield* ServerConfig.ServerConfig;

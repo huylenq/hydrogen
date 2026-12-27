@@ -104,6 +104,12 @@ function defaultKeybinding(command: KeybindingRule["command"], key: string): Key
   return rule;
 }
 
+const previousLiveVoice = {
+  key: "ctrl+alt+v",
+  command: "chat.liveVoice",
+  when: "isDesktop && isMac && !terminalFocus",
+} as const;
+
 const LATE_DEFAULT_KEYBINDINGS: ReadonlyArray<{
   readonly id: string;
   readonly match: KeybindingRule;
@@ -114,11 +120,7 @@ const LATE_DEFAULT_KEYBINDINGS: ReadonlyArray<{
   {
     id: "chat.liveVoice:ctrl+space",
     skipIfShortcutTaken: true,
-    match: {
-      key: "ctrl+alt+v",
-      command: "chat.liveVoice",
-      when: "isDesktop && isMac && !terminalFocus",
-    },
+    match: previousLiveVoice,
     replaceWith: defaultKeybinding("chat.liveVoice", "ctrl+space"),
   },
   {
@@ -556,8 +558,24 @@ const make = Effect.gen(function* () {
         key: string;
         when: string | null;
       }> = [];
+      // Saved rules can cover more contexts than a desktop-only shortcut.
+      const shortcutTaken = (rule: KeybindingRule) =>
+        customConfig.some((entry) =>
+          hasSameShortcutContext(
+            { key: entry.key, command: entry.command },
+            { key: rule.key, command: rule.command },
+          ),
+        );
       for (const defaultRule of DEFAULT_KEYBINDINGS) {
         if (existingCommands.has(defaultRule.command)) {
+          continue;
+        }
+        if (defaultRule.command === "chat.liveVoice" && shortcutTaken(defaultRule)) {
+          missingDefaults.push(
+            shortcutTaken(previousLiveVoice)
+              ? { ...defaultRule, when: "false" }
+              : previousLiveVoice,
+          );
           continue;
         }
         const conflictingEntry = customConfig.find((entry) =>
@@ -576,18 +594,7 @@ const make = Effect.gen(function* () {
       }
       const matchedDefaults = pendingLateDefaults.filter(
         ({ match, replaceWith, skipIfShortcutTaken }) => {
-          // A saved shortcut can cover more contexts than the new default. Leave it alone.
-          if (
-            skipIfShortcutTaken &&
-            replaceWith &&
-            customConfig.some((entry) =>
-              hasSameShortcutContext(
-                { key: entry.key, command: entry.command },
-                { key: replaceWith.key, command: replaceWith.command },
-              ),
-            )
-          )
-            return false;
+          if (skipIfShortcutTaken && replaceWith && shortcutTaken(replaceWith)) return false;
           return customConfig.some((entry) => isSameKeybindingRule(entry, match));
         },
       );
