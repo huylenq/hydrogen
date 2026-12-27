@@ -45,7 +45,13 @@ import {
 } from "../../test/fakeEnvironment";
 import { render, stubGlobal } from "../../test/render";
 
-// The socket is the only fake layer.
+// These fixtures mount AppRoot without main.tsx's managed auth shell, even when
+// the developer has configured T3 Connect in .env.local.
+vi.mock(import("../cloud/publicConfig"), async (original) => ({
+  ...(await original()),
+  hasCloudPublicConfig: () => false,
+}));
+
 vi.mock("../../../../packages/client-runtime/src/connection/driver.ts", async (importOriginal) => {
   const [actual, { fakeDriver }, Layer] = await Promise.all([
     importOriginal<{ readonly ConnectionDriver: Context.Key<unknown, FakeDriver> }>(),
