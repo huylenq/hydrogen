@@ -3,6 +3,7 @@ import type { ProviderAdapterSessionRuntime } from "@t3tools/provider-core/serve
 import type { CodexAppServerClient } from "effect-codex-app-server/client";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
 const isVoiceError = Schema.is(LiveVoiceError);
@@ -102,10 +103,10 @@ export const makeCodexLiveVoice = Effect.fn("CodexLiveVoice.make")(function* (
     };
     if (calls.has(threadId)) return yield* failure("Live Voice is already running on this thread.");
     calls.set(threadId, call);
-    let sent = false;
+    let needsStop = false;
     const finish = Effect.gen(function* () {
-      if (!sent || (yield* Deferred.isDone(call.closed))) return;
-      sent = false;
+      if (!needsStop || (yield* Deferred.isDone(call.closed))) return;
+      needsStop = false;
       yield* client.raw.request("thread/realtime/stop", { threadId });
       yield* Deferred.await(call.closed);
     }).pipe(
@@ -147,12 +148,13 @@ export const makeCodexLiveVoice = Effect.fn("CodexLiveVoice.make")(function* (
           delegationAckFiller: false,
         })
         .pipe(
-          Effect.timeout("10 seconds"),
-          Effect.tap(() =>
-            Effect.sync(() => {
-              sent = true;
-            }),
-          ),
+          // A missing acknowledgement can still leave an active session. An explicit
+          // rejection must not stop a call we did not start.
+          Effect.timeoutOption("10 seconds"),
+          Effect.flatMap((ack) => {
+            needsStop = true;
+            return Option.isSome(ack) ? Effect.void : Effect.fail(unavailable);
+          }),
           Effect.uninterruptible,
         );
       yield* input.answer(yield* Deferred.await(call.answer));

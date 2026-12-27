@@ -7342,6 +7342,7 @@ it.effect(
     Effect.gen(function* () {
       const threadId = "voice-native";
       let auth = "apiKey";
+      let startResult: "success" | "timeout" | "refusal" = "success";
       const calls: string[] = [];
       const { client } = yield* makeFakeCodexClient({
         onRequest: (method, params, controller, other) => {
@@ -7349,6 +7350,9 @@ it.effect(
           calls.push(method);
           if (method === "thread/realtime/start")
             return Effect.gen(function* () {
+              if (startResult === "timeout") return yield* Effect.never;
+              if (startResult === "refusal")
+                return yield* codexRpcError(method, -32600, "Already active");
               assert.include(params as Record<string, unknown>, {
                 threadId,
                 version: "v3",
@@ -7467,6 +7471,14 @@ it.effect(
         }),
       );
       assert.equal(failure.message, "tail failed");
+      startResult = "refusal";
+      yield* Effect.flip(call);
+      assert.equal(calls.at(-1), "thread/realtime/start");
+      startResult = "timeout";
+      const stalled = yield* call.pipe(Effect.flip, Effect.forkChild);
+      yield* TestClock.adjust("11 seconds");
+      yield* Fiber.join(stalled);
+      assert.deepEqual(calls.slice(-2), ["thread/realtime/start", "thread/realtime/stop"]);
     }).pipe(Effect.scoped),
 );
 
