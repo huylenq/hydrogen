@@ -4679,7 +4679,8 @@ export default function ChatView(props: ChatViewProps) {
                                                   : projectCloneSendBlockReason))
                                 }
                                 isPreparingWorktree={isPreparingWorktree && !sendQueuesBehindSetup}
-                                liveVoiceControl={voice.button}
+                                liveVoiceStart={voice.startButton}
+                                liveVoicePill={voice.pill}
                                 scrollToEndShown={showScrollToBottom && !isThreadFindActive}
                                 bannerItems={
                                   isDraftHeroState || composerBannerItems.length === 0

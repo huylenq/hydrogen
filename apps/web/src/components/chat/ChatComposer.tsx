@@ -528,7 +528,8 @@ export interface ChatComposerProps {
   bannerItems: readonly ComposerBannerStackItem[];
   /** The Scroll to end button is showing just above the composer, where the level pill floats. */
   scrollToEndShown?: boolean;
-  liveVoiceControl?: React.ReactElement | null;
+  liveVoiceStart?: React.ReactElement | null;
+  liveVoicePill?: React.ReactElement | null;
   resumeCompactionTokens: number | null;
   keepFullHistory: boolean;
   onToggleKeepFullHistory: () => void;
@@ -2478,7 +2479,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   });
   const dictationLevelFloats =
     speechInput.state.phase === "recording" || speechInput.state.phase === "transcribing";
-  const showVoicePill = dictationLevelFloats || !!props.liveVoiceControl;
+  const showVoicePill = dictationLevelFloats || !!props.liveVoicePill;
   // The stack holds this form and the cards a parent renders above it, so the meter clears them all.
   const [voicePillHost, setVoicePillHost] = useState<HTMLElement | null>(null);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- finds the composer stack a parent renders, in the DOM
@@ -2507,7 +2508,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
           live={speechInput.state.phase === "recording"}
         />
       ) : (
-        props.liveVoiceControl
+        props.liveVoicePill
       )}
     </div>
   ) : null;
@@ -2515,7 +2516,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   const speechControls = (
     <ComposerVoiceControls
       speechInput={speechInput}
-      disabled={dictationDisabled}
+      disabled={dictationDisabled || !!props.liveVoicePill}
       shortcutLabel={dictationShortcutLabel}
     />
   );
@@ -5377,6 +5378,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                     keepFullHistory={props.keepFullHistory}
                     onToggleKeepFullHistory={props.onToggleKeepFullHistory}
                   >
+                    {voiceInputActive ? null : props.liveVoiceStart}
                     {speechControls}
                   </ComposerFooterPrimaryActions>
                 </div>

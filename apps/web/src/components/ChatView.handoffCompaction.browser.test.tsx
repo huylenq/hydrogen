@@ -410,19 +410,16 @@ it.each(["main", "side", "standalone", "docked"])(
     const mainEditor = page.getByTestId("composer-editor").first();
     const sideEditor = pane.getByTestId("composer-editor");
     const editor = embedded ? sideEditor : mainEditor;
-    const checkOwner = (control: Element, owner: Element) => {
-      const stack = owner.closest("[data-chat-composer-stack]")!;
-      expect(stack.contains(control)).toBe(true);
-      expect(control.getBoundingClientRect().bottom).toBeLessThanOrEqual(
-        stack.getBoundingClientRect().top,
-      );
+    const checkPhone = (control: Element, owner: Element) => {
+      const form = owner.closest("[data-chat-composer-form]")!;
+      expect(form.querySelector("[data-chat-composer-footer]")?.contains(control)).toBe(true);
     };
     await userEvent.type(editor, "keep this draft");
     const buttons = page.getByRole("button", { name: "Live Voice", exact: true });
     expect(buttons.elements()).toHaveLength(docked ? 2 : 1);
     const start = buttons.first();
-    checkOwner(start.element(), editor.element());
-    if (docked) checkOwner(sideStart.element(), sideEditor.element());
+    checkPhone(start.element(), editor.element());
+    if (docked) checkPhone(sideStart.element(), sideEditor.element());
     const shortcut = "{Control>}[Space]{/Control}";
     // Text inputs and IME events must not activate the chat beneath them.
     const field = document.createElement("input");
@@ -450,7 +447,7 @@ it.each(["main", "side", "standalone", "docked"])(
       inspectFlowConversation(scopeThreadRef(ENVIRONMENT_ID, thread.id));
       await vi.waitFor(() => expect(document.querySelector("[data-flow]")).not.toBeNull());
       await sideEditor.click();
-      checkOwner(sideStart.element(), sideEditor.element());
+      checkPhone(sideStart.element(), sideEditor.element());
       await expect.element(sideStart).toBeDisabled();
     }
     if (embedded) {
@@ -465,7 +462,12 @@ it.each(["main", "side", "standalone", "docked"])(
       panel.style.removeProperty("width");
     }
     const meter = document.querySelector<HTMLCanvasElement>('[data-live-voice="live"] canvas')!;
-    checkOwner(meter, editor.element());
+    const stack = editor.element().closest("[data-chat-composer-stack]")!;
+    expect(stack.contains(meter)).toBe(true);
+    expect(meter.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+      stack.getBoundingClientRect().top,
+    );
+    expect(stack.querySelector('[data-slot="live-voice-start"]')).toBeNull();
     const ink = () => {
       const { data } = meter.getContext("2d")!.getImageData(0, 0, meter.width, meter.height);
       let alpha = 0;

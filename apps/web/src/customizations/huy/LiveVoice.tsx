@@ -18,6 +18,7 @@ import {
   VOICE_LEVEL_PILL_METER,
 } from "../../components/chat/VoiceInputPill";
 import { Button } from "../../components/ui/button";
+import { SharedTooltipTrigger } from "../../components/ui/shared-tooltip";
 import { Spinner } from "../../components/ui/spinner";
 import { toastManager } from "../../components/ui/toast";
 
@@ -223,60 +224,62 @@ export function useLiveVoice(input: {
     active,
     canHangUp: !!endActive,
     toggle: endActive ?? (eligible || needsFirst ? toggle : null),
-    button:
-      eligible || needsFirst ? (
-        <div data-live-voice={phase} className="pointer-events-auto max-w-full">
-          {active ? (
-            <div
-              className={cn(
-                VOICE_LEVEL_PILL_SURFACE,
-                "flex h-8 w-50 max-w-full items-center gap-1 rounded-full pr-1 pl-2",
-              )}
-            >
-              <span role="status" className="sr-only">
-                {phase === "live" ? gt`Listening` : title}
-              </span>
-              {phase === "live" ? (
-                <VoiceLevelLine
-                  history={meter.history}
-                  subscribe={meter.subscribe}
-                  fadeEdges="symmetric"
-                  className={cn(VOICE_LEVEL_PILL_METER, "flex-1")}
-                />
-              ) : (
-                <div className="flex flex-1 justify-center">
-                  <Spinner aria-hidden size="sm" tone="muted" />
-                </div>
-              )}
-              <Button
-                data-slot="live-voice-end"
-                variant="destructive"
-                size="icon-xs-pill"
-                className="min-h-6 min-w-6"
-                aria-label={endLabel}
-                aria-pressed
-                disabled={phase === "stopping"}
-                title={tooltip}
-                onClick={toggle}
-              >
-                <PhoneOffIcon />
-              </Button>
-            </div>
-          ) : (
+    startButton:
+      !active && (eligible || needsFirst) ? (
+        <SharedTooltipTrigger
+          label={tooltip}
+          render={
             <Button
               data-slot="live-voice-start"
-              variant="outline"
-              size="sm-pill"
-              className="min-w-8.5"
+              variant="ghost"
+              size="icon-sm"
               aria-label={title}
-              aria-pressed={false}
               disabled={!!endActive}
-              title={tooltip}
+              onPointerDown={(event) => event.preventDefault()}
               onClick={toggle}
-            >
-              <PhoneIcon className="size-3.5" />
-            </Button>
+            />
+          }
+        >
+          <PhoneIcon />
+        </SharedTooltipTrigger>
+      ) : null,
+    pill:
+      active && eligible ? (
+        <div
+          data-live-voice={phase}
+          className={cn(
+            VOICE_LEVEL_PILL_SURFACE,
+            "pointer-events-auto flex h-8 w-50 max-w-full items-center gap-1 rounded-full pr-1 pl-2",
           )}
+        >
+          <span role="status" className="sr-only">
+            {phase === "live" ? gt`Listening` : title}
+          </span>
+          {phase === "live" ? (
+            <VoiceLevelLine
+              history={meter.history}
+              subscribe={meter.subscribe}
+              fadeEdges="symmetric"
+              className={cn(VOICE_LEVEL_PILL_METER, "flex-1")}
+            />
+          ) : (
+            <div className="flex flex-1 justify-center">
+              <Spinner aria-hidden size="sm" tone="muted" />
+            </div>
+          )}
+          <Button
+            data-slot="live-voice-end"
+            variant="destructive"
+            size="icon-xs-pill"
+            className="min-h-6 min-w-6"
+            aria-label={endLabel}
+            aria-pressed
+            disabled={phase === "stopping"}
+            title={tooltip}
+            onClick={toggle}
+          >
+            <PhoneOffIcon />
+          </Button>
         </div>
       ) : null,
   };
