@@ -1428,8 +1428,10 @@ export const OrchestrationV2ProviderThread = Schema.Struct({
   status: Schema.Literals(["not_loaded", "idle", "active", "archived", "closed", "error"]),
   firstRunOrdinal: Schema.NullOr(PositiveInt),
   lastRunOrdinal: Schema.NullOr(PositiveInt),
-  /** Last parent activity included in this side conversation's voice context. */
+  /** Parent activity acknowledged by a side call's first transcript. */
   voiceParentThrough: Schema.optional(NonNegativeInt),
+  /** Native history can be ahead when realtime setup failed or the caller hung up early. */
+  voiceParentInjectedThrough: Schema.optional(NonNegativeInt),
   handoffIds: Schema.Array(ContextHandoffId),
   forkedFrom: Schema.NullOr(
     Schema.Struct({
