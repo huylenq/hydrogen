@@ -1,4 +1,11 @@
 {
+  "d8bc73c2dc604993": "Codex-Seitengespräch starten",
+  "c6620399b7c2a01f": "Codex-Seitengespräch fortsetzen",
+  "671867f28544b6c7": [
+    "Codex-Seitengespräch starten. Bis zu etwa ",
+    ["tokens"],
+    " Token aus dem jüngsten Verlauf werden geteilt."
+  ],
   "020c69faa2c6c16b": "Live-Sprachchat",
   "21f675d314d40240": "Live-Sprachchat beenden",
   "5e508c41fb80b824": "Sprachchat wird beendet…",

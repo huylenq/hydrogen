@@ -1,4 +1,11 @@
 {
+  "d8bc73c2dc604993": "Iniciar una llamada lateral con Codex",
+  "c6620399b7c2a01f": "Reanudar la llamada lateral con Codex",
+  "671867f28544b6c7": [
+    "Iniciar una llamada lateral con Codex. Se compartirán hasta unos ",
+    ["tokens"],
+    " tokens del contexto reciente."
+  ],
   "020c69faa2c6c16b": "Voz en directo",
   "21f675d314d40240": "Finalizar voz en directo",
   "5e508c41fb80b824": "Finalizando voz…",

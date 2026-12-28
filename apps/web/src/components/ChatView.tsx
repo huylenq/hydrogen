@@ -3422,7 +3422,53 @@ export default function ChatView(props: ChatViewProps) {
     if (activeRightPanelSurface) closeRightPanelSurface(activeRightPanelSurface);
   });
 
+  // A delegated task is a remote thread's subagent.
+  const isSubagentThread =
+    activeThread?.lineage.relationshipToParent === "subagent" || delegatedFrom !== null;
+  // Side chats do not nest or start from subagents, and older servers would fork a listed thread.
+  const sideChatsOffered =
+    !embedded &&
+    // A pop-out shows one conversation.
+    !poppedOut &&
+    canOperateThread &&
+    activeThread?.lineage.sideChat !== true &&
+    !isSubagentThread &&
+    serverConfig?.environment.capabilities.sideChats === true;
+  const voiceModel =
+    sideChatsOffered &&
+    isServerThread &&
+    !backgroundThread &&
+    selectedProvider !== "codex" &&
+    serverProjection &&
+    !orchestrationV2WorktreePending(activeThread?.worktreePath ?? null, serverProjection.runs)
+      ? resolveProjectDefaultProviderModelSelection(
+          providerStatuses.filter(
+            (provider) =>
+              provider.driver === "codex" && provider.installed && provider.status !== "error",
+          ),
+          settings,
+          activeThread?.projectId ?? null,
+        )
+      : null;
+  const sideChat = useSideChat({
+    voiceModel,
+    threadRef: sideChatsOffered && isServerThread ? activeThreadRef : null,
+    readSettings: () => ({
+      runtimeMode,
+      modelSelection: composerRef.current?.getSendContext().selectedModelSelection,
+    }),
+    onError: (message) => {
+      if (activeThread) setThreadError(activeThread.id, message);
+    },
+  });
   const voice = useLiveVoice({
+    sideCall: voiceModel ? { reuse: !!sideChat.voiceId, open: sideChat.openVoice } : null,
+    freshSide:
+      !!serverProjection &&
+      serverProjection.thread.lineage.voiceSideChat === true &&
+      !serverProjection.thread.activeProviderThreadId &&
+      !serverProjection.providerThreads.length &&
+      serverProjection.thread.modelSelection.instanceId === activeProviderInstanceId,
     environmentId,
     threadId,
     key: routeThreadKey,
@@ -3434,8 +3480,9 @@ export default function ChatView(props: ChatViewProps) {
     available:
       canOperateThread &&
       isServerThread &&
+      serverProjection !== null &&
       activeThread?.lineage.relationshipToParent !== "subagent" &&
-      selectedProvider === "codex" &&
+      (selectedProvider === "codex" || voiceModel !== null) &&
       (embedded ? sideChatParentRef !== null : !backgroundThread),
     nativeId:
       activeProviderThread?.providerInstanceId === activeProviderInstanceId &&
@@ -3592,28 +3639,6 @@ export default function ChatView(props: ChatViewProps) {
   ]);
 
   usePasteToFocusComposer(embedded ? null : activeThreadId, composerRef);
-  // A delegated task is a remote thread's subagent.
-  const isSubagentThread =
-    activeThread?.lineage.relationshipToParent === "subagent" || delegatedFrom !== null;
-  // Side chats do not nest or start from subagents, and older servers would fork a listed thread.
-  const sideChatsOffered =
-    !embedded &&
-    // A pop-out shows one conversation.
-    !poppedOut &&
-    canOperateThread &&
-    activeThread?.lineage.sideChat !== true &&
-    !isSubagentThread &&
-    serverConfig?.environment.capabilities.sideChats === true;
-  const sideChat = useSideChat({
-    threadRef: sideChatsOffered && isServerThread ? activeThreadRef : null,
-    readSettings: () => ({
-      runtimeMode,
-      modelSelection: composerRef.current?.getSendContext().selectedModelSelection,
-    }),
-    onError: (message) => {
-      if (activeThread) setThreadError(activeThread.id, message);
-    },
-  });
   // An embedded thread's commands run in its host's terminal, which is the host's checkout.
   const runsOutsideHostCheckout =
     embedded && (activeThread?.worktreePath ?? null) !== panelHostWorktreePath;

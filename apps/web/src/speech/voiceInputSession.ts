@@ -367,7 +367,7 @@ export class VoiceInputSession {
     target: VoiceInputTarget,
     onSpeechStatus?: (status: EnvironmentSpeechStatus) => void,
   ): Promise<void> {
-    if (this.disposed || useLiveVoiceState.getState().owner) return Promise.resolve();
+    if (this.disposed || useLiveVoiceState.getState().end) return Promise.resolve();
     const busyElsewhere =
       voiceInputBlocksSubmission(this.controller.currentState) &&
       this.target?.ownerKey !== target.ownerKey;

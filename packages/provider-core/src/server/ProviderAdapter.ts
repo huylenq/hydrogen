@@ -1038,6 +1038,8 @@ export interface ProviderAdapterSessionRuntime {
   /** The client owns WebRTC media. The provider owns conversation history and signaling. */
   readonly liveVoice?: (
     input: LiveVoiceInput & {
+      readonly nativeId: string;
+      readonly includeStartupContext?: boolean;
       readonly initialItems: ReadonlyArray<{ role: "user" | "assistant"; text: string }>;
       readonly sideChatInstructions?: string;
       readonly stop: Effect.Effect<void>;

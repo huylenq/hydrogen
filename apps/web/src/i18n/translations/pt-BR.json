@@ -1,4 +1,11 @@
 {
+  "d8bc73c2dc604993": "Iniciar chamada com o Codex no chat lateral",
+  "c6620399b7c2a01f": "Retomar chamada com o Codex no chat lateral",
+  "671867f28544b6c7": [
+    "Iniciar chamada com o Codex no chat lateral. Serão compartilhados até cerca de ",
+    ["tokens"],
+    " tokens do contexto recente."
+  ],
   "020c69faa2c6c16b": "Voz ao vivo",
   "21f675d314d40240": "Encerrar voz ao vivo",
   "5e508c41fb80b824": "Encerrando voz…",

@@ -17,6 +17,7 @@ export const MODAL_COMMANDS = [
   { keys: ["a"], command: "chat.new", label: msg("New thread") },
   { keys: ["A"], command: "chat.newLocal", label: msg("New thread in focused project") },
   { keys: ["Q"], command: "question.focus", label: msg("Focus pending question") },
+  { keys: ["v"], command: "chat.liveVoice", label: msg("Live Voice") },
   { keys: ["m"], command: "modelPicker.toggle", label: msg("Choose model") },
   { keys: ["e"], command: "composer.effort", label: msg("Choose reasoning effort") },
   { keys: ["b"], command: "composer.branch", label: msg("Choose branch") },

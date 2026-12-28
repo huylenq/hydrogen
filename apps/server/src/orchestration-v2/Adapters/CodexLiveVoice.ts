@@ -137,7 +137,7 @@ export const makeCodexLiveVoice = Effect.fn("CodexLiveVoice.make")(function* (
           model: "gpt-live-1.2",
           outputModality: "audio",
           transport: { type: "webrtc", sdp: input.offer },
-          includeStartupContext: true,
+          includeStartupContext: input.includeStartupContext ?? true,
           ...(input.sideChatInstructions
             ? { realtimeStartInstructions: input.sideChatInstructions }
             : {}),

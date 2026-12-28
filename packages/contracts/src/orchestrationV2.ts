@@ -248,6 +248,8 @@ export const OrchestrationV2AppThreadLineage = Schema.Struct({
   relationshipToParent: Schema.NullOr(Schema.Literals(["fork", "subagent"])),
   rootThreadId: ThreadId,
   sideChat: Schema.optional(Schema.Boolean),
+  /** Dedicated Codex conversation opened from the parent's phone. */
+  voiceSideChat: Schema.optional(Schema.Boolean),
   /** An agent step of a workflow run, which the thread's `workflowRun` names. */
   workflowStep: Schema.optional(Schema.Boolean),
 });
@@ -1426,6 +1428,8 @@ export const OrchestrationV2ProviderThread = Schema.Struct({
   status: Schema.Literals(["not_loaded", "idle", "active", "archived", "closed", "error"]),
   firstRunOrdinal: Schema.NullOr(PositiveInt),
   lastRunOrdinal: Schema.NullOr(PositiveInt),
+  /** Last parent activity included in this side conversation's voice context. */
+  voiceParentThrough: Schema.optional(NonNegativeInt),
   handoffIds: Schema.Array(ContextHandoffId),
   forkedFrom: Schema.NullOr(
     Schema.Struct({
@@ -4046,6 +4050,7 @@ export const OrchestrationV2Command = Schema.Union([
     sourcePoint: OrchestrationV2ThreadForkSourcePoint,
     title: Schema.optional(TrimmedNonEmptyString),
     sideChat: Schema.optional(Schema.Boolean),
+    voiceModelSelection: Schema.optional(ModelSelection),
     createdAt: Schema.optional(Schema.DateTimeUtc),
   }),
   Schema.Struct({

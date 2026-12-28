@@ -287,6 +287,7 @@ export interface ForkThreadFromRunInput extends CommandMetadata {
 }
 
 export interface ForkSideChatInput extends CommandMetadata {
+  readonly voiceModelSelection?: ModelSelection;
   readonly sourceThreadId: ThreadId;
   readonly targetThreadId: ThreadId;
   readonly title?: string;
@@ -1260,6 +1261,7 @@ export const forkSideChat = Effect.fn("EnvironmentCommands.forkSideChat")(functi
       targetThreadId: input.targetThreadId,
       sourcePoint: { type: "latest_stable" },
       sideChat: true,
+      ...(input.voiceModelSelection ? { voiceModelSelection: input.voiceModelSelection } : {}),
       ...(input.title === undefined ? {} : { title: input.title }),
     }),
   );

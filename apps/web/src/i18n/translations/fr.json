@@ -1,4 +1,11 @@
 {
+  "d8bc73c2dc604993": "Démarrer un appel avec Codex dans le volet latéral",
+  "c6620399b7c2a01f": "Reprendre l’appel avec Codex dans le volet latéral",
+  "671867f28544b6c7": [
+    "Démarrer un appel avec Codex dans le volet latéral. Environ ",
+    ["tokens"],
+    " jetons de contexte récent seront partagés au maximum."
+  ],
   "020c69faa2c6c16b": "Voix en direct",
   "21f675d314d40240": "Arrêter la voix en direct",
   "5e508c41fb80b824": "Fin de la session vocale…",

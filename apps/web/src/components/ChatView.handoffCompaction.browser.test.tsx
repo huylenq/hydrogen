@@ -162,6 +162,128 @@ function desktopBridge(silent = false) {
   });
 }
 
+it.each(["Normal", "Flow", "Flow grid"])(
+  "opens and reuses one Codex voice side chat from a working Claude parent in %s",
+  async (mode) => {
+    await import("~/index.css");
+    const original = { width: window.innerWidth, height: window.innerHeight };
+    await page.viewport(1440, 960);
+    const thread = coldClaudeThread("parent-voice-" + mode);
+    const parent = {
+      ...thread,
+      runs: thread.runs.map((run, i) =>
+        i === 2 ? { ...run, status: "running" as const, completedAt: null } : run,
+      ),
+      providerThreads: thread.providerThreads.map((p) => ({ ...p, status: "active" as const })),
+    };
+    using _environment = installFakeEnvironment([parent], {
+      acceptCommands: true,
+      providers: [CLAUDE_PROVIDER, CODEX_PROVIDER],
+    });
+    __setClientSettingsForTests({
+      ...DEFAULT_CLIENT_SETTINGS,
+      modalKeyboardEnabled: true,
+      onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
+    });
+    const router = getRouter(
+      createMemoryHistory({ initialEntries: [`/${ENVIRONMENT_ID}/${parent.id}`] }),
+    );
+    await router.load();
+    using _bridge = desktopBridge();
+    const context = createSilentAudioContext();
+    await using _cleanup = {
+      async [Symbol.asyncDispose]() {
+        useFlowStore.getState().setOpen(false);
+        await context.close();
+        await page.viewport(original.width, original.height);
+      },
+    };
+    using capture = vi
+      .spyOn(navigator.mediaDevices, "getUserMedia")
+      .mockImplementation(async () => context.createMediaStreamDestination().stream);
+    const calls: LiveVoiceTarget[] = [];
+    using _rpc = answerRpc(WS_METHODS.liveVoice, (input: LiveVoiceInput) => {
+      calls.push(input);
+      return Stream.never;
+    });
+    await using _app = await render(<AppRoot router={router} />, { router: false });
+    const first = page.getByRole("button", { name: "Start a Codex side call", exact: true });
+    await expect.element(first).toBeEnabled();
+    if (mode === "Flow") {
+      useFlowStore.getState().setOpen(true);
+      inspectFlowConversation(scopeThreadRef(ENVIRONMENT_ID, parent.id));
+      await vi.waitFor(() => expect(document.querySelector("[data-flow]")).not.toBeNull());
+    }
+    const editor = page.getByTestId("composer-editor").first();
+    await userEvent.type(editor, "save my draft v");
+    expect(capture).not.toHaveBeenCalled();
+    await userEvent.keyboard("{Escape}");
+    expect(first.element().className).toContain("bg-warning-surface");
+    if (mode === "Flow grid") {
+      useFlowStore.getState().toggleOverview();
+      const tile = await vi.waitFor(() => {
+        const card = document.querySelector<HTMLElement>("[data-flow-preview]");
+        if (!card) throw new Error("Waiting for Flow preview");
+        return card;
+      });
+      tile.focus();
+    }
+    await userEvent.keyboard("v");
+    const end = page
+      .getByTestId("side-thread-pane")
+      .getByRole("button", { name: "End Live Voice", exact: true });
+    await expect.element(end).toBeEnabled();
+    await vi.waitFor(() => expect(calls).toHaveLength(1));
+    const fork = dispatchedCommands().find((c) => c.type === "thread.fork");
+    expect(fork).toMatchObject({
+      sideChat: true,
+      sourceThreadId: parent.id,
+      voiceModelSelection: { instanceId: CODEX_PROVIDER.instanceId },
+    });
+    if (!fork?.voiceModelSelection) throw new Error("Expected a Codex voice side chat");
+    expect(calls[0]).toMatchObject({ threadId: fork.targetThreadId, nativeId: null });
+    const nativeId = "01a2b130-3a20-70a2-aee9-2b30fecb3436";
+    const driver = ProviderDriverKind.make("codex");
+    // The first call attaches its native thread while capture is still active.
+    publishThreadSnapshot({
+      ...threadWithHistory(fork.targetThreadId, 0, fork.voiceModelSelection),
+      id: fork.targetThreadId,
+      sideChatOf: parent.id,
+      voiceSideChat: true,
+      providerThreads: [
+        {
+          ...thread.providerThreads[0]!,
+          id: ProviderThreadId.make("native-voice-child"),
+          driver,
+          appThreadId: fork.targetThreadId,
+          providerInstanceId: fork.voiceModelSelection.instanceId,
+          providerSessionId: ProviderSessionId.make("voice-side"),
+          nativeThreadRef: { driver, nativeId, strength: "strong" },
+          firstRunOrdinal: null,
+          lastRunOrdinal: null,
+        },
+      ],
+    });
+    const repeat = new KeyboardEvent("keydown", { key: "v", repeat: true, bubbles: true });
+    document.activeElement?.dispatchEvent(repeat);
+    await expect.element(end).toBeEnabled();
+    await userEvent.keyboard("v");
+    const resume = page.getByRole("button", { name: "Resume Codex side call", exact: true });
+    await expect.element(resume).toBeEnabled();
+    expect(resume.element().className).not.toContain("bg-warning-surface");
+    await resume.click();
+    await vi.waitFor(() => expect(calls).toHaveLength(2));
+    expect(calls[1]).toMatchObject({ threadId: fork.targetThreadId, nativeId });
+    await end.click();
+    expect(dispatchedCommands().filter((c) => c.type === "thread.fork")).toHaveLength(1);
+    expect(dispatchedCommands().filter((c) => c.type === "message.dispatch")).toHaveLength(0);
+    await expect.element(editor).toHaveTextContent("save my draft v");
+    await expect
+      .element(page.getByRole("button", { name: "Claude Opus 4.6", exact: true }))
+      .toBeVisible();
+  },
+);
+
 it("initializes a fresh Claude side chat with a typed Codex turn before enabling capture", async () => {
   await import("~/index.css");
   const original = { width: window.innerWidth, height: window.innerHeight };

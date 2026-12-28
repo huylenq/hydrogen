@@ -1,4 +1,11 @@
 {
+  "d8bc73c2dc604993": "Start a Codex side call",
+  "c6620399b7c2a01f": "Resume Codex side call",
+  "671867f28544b6c7": [
+    "Start a Codex side call. Share up to about ",
+    ["tokens"],
+    " tokens of recent context."
+  ],
   "020c69faa2c6c16b": "Live Voice",
   "21f675d314d40240": "End Live Voice",
   "5e508c41fb80b824": "Ending voice…",

@@ -1945,7 +1945,7 @@ function OpenCommandPaletteDialog(props: {
     actionItems.push({
       kind: "action",
       value: "action:live-voice",
-      title: voice.owner ? gt`End Live Voice` : gt`Live Voice`,
+      title: voice.end ? gt`End Live Voice` : gt`Live Voice`,
       icon: <AudioLinesIcon className={ITEM_ICON_CLASS} />,
       disabled: voice.phase === "stopping",
       searchTerms: ["voice", "chatgpt"],

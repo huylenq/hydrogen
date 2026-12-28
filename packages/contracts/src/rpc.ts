@@ -947,9 +947,12 @@ const WsChatGptImportProfileRpc = Rpc.make(WS_METHODS.chatGptImportProfile, {
   success: ProviderAuthState,
   error: ProviderSetupRpcError,
 });
+// Estimated tokens of parent text only. Keep headroom for the side conversation and instructions.
+export const SIDE_VOICE_CONTEXT_TOKENS = 1_500;
 export const LiveVoiceTarget = Schema.Struct({
   threadId: ThreadId,
-  nativeId: Schema.String.check(Schema.isUUID()),
+  /** Only the first call in a dedicated voice side chat can start without a native thread. */
+  nativeId: Schema.NullOr(Schema.String.check(Schema.isUUID())),
   callId: Schema.String.check(Schema.isUUID()),
 });
 export type LiveVoiceTarget = typeof LiveVoiceTarget.Type;

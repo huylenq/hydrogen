@@ -7098,6 +7098,24 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       });
     }
 
+    const voiceModel = command.voiceModelSelection;
+    if (voiceModel) {
+      const provider = yield* providerAdapters
+        .get(voiceModel.instanceId)
+        .pipe(mapDispatchError(command));
+      if (
+        !command.sideChat ||
+        command.sourcePoint.type !== "latest_stable" ||
+        provider.driver !== "codex" ||
+        sourceProjection.thread.archivedAt !== null
+      ) {
+        return yield* new OrchestratorDispatchError({
+          commandId: command.commandId,
+          commandType: command.type,
+          cause: "Voice requires a Codex side chat beside an active conversation.",
+        });
+      }
+    }
     const sourceRun = runForSourcePoint(sourceProjection, command.sourcePoint);
 
     // A side chat may open during the parent's first turn; it starts from a digest instead.
@@ -7157,6 +7175,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         targetThreadId: command.targetThreadId,
         ...(command.title === undefined ? {} : { title: command.title }),
         ...(command.sideChat ? { sideChat: true } : {}),
+        ...(voiceModel ? { voiceModelSelection: voiceModel } : {}),
         ...(group === undefined ? {} : { group }),
         createdBy: command.createdBy,
         creationSource: command.creationSource,
@@ -7171,6 +7190,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       occurredAt: now,
       payload: targetThread,
     });
+    if (!transfer) return;
     if (madeGroup !== undefined) {
       yield* emitEvent({
         type: "thread.tags-updated",

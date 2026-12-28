@@ -42,6 +42,18 @@ describe("modal keyboard sequences", () => {
     });
   });
 
+  it("toggles Live Voice once for a bare lowercase v", () => {
+    for (const bindings of [MODAL_COMMANDS, MODAL_LIST_COMMANDS]) {
+      expect(resolveModalSequence([], "v", false, all, bindings)).toEqual({
+        kind: "command",
+        command: "chat.liveVoice",
+      });
+      expect(resolveModalSequence([], "v", true, all, bindings)).toEqual({ kind: "cancel" });
+      expect(resolveModalSequence([], "V", false, all, bindings)).toEqual({ kind: "pass" });
+      expect(resolveModalSequence(["w"], "v", false, all, bindings)).toEqual({ kind: "cancel" });
+    }
+  });
+
   it("does not repeat side effects or complete a prefix on key repeat", () => {
     expect(resolveModalSequence(["w"], " ", true, all)).toEqual({ kind: "pending", keys: ["w"] });
     expect(resolveModalSequence([], "Enter", true, all)).toEqual({ kind: "cancel" });

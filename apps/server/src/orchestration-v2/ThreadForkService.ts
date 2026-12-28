@@ -1,5 +1,6 @@
 import {
   ContextTransferId,
+  type ModelSelection,
   OrchestrationV2Actor,
   OrchestrationV2AppThread,
   OrchestrationV2ContextSourcePoint,
@@ -20,7 +21,7 @@ import * as Schema from "effect/Schema";
 
 export interface ThreadForkPlanV2 {
   readonly targetThread: OrchestrationV2AppThread;
-  readonly transfer: OrchestrationV2ContextTransfer;
+  readonly transfer: OrchestrationV2ContextTransfer | null;
 }
 
 export class ThreadForkPlanError extends Schema.TaggedError<ThreadForkPlanError>()(
@@ -61,6 +62,7 @@ export interface ThreadForkServiceV2Shape {
     readonly targetThreadId: ThreadId;
     readonly title?: string;
     readonly sideChat?: boolean;
+    readonly voiceModelSelection?: ModelSelection;
     /** The group the fork joins: its source's, or one made for both. Not for a side chat. */
     readonly group?: ThreadGroup;
     readonly createdBy: OrchestrationV2Actor;
@@ -157,6 +159,22 @@ export const layer: Layer.Layer<ThreadForkServiceV2> = Layer.succeed(
         opens: null,
         deletedAt: null,
       };
+      // A dedicated voice side chat starts with a bounded digest on a fresh
+      // Codex thread. No pending transfer may replay the parent on first send.
+      if (input.sideChat && input.voiceModelSelection) {
+        return {
+          targetThread: {
+            ...targetThread,
+            modelSelection: input.voiceModelSelection,
+            providerInstanceId: input.voiceModelSelection.instanceId,
+            interactionMode: "default" as const,
+            historyOrigin: "native" as const,
+            forkedFrom: null,
+            lineage: { ...targetThread.lineage, voiceSideChat: true },
+          },
+          transfer: null,
+        };
+      }
       const transfer: OrchestrationV2ContextTransfer = {
         id: input.transferId,
         type: "fork",

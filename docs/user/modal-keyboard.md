@@ -44,6 +44,7 @@ These keys work in Normal mode, outside text fields, embedded tools, and open di
 | `h` / `l` | Move within the current area; collapse/expand in a conversation |
 | `Esc`     | Focus Conversation or show Flow overview                        |
 | `Space`   | Record and send in a conversation, draft, or Flow preview       |
+| `v`       | Start or end Live Voice in Hydrogen desktop                     |
 | `q`       | Open and focus Flow bar                                         |
 | `F`       | Toggle Flow mode                                                |
 | `i`       | Focus composer                                                  |
@@ -80,6 +81,8 @@ the right panel, it renames the open thread. The current title is selected for e
 Enter saves, and Escape cancels. Renaming requires permission to operate on that environment.
 
 Use `j` and `k` to move between conversation blocks. Even when an answer has focus, `Space` and `Shift+Space` record voice without moving your reading position.
+
+Press `v` in Normal mode to call an idle Codex conversation. In a non-Codex main chat, `v` opens a Codex side call without sending your draft or interrupting ongoing work. The amber outgoing phone indicates a new side chat that shares up to about 1,500 tokens of recent context. A neutral outgoing phone reuses the side chat and shares only updates. In Flow, focus a preview or bar card and press `v` to open it and call. Press `v` again to hang up. Work already started can finish in chat. In the diff, `v` still selects lines.
 
 Tap `Space` to start recording, then tap again to send. Or hold `Space` while speaking and release it to send. Both gestures submit the current draft, including any text or attachments, using your normal follow-up setting. Press `Esc` to discard the recording. While recording, `Enter` works like a second plain `Space`, even if your usual send shortcut requires a modifier. Use `Shift+Space` on either tap or click Stop to review. Once the preview is ready, confirm with your usual send shortcut. Voice follows your [Raw audio and dictation settings](./voice-input.md). Press `i` to type spaces as usual.
 

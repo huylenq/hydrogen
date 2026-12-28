@@ -110,7 +110,7 @@ function makeSourceProjection(sourceRun: OrchestrationV2Run): OrchestrationV2Thr
 const planFork = (
   sourceRun: OrchestrationV2Run,
   sourceProjection = makeSourceProjection(sourceRun),
-  options: { readonly sideChat?: boolean } = {},
+  options: { readonly sideChat?: boolean; readonly voiceModelSelection?: ModelSelection } = {},
 ) =>
   Effect.gen(function* () {
     const service = yield* ThreadForkService.ThreadForkServiceV2;
@@ -233,6 +233,28 @@ it.effect("marks only requested forks as side chats and inherits parent permissi
     });
     assert.isTrue(sideChat.targetThread.lineage.sideChat);
     assert.equal(sideChat.targetThread.runtimeMode, "full-access");
+    assert.isNotNull(sideChat.transfer);
+    const source = makeSourceProjection(sourceRun);
+    const instanceId = ProviderInstanceId.make("claudeAgent");
+    const voice = yield* planFork(
+      sourceRun,
+      {
+        ...source,
+        thread: {
+          ...source.thread,
+          providerInstanceId: instanceId,
+          modelSelection: { instanceId, model: "claude" },
+          historyOrigin: "v1_import",
+        },
+      },
+      { sideChat: true, voiceModelSelection: modelSelection },
+    );
+    assert.deepEqual(voice.targetThread.modelSelection, modelSelection);
+    assert.equal(voice.targetThread.historyOrigin, "native");
+    assert.isTrue(voice.targetThread.lineage.voiceSideChat);
+    assert.equal(voice.targetThread.lineage.parentThreadId, sourceThreadId);
+    assert.isNull(voice.targetThread.forkedFrom);
+    assert.isNull(voice.transfer);
     for (const runtimeMode of [
       "approval-required",
       "auto-accept-edits",

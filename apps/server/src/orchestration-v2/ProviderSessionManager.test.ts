@@ -1,4 +1,4 @@
-import { makeLiveVoice, liveVoiceHistory } from "./LiveVoice.ts";
+import { makeLiveVoice, liveVoiceHistory, voiceParentDigest } from "./LiveVoice.ts";
 import { RunExecutionServiceV2 } from "./RunExecutionService.ts";
 import { RuntimePolicyV2 } from "./RuntimePolicy.ts";
 import { importedMessageEvents } from "./importedHistory.ts";
@@ -11,6 +11,7 @@ import {
   EnvironmentId,
   EventId,
   type ModelSelection,
+  SIDE_VOICE_CONTEXT_TOKENS,
   type OrchestrationV2AppThread,
   type OrchestrationV2ProviderCapabilities,
   type OrchestrationV2ProviderSession,
@@ -2961,6 +2962,23 @@ it.effect(
     }),
 );
 
+function voiceTestLayer(state: Ref.Ref<TestProviderRuntimeState>) {
+  return Layer.mergeAll(
+    layerTest({ state, idleTimeoutMs: 1000 }),
+    Layer.succeed(RunExecutionServiceV2, {
+      forkBaseline: () => Effect.die("unexpected fork"),
+      startRootRun: (input) =>
+        Effect.sync(() => {
+          assert.isTrue(input.alreadyStarted);
+          assert.equal(input.run.id, input.attempt.runId);
+          assert.equal(input.rootNode.checkpointScopeId, input.checkpointScope.id);
+        }),
+    }),
+    Layer.succeed(RuntimePolicyV2, { resolve: () => Effect.succeed(runtimePolicy) }),
+    BackgroundCompactionService.layer,
+  );
+}
+
 it.effect.each([false, true])(
   "Live Voice pins one loaded thread, rejects stale calls and appends both speakers before typing resumes (side chat = %s)",
   (side) =>
@@ -3104,23 +3122,158 @@ it.effect.each([false, true])(
           { role: "user", text: "orange panda" },
           { role: "assistant", text: "lime 443, orange panda" },
         ]);
-      }).pipe(
-        Effect.provide(
-          Layer.mergeAll(
-            layerTest({ state, idleTimeoutMs: 1000 }),
-            Layer.succeed(RunExecutionServiceV2, {
-              forkBaseline: () => Effect.die("unexpected fork"),
-              startRootRun: (input) =>
-                Effect.sync(() => {
-                  assert.isTrue(input.alreadyStarted);
-                  assert.equal(input.run.id, input.attempt.runId);
-                  assert.equal(input.rootNode.checkpointScopeId, input.checkpointScope.id);
-                }),
-            }),
-            Layer.succeed(RuntimePolicyV2, { resolve: () => Effect.succeed(runtimePolicy) }),
-            BackgroundCompactionService.layer,
-          ),
-        ),
-      );
+      }).pipe(Effect.provide(voiceTestLayer(state)));
+    }),
+);
+
+it.effect(
+  "opens a dedicated Codex side call without a turn, then sends only changed parent text",
+  () =>
+    Effect.gen(function* () {
+      const state = yield* Ref.make(emptyState);
+      yield* Effect.gen(function* () {
+        const idAllocator = yield* IdAllocator.IdAllocatorV2;
+        const sink = yield* EventSink.EventSinkV2;
+        const store = yield* ProjectionStore.ProjectionStoreV2;
+        const sessions = yield* ProviderSessionManager.ProviderSessionManagerV2;
+        const now = yield* DateTime.now;
+        const parentId = ThreadId.make("parent");
+        const threadId = ThreadId.make("side");
+        const parent = yield* makeThreadCreatedEvent({ idAllocator, threadId: parentId, now });
+        const child = yield* makeThreadCreatedEvent({
+          idAllocator,
+          threadId,
+          now,
+          projectId: parent.payload.projectId,
+          sideOf: parentId,
+        });
+        const sample = (
+          index: number,
+          text: string,
+          role: "user" | "assistant" | "reasoning" = "user",
+        ) =>
+          importedMessageEvents({
+            prefix: "parent",
+            threadId: parentId,
+            index,
+            message: {
+              role,
+              text,
+              createdAt: DateTime.formatIso(DateTime.makeUnsafe(1700000000000 + index)),
+            },
+          });
+        yield* sink.write({
+          events: [
+            parent,
+            ...sample(0, "old choice"),
+            ...sample(1, "lime 443", "assistant"),
+            ...sample(2, "private", "reasoning"),
+          ],
+        });
+        yield* sink.write({
+          events: [
+            {
+              ...child,
+              payload: {
+                ...child.payload,
+                activeProviderThreadId: null,
+                lineage: { ...child.payload.lineage, voiceSideChat: true },
+              },
+            },
+          ],
+        });
+        const many = Array.from({ length: 48 }, (_, i) =>
+          sample(100 - i, "選択肢".repeat(500) + i),
+        ).flatMap((events) =>
+          events.flatMap((e) => (e.type === "turn-item.updated" ? [e.payload] : [])),
+        );
+        const digest = voiceParentDigest(many);
+        assert.isAbove(digest.lines.length, 0);
+        assert.isBelow(digest.lines.length, many.length);
+        assert.isTrue(digest.lines.at(-1)?.endsWith("0"));
+        assert.isAtMost(Buffer.byteLength(digest.lines.join("\n")), SIDE_VOICE_CONTEXT_TOKENS * 4);
+        const nativeId = "01a2b130-3a20-70a2-aee9-2b30fecb3436";
+        const injected: string[] = [];
+        const spoken: string[][] = [];
+        let created = 0;
+        const voice = yield* makeLiveVoice.pipe(
+          Effect.provideService(ProviderSessionManager.ProviderSessionManagerV2, {
+            ...sessions,
+            open: (params) =>
+              sessions.open(params).pipe(
+                Effect.map((session) => ({
+                  ...session,
+                  ensureThread: () =>
+                    Effect.sync(() => {
+                      created++;
+                      return makeProviderThread({
+                        idAllocator,
+                        threadId,
+                        providerSessionId: params.providerSessionId,
+                        now,
+                        nativeThreadId: nativeId,
+                      });
+                    }),
+                  injectHistory: ({ context, messages }) =>
+                    Effect.sync(() => {
+                      assert.isEmpty(messages);
+                      injected.push(context);
+                      return true;
+                    }),
+                  liveVoice: (input) =>
+                    Effect.gen(function* () {
+                      assert.equal(input.nativeId, nativeId);
+                      assert.isFalse(input.includeStartupContext);
+                      spoken.push(input.initialItems.map((i) => i.text));
+                      yield* input.answer("answer");
+                      if (spoken.length === 1)
+                        yield* input.transcript("assistant", "Here is the answer");
+                    }),
+                })),
+              ),
+          }),
+        );
+        const target = {
+          threadId,
+          nativeId: null,
+          callId: "ac1e142e-9b49-4204-a37e-35f297b47e13",
+          offer: "offer",
+        };
+        yield* Stream.runDrain(voice.start(target));
+        const saved = yield* store.getThreadRecords(threadId, [
+          "runs",
+          "providerThreads",
+          "providerSessions",
+          "turnItems",
+        ]);
+        assert.equal(saved.thread.activeProviderThreadId, saved.providerThreads[0]?.id);
+        assert.equal(saved.providerSessions.length, 1);
+        assert.isEmpty(saved.runs);
+        assert.equal(saved.turnItems.length, 1);
+        assert.equal(saved.providerThreads[0]?.voiceParentThrough, 1700000000001);
+        assert.isTrue(Exit.isFailure(yield* Effect.exit(Stream.runDrain(voice.start(target)))));
+        yield* Stream.runDrain(voice.start({ ...target, nativeId }));
+        yield* sink.write({ events: sample(3, "new choice") });
+        yield* Stream.runDrain(voice.start({ ...target, nativeId }));
+        assert.equal(created, 1);
+        assert.equal(injected.length, 2);
+        assert.include(injected[0], "lime 443");
+        assert.notInclude(injected[0], "private");
+        assert.notInclude(injected[1], "lime 443");
+        assert.include(injected[1], "new choice");
+        assert.deepEqual(spoken, [
+          [injected[0]],
+          ["Here is the answer"],
+          ["Here is the answer", injected[1]],
+        ]);
+        const source = yield* store.getThreadRecords(parentId, [
+          "runs",
+          "turnItems",
+          "providerThreads",
+        ]);
+        assert.isEmpty(source.runs);
+        assert.isEmpty(source.providerThreads);
+        assert.equal(source.turnItems.length, 4);
+      }).pipe(Effect.provide(voiceTestLayer(state)));
     }),
 );

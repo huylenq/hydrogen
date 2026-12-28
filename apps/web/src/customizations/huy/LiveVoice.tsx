@@ -1,11 +1,18 @@
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
-import type { EnvironmentId, ThreadId, LiveVoiceTarget } from "@t3tools/contracts";
+import {
+  SIDE_VOICE_CONTEXT_TOKENS,
+  type EnvironmentId,
+  type ThreadId,
+  type LiveVoiceTarget,
+} from "@t3tools/contracts";
 import { useGT, useMessages } from "gt-react";
-import { PhoneIcon, PhoneOffIcon } from "lucide-react";
+import { PhoneIcon, PhoneOffIcon, PhoneOutgoingIcon } from "lucide-react";
 import { useContext, useLayoutEffect, useRef, useState } from "react";
+import { getClientSettings, useClientSettings } from "../../hooks/useSettings";
+import { useModalKeyboardStore } from "../../modalKeyboardStore";
 import { useStableCallback } from "../../hooks/useStableCallback";
 import { cn, randomUUID } from "../../lib/utils";
-import { useLiveVoiceState } from "../../speech/liveVoiceState";
+import { openLiveVoice, useLiveVoiceState } from "../../speech/liveVoiceState";
 import { hasActiveVoiceInputMatching } from "../../speech/voiceInputSession";
 import { primaryEnvironmentIdAtom } from "../../state/primaryEnvironment";
 import { formatEnvironmentQueryError } from "../../state/query";
@@ -35,6 +42,8 @@ export function useLiveVoice(input: {
   embedded: boolean;
   shortcut: string | null | undefined;
   nativeId: string | null;
+  freshSide: boolean;
+  sideCall: { reuse: boolean; open: (current: () => boolean) => Promise<string | null> } | null;
   focus: () => void;
 }) {
   const { environmentId, threadId, key, nativeId } = input;
@@ -46,29 +55,47 @@ export function useLiveVoice(input: {
   const call = useRef<Call | null>(null);
   const phase = useLiveVoiceState((s) => (s.owner === key ? s.phase : "idle"));
   const endActive = useLiveVoiceState((s) => s.end);
+  const vim = useClientSettings((settings) => settings.modalKeyboardEnabled);
   const [meter] = useState(makeLiveVoiceMeter);
   const active = phase !== "idle";
   const offered =
     input.visible && !!window.desktopBridge && environmentId === primary && input.available;
-  const eligible = (input.visible && active) || (offered && !!nativeId && !input.busy);
-  const needsFirst = !active && offered && !nativeId && !input.busy;
+  const { sideCall, freshSide } = input;
+  const eligible =
+    (input.visible && active) ||
+    (offered && (!!sideCall || ((!!nativeId || freshSide) && !input.busy)));
+  const needsFirst = !active && offered && !eligible && !input.busy;
   const slot = input.embedded ? "side" : "main";
   const toggle = useStableCallback(() => {
     if (call.current) {
       call.current.end();
       return;
     }
-    if (read()[slot]?.key !== key || read().owner) return;
+    if (read()[slot]?.key !== key || read().end) return;
     if (needsFirst) {
       toastManager.add({ type: "info", title: gt`Available after the first message.` });
       input.focus();
       return;
     }
-    if (!eligible || !nativeId) return;
+    if (!eligible) return;
     if (hasActiveVoiceInputMatching(() => true)) {
       toastManager.add({ type: "info", title: gt`Stop recording` });
       return;
     }
+    if (sideCall) {
+      openLiveVoice("side", sideCall.open, () =>
+        toastManager.add({ type: "info", title: gt`Voice input is not available` }),
+      );
+      return;
+    }
+    if (!nativeId && !freshSide) return;
+    const restoreFocus = () => {
+      if (
+        !getClientSettings().modalKeyboardEnabled ||
+        useModalKeyboardStore.getState().mode !== "normal"
+      )
+        input.focus();
+    };
     const target: LiveVoiceTarget = { threadId, nativeId, callId: randomUUID() };
     let peer: RTCPeerConnection | undefined;
     let mic: MediaStream | undefined;
@@ -117,7 +144,7 @@ export function useLiveVoice(input: {
       audio.pause();
       if (!unsubscribe || !answered) {
         dispose();
-        input.focus();
+        restoreFocus();
         return;
       }
       const failed = () =>
@@ -192,7 +219,7 @@ export function useLiveVoice(input: {
           if (result._tag !== "Success") return;
           if (result.value.type === "ended") {
             dispose();
-            input.focus();
+            restoreFocus();
             return;
           }
           if (answered || stopping) return;
@@ -207,15 +234,18 @@ export function useLiveVoice(input: {
       fail(gt`Live Voice could not start. Check microphone access and try again.`),
     );
   });
+  const control = eligible || needsFirst ? toggle : null;
+  const registered = offered || (input.visible && active);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Leaving the owning conversation must release its microphone and cancel the RPC stream.
   useLayoutEffect(() => {
-    if (!eligible && !needsFirst) return;
-    update({ [slot]: { key, threadId, toggle } });
+    if (!registered) return;
+    const pane = { key, threadId, toggle: control };
+    update({ [slot]: pane });
     return () => {
       call.current?.dispose();
-      if (read()[slot]?.toggle === toggle) update({ [slot]: null });
+      if (read()[slot] === pane) update({ [slot]: null });
     };
-  }, [key, slot, threadId, eligible, needsFirst, toggle]);
+  }, [key, slot, threadId, registered, control]);
   const endLabel = gt`End Live Voice`;
   const title =
     phase === "connecting"
@@ -224,17 +254,23 @@ export function useLiveVoice(input: {
         ? gt`Ending voice…`
         : active
           ? endLabel
-          : gt`Live Voice`;
+          : sideCall
+            ? sideCall.reuse
+              ? gt`Resume Codex side call`
+              : gt`Start a Codex side call`
+            : gt`Live Voice`;
   const hint = needsFirst
     ? gt`Available after the first message.`
-    : active
-      ? title
-      : gt`Live Voice with ChatGPT uses your microphone and recent conversation.`;
-  const tooltip = [hint, input.shortcut].filter(Boolean).join("  ");
+    : sideCall && !sideCall.reuse
+      ? gt`Start a Codex side call. Share up to about ${{ tokens: SIDE_VOICE_CONTEXT_TOKENS }} tokens of recent context.`
+      : active || sideCall
+        ? title
+        : gt`Live Voice with ChatGPT uses your microphone and recent conversation.`;
+  const tooltip = [hint, vim && "v", input.shortcut].filter(Boolean).join("  ");
   return {
     active,
     canHangUp: !!endActive,
-    toggle: endActive ?? (eligible || needsFirst ? toggle : null),
+    toggle: endActive ?? control,
     startButton:
       !active && (eligible || needsFirst) ? (
         <SharedTooltipTrigger
@@ -242,7 +278,7 @@ export function useLiveVoice(input: {
           render={
             <Button
               data-slot="live-voice-start"
-              variant="ghost"
+              variant={sideCall && !sideCall.reuse ? "warning-outline" : "ghost"}
               size="icon-sm"
               aria-label={title}
               disabled={!!endActive}
@@ -251,7 +287,7 @@ export function useLiveVoice(input: {
             />
           }
         >
-          <PhoneIcon />
+          {sideCall ? <PhoneOutgoingIcon /> : <PhoneIcon />}
         </SharedTooltipTrigger>
       ) : null,
     pill:

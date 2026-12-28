@@ -237,6 +237,7 @@ export interface FakeThread {
   readonly projectId?: ProjectId;
   /** Makes this a side chat of that thread. */
   readonly sideChatOf?: ThreadId;
+  readonly voiceSideChat?: boolean;
   /** Makes this a subagent the provider started under that thread, which takes no messages. */
   readonly providerSubagentOf?: ThreadId;
   /** Makes this an older settled thread the shell leaves out; only its family read returns it. */
@@ -313,6 +314,7 @@ function shellOf(thread: FakeThread): OrchestrationV2ThreadShell {
       parentThreadId: parentOf(thread) ?? null,
       relationshipToParent: thread.providerSubagentOf ? "subagent" : null,
       ...(thread.sideChatOf ? { sideChat: true } : {}),
+      ...(thread.voiceSideChat ? { voiceSideChat: true } : {}),
     },
     forkedFrom: null,
     createdBy: thread.providerSubagentOf ? "agent" : "user",
@@ -472,6 +474,9 @@ const handlers: Record<string, (input: never) => unknown> = {
           id: command.targetThreadId,
           title: command.title ?? "Side chat",
           sideChatOf: command.sourceThreadId,
+          ...(command.voiceModelSelection
+            ? { voiceSideChat: true, modelSelection: command.voiceModelSelection }
+            : {}),
           runs: [],
           items: [],
         };

@@ -10,6 +10,7 @@ import {
 import { useLocation, useNavigate, useParams } from "@tanstack/react-router";
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import { useEffect, useLayoutEffect, useState } from "react";
+import { openLiveVoice, useLiveVoiceState } from "../speech/liveVoiceState";
 import { runAppCommand } from "../appCommands";
 import { threadRenameTarget } from "../customizations/huy/threadRenameTarget";
 import { useComposerHandleContext } from "../composerHandleContext";
@@ -235,6 +236,44 @@ export function ModalKeyboard({
       )
         captureModalReturnFocus();
       switch (command) {
+        case "chat.liveVoice": {
+          const voice = useLiveVoiceState.getState();
+          if (voice.end) return voice.end();
+          const unavailable = () => showModalFeedback(gt`Voice input is not available`);
+          const focused = document.activeElement;
+          const session = flowSessionActionTarget(null);
+          if (
+            session &&
+            focused instanceof HTMLElement &&
+            focused.matches("[data-flow-preview],[data-flow-card]")
+          ) {
+            openLiveVoice(
+              "main",
+              async () => {
+                focused.click();
+                requestModalFocus("conversation");
+                return session.key;
+              },
+              unavailable,
+            );
+            return;
+          }
+          const side = focused
+            ?.closest("[data-side-chat-pane]")
+            ?.getAttribute("data-side-chat-pane");
+          const pane = side ? voice.side : voice.main;
+          if (
+            !pane?.toggle ||
+            (side
+              ? pane.threadId !== side
+              : !hasConversation ||
+                pane.key !== openThreadKey ||
+                flowSessionActionTarget({ key: pane.key, title: "" })?.key !== pane.key)
+          )
+            return unavailable();
+          pane.toggle();
+          return;
+        }
         case "thread.important": {
           const session = sessionTarget();
           if (session) {
@@ -461,9 +500,16 @@ export function ModalKeyboard({
         requestModalFocus("conversation");
         return;
       }
+      const sideVoice =
+        event.key === "v" &&
+        event.target instanceof Element &&
+        event.target.closest("[data-side-chat-pane]") &&
+        !event.target.closest("diffs-container, iframe, webview");
       if (
         !diffHost &&
-        (modalEventIsEmbedded(event) || modalEventIsEditable(event) || modalEventIsQuestion(event))
+        ((!sideVoice && modalEventIsEmbedded(event)) ||
+          modalEventIsEditable(event) ||
+          modalEventIsQuestion(event))
       )
         return;
       if (current.help && (event.key === "Escape" || event.key === "?")) {
@@ -481,6 +527,16 @@ export function ModalKeyboard({
               ? "Shift+Tab"
               : event.key);
       const available = (action: ModalCommand) => {
+        if (action === "chat.liveVoice")
+          return (
+            current.mode === "normal" &&
+            !current.help &&
+            !event.shiftKey &&
+            (!!sideVoice ||
+              current.surface === "conversation" ||
+              current.surface === "flow" ||
+              !!useLiveVoiceState.getState().end)
+          );
         if (action === "activate") {
           const target = event.target;
           return (
@@ -555,6 +611,7 @@ export function ModalKeyboard({
     describe,
     gt,
     hasConversation,
+    openThreadKey,
     sessionTarget,
     composer,
     enabled,
