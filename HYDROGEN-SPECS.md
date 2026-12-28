@@ -177,6 +177,8 @@ Agents can re-point their own thread at an existing checkout of its project with
 
 Web customizations live in [`apps/web/src/customizations/huy`](apps/web/src/customizations/huy); keep fork policy there and hand upstream components narrow typed state/actions. Add new customizations there before adding effects or layout policy directly to large upstream components like `ChatView` or `AppSidebarLayout`. Schema, provider, and safety edits may need direct upstream changes; keep them small.
 
+Use `python3 scripts/hydrogen-upstream.py <fetched-tag-or-commit>` to preview a merge against committed HEAD. The JSON report separates manual conflicts from catalogs that merge by translation key, flags imports of a removed contracts root outside conflict files and checks key chat, voice and server entry points. To review the resolved catalogs, add `--catalogs <new-directory>`. Copy only reviewed files into the integration checkout and run `vp fmt` on them followed by `vp run i18n:check`. The script leaves the checkout and index alone. Keep provider selection, automatic side chat startup, keyboard routing, media and controls in [the voice customization](apps/web/src/customizations/huy/voice). T3's ordinary side chat hook owns typed side chats.
+
 1. A clean Git merge doesn't prove custom behavior survived. Compare both sides and check mounts, command registration, focus attributes, CSS, and server wiring, not just that feature files still exist.
 2. Run focused tests for the affected behavior. When live verification is authorized, exercise entry and exit paths (Escape, focus, Flow). Report unverified surfaces.
 3. Update this file when Huy changes a customization. Rewrite or remove obsolete requirements instead of appending.
