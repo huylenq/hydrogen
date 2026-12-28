@@ -156,6 +156,17 @@ export function useLiveVoice(input: {
         if (disposed || stopping) return;
         clearTimeout(timeout);
         update({ phase: "live" });
+        void window.desktopBridge?.isAudioOutputSilent?.().then(
+          (silent) => {
+            if (silent && !disposed && !stopping) {
+              toastManager.add({
+                type: "warning",
+                title: gt`Turn up or unmute your Mac’s sound to hear the reply.`,
+              });
+            }
+          },
+          () => undefined,
+        );
       };
       rtc.onconnectionstatechange = () => {
         if (rtc.connectionState === "failed" || rtc.connectionState === "disconnected") lost();

@@ -2,8 +2,33 @@
 import * as NodeProcess from "node:process";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
+import * as ChildProcess from "effect/process/ChildProcess";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { app, type Details, type Event } from "electron";
+
+// WebRTC can receive and play a reply while the system output is silent.
+// Ask once after capture has selected the call device. Never change its volume.
+export const isOutputSilent = Effect.fn("ElectronAudio.isOutputSilent")(function* () {
+  if ((yield* HostProcess.Platform) !== "darwin") return null;
+  const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+  return yield* spawner
+    .string(
+      ChildProcess.make(
+        "/usr/bin/osascript",
+        ["-e", "tell (get volume settings) to return (output muted or output volume is 0)"],
+        { stdin: "ignore", stderr: "ignore", forceKillAfter: "1 second" },
+      ),
+    )
+    .pipe(
+      Effect.timeout("2 seconds"),
+      Effect.map((output) => {
+        const value = output.trim();
+        return value === "true" ? true : value === "false" ? false : null;
+      }),
+      Effect.orElseSucceed(() => null),
+    );
+});
 
 class AudioServiceRestartError extends Schema.TaggedError<AudioServiceRestartError>()(
   "AudioServiceRestartError",

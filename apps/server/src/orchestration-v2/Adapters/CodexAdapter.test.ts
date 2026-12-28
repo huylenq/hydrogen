@@ -7390,6 +7390,17 @@ it.effect(
                 threadId,
                 sdp: "answer",
               });
+              // A normal Codex V3 segment is followed by a second, flat completion.
+              yield* controller.emitNotification("thread/realtime/item/completed", {
+                threadId,
+                item: {
+                  id: "question",
+                  realtimeSessionId: "session",
+                  type: "transcriptSegment",
+                  role: "user",
+                  text: "hello",
+                },
+              });
               yield* controller.emitNotification("thread/realtime/transcript/done", {
                 threadId,
                 role: "user",
@@ -7399,10 +7410,16 @@ it.effect(
             });
           if (method === "thread/realtime/stop")
             return Effect.gen(function* () {
-              yield* controller.emitNotification("thread/realtime/transcript/done", {
+              // Hanging up mid-reply only produces the item completion.
+              yield* controller.emitNotification("thread/realtime/item/completed", {
                 threadId,
-                role: "assistant",
-                text: "hi",
+                item: {
+                  id: "reply",
+                  realtimeSessionId: "session",
+                  type: "transcriptSegment",
+                  role: "assistant",
+                  text: "hi",
+                },
               });
               yield* controller.emitNotification("thread/realtime/closed", {
                 threadId,

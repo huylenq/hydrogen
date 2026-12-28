@@ -768,6 +768,13 @@ export const checkSystemPermission = DesktopIpc.makeIpcMethod({
   }),
 });
 
+export const isAudioOutputSilent = DesktopIpc.makeIpcMethod({
+  channel: IpcChannels.IS_AUDIO_OUTPUT_SILENT_CHANNEL,
+  payload: Schema.Void,
+  result: Schema.NullOr(Schema.Boolean),
+  handler: ElectronAudio.isOutputSilent,
+});
+
 export const restartAudioService = DesktopIpc.makeIpcMethod({
   channel: IpcChannels.RESTART_AUDIO_SERVICE_CHANNEL,
   payload: Schema.Void,

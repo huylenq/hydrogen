@@ -6,6 +6,7 @@
   "085b98d50698c971": "Live Voice with ChatGPT uses your microphone and recent conversation.",
   "406684cb39826adc": "Live Voice could not start. Check microphone access and try again.",
   "097e585f191141b4": "Codex did not confirm voice shutdown. Check the thread before continuing.",
+  "c124ed72166ac3f3": "Turn up or unmute your Mac’s sound to hear the reply.",
   "b1485adb4ff6f91e": "Live Voice could not play audio.",
   "5972b495c2a359d3": "Live Voice disconnected. Check the connection and try again.",
   "a412efdadf33bfca": "This model accepts audio. You can turn on raw audio in Voice settings.",

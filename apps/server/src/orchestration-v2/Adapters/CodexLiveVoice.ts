@@ -30,6 +30,7 @@ export const makeCodexLiveVoice = Effect.fn("CodexLiveVoice.make")(function* (
       closed: Deferred.Deferred<void>;
       failed: Deferred.Deferred<LiveVoiceError>;
       adopt: Parameters<LiveVoice>[0]["adopt"];
+      hasTranscriptItems?: boolean;
       pending?: string;
       turnId?: string;
       readback?: string;
@@ -48,33 +49,45 @@ export const makeCodexLiveVoice = Effect.fn("CodexLiveVoice.make")(function* (
       if (call && isHandoff(item)) call.pending = item.input_transcript.trim();
     }),
   );
+  // V3 completes transcript items even when hang-up cuts a reply short. The flat
+  // stream repeats normal completions but omits that tail. Use one stream per call.
+  const completeTranscript = Effect.fnUntraced(function* (
+    threadId: string,
+    role: string,
+    text: string,
+    source: "item" | "flat",
+  ) {
+    const call = calls.get(threadId);
+    if (!call || (call.hasTranscriptItems && source === "flat")) return;
+    if (source === "item") call.hasTranscriptItems = true;
+    const body = text.trim();
+    if (!body || (role !== "user" && role !== "assistant")) return;
+    // The final transcript can precede or follow the handoff. The adopted run owns its prompt.
+    if (role === "user") {
+      const duplicate = call.adopted && words(call.adopted) === words(body);
+      delete call.adopted;
+      if (duplicate) return;
+      delete call.readback;
+      call.spoken = body;
+    } else {
+      delete call.spoken;
+      const readback = call.readback;
+      delete call.readback;
+      if (readback) {
+        const spoken = words(body);
+        if (spoken === readback || (readback.length > 30 && spoken.endsWith(readback))) return;
+      }
+    }
+    yield* call.transcript(role, body).pipe(Effect.catch((e) => Deferred.succeed(call.failed, e)));
+  });
+  yield* client.handleServerNotification("thread/realtime/item/completed", ({ threadId, item }) =>
+    item.type === "transcriptSegment"
+      ? completeTranscript(threadId, item.role, item.text, "item")
+      : Effect.void,
+  );
   yield* client.handleServerNotification(
     "thread/realtime/transcript/done",
-    ({ threadId, role, text }) =>
-      Effect.gen(function* () {
-        const call = calls.get(threadId);
-        const body = text.trim();
-        if (!call || !body || (role !== "user" && role !== "assistant")) return;
-        // The final transcript can precede or follow the handoff. The adopted run owns its prompt.
-        if (role === "user") {
-          const duplicate = call.adopted && words(call.adopted) === words(body);
-          delete call.adopted;
-          if (duplicate) return;
-          delete call.readback;
-          call.spoken = body;
-        } else {
-          delete call.spoken;
-          const readback = call.readback;
-          delete call.readback;
-          if (readback) {
-            const spoken = words(body);
-            if (spoken === readback || (readback.length > 30 && spoken.endsWith(readback))) return;
-          }
-        }
-        yield* call
-          .transcript(role, body)
-          .pipe(Effect.catch((e) => Deferred.succeed(call.failed, e)));
-      }),
+    ({ threadId, role, text }) => completeTranscript(threadId, role, text, "flat"),
   );
   yield* client.handleServerNotification("thread/realtime/error", ({ threadId }) => {
     const call = calls.get(threadId);

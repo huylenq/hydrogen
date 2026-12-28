@@ -27,6 +27,7 @@ import { inspectFlowConversation, useFlowStore } from "~/flowStore";
 import { useRightPanelStore } from "~/rightPanelStore";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { AppRoot } from "~/AppRoot";
+import { toastManager } from "./ui/toast";
 // The route loads ChatView lazily, and its first transform (React Compiler over ~4k lines)
 // takes 6-11s; importing it here keeps that out of the test's timeout.
 import "~/components/ChatView";
@@ -143,9 +144,10 @@ it("sends a Codex follow-up on a cold Claude thread without compacting first", a
   expect(messages()).toEqual([sent]);
 });
 
-function desktopBridge() {
+function desktopBridge(silent = false) {
   return stubGlobal("desktopBridge", {
     getClientPlatform: () => "darwin",
+    isAudioOutputSilent: async () => silent,
     getLocalEnvironmentEnabled: () => true,
     getLocalEnvironmentBootstraps: () => [],
     getWindowZoomFactor: () => 1,
@@ -344,6 +346,10 @@ it.each(["main", "side", "standalone", "docked"])(
     );
     const remote = new RTCPeerConnection();
     const context = createSilentAudioContext();
+    // A separate silent return track exercises actual WebRTC playback without audible output.
+    const reply = context.createMediaStreamDestination().stream;
+    remote.addTrack(reply.getAudioTracks()[0]!, reply);
+    using play = vi.spyOn(HTMLMediaElement.prototype, "play");
     const destination = context.createMediaStreamDestination();
     const mic = destination.stream;
     const capture = vi.spyOn(navigator.mediaDevices, "getUserMedia").mockResolvedValue(mic);
@@ -391,7 +397,9 @@ it.each(["main", "side", "standalone", "docked"])(
       }),
     );
     await router.load();
-    using _bridge = desktopBridge();
+    const silentOutput = surface === "main" || embedded;
+    using _bridge = desktopBridge(silentOutput);
+    using toast = vi.spyOn(toastManager, "add");
     await using _app = await render(<AppRoot router={router} />, { router: false });
     if (embedded) {
       await expect.element(page.getByText("I’m checking the illustration margins.")).toBeVisible();
@@ -442,6 +450,18 @@ it.each(["main", "side", "standalone", "docked"])(
     const live = page.getByRole("status").filter({ hasText: "Listening" });
     await expect.element(live).toBeInTheDocument();
     expect(target).toMatchObject({ threadId: thread.id, nativeId });
+    const playback = await vi.waitFor(() => {
+      const audio = play.mock.contexts.find(
+        (media) => media instanceof HTMLAudioElement && media.srcObject instanceof MediaStream,
+      );
+      expect(audio).toMatchObject({ paused: false, muted: false });
+      return audio;
+    });
+    expect(
+      toast.mock.calls.filter(
+        ([notice]) => notice.title === "Turn up or unmute your Mac’s sound to hear the reply.",
+      ),
+    ).toHaveLength(silentOutput ? 1 : 0);
     if (docked) {
       useFlowStore.getState().setOpen(true);
       inspectFlowConversation(scopeThreadRef(ENVIRONMENT_ID, thread.id));
@@ -549,6 +569,7 @@ it.each(["main", "side", "standalone", "docked"])(
     await expectOrder(6);
     expect(mic.getAudioTracks()[0]?.readyState).toBe("ended");
     expect(capture).toHaveBeenCalledOnce();
+    expect(playback).toMatchObject({ paused: true, srcObject: null });
     await expect.element(editor).toHaveTextContent("keep this draft");
     await editor.click();
     await userEvent.keyboard("{Enter}");
