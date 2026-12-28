@@ -1,6 +1,5 @@
 import {
   ContextTransferId,
-  type ModelSelection,
   OrchestrationV2Actor,
   OrchestrationV2AppThread,
   OrchestrationV2ContextSourcePoint,
@@ -62,7 +61,7 @@ export interface ThreadForkServiceV2Shape {
     readonly targetThreadId: ThreadId;
     readonly title?: string;
     readonly sideChat?: boolean;
-    readonly voiceModelSelection?: ModelSelection;
+    readonly voiceModelSelection?: OrchestrationV2AppThread["modelSelection"];
     /** The group the fork joins: its source's, or one made for both. Not for a side chat. */
     readonly group?: ThreadGroup;
     readonly createdBy: OrchestrationV2Actor;

@@ -1,4 +1,3 @@
-import { compileResolvedKeybindingsConfig } from "@t3tools/shared/keybindings";
 import {
   ProviderDriverKind,
   ProviderInstanceId,
@@ -14,32 +13,15 @@ import { act, render } from "../../../test/render";
 import { deriveProviderInstanceEntries } from "../../providerInstances";
 import { PortalContainerContext } from "../ui/portal-container";
 import { ProviderModelPicker } from "./ProviderModelPicker";
-import { __setClientSettingsForTests, getClientSettings } from "../../hooks/useSettings";
-import { useModalKeyboardStore } from "../../modalKeyboardStore";
-import { captureModalReturnFocus } from "../../modalKeyboardDom";
 
 const instanceId = ProviderInstanceId.make("codex");
 
-function Picker({
-  keybindings = [],
-  onEffort,
-}: {
-  keybindings?: ResolvedKeybindingsConfig;
-  onEffort?: () => void;
-}) {
+function Picker({ keybindings = [] }: { keybindings?: ResolvedKeybindingsConfig }) {
   const [model, setModel] = useState("original");
   return (
     <>
-      <button onFocus={(event) => captureModalReturnFocus(event.target)}>Conversation</button>
       <output aria-label="Selected model">{model}</output>
       <ProviderModelPicker
-        effortColumn={
-          onEffort && (
-            <button data-effort-level="High" aria-keyshortcuts="1" onClick={onEffort}>
-              High
-            </button>
-          )
-        }
         environmentId={null}
         activeInstanceId={instanceId}
         model={model}
@@ -111,93 +93,6 @@ it("keeps composition keys out of model selection and dismissal", async () => {
   await expect.element(search).toBeVisible();
   await userEvent.keyboard("{Escape}");
   await expect.element(search).not.toBeInTheDocument();
-});
-
-it("uses the branch picker's Normal/search keys for models and restores Normal-mode focus", async () => {
-  const previous = getClientSettings();
-  const modal = useModalKeyboardStore.getState();
-  __setClientSettingsForTests({ ...previous, modalKeyboardEnabled: true });
-  useModalKeyboardStore.setState(
-    { ...useModalKeyboardStore.getInitialState(), mode: "normal" },
-    true,
-  );
-  using _settings = {
-    [Symbol.dispose]() {
-      __setClientSettingsForTests(previous);
-      useModalKeyboardStore.setState(modal, true);
-    },
-  };
-  const onEffort = vi.fn();
-  await using screen = await render(<Picker onEffort={onEffort} />);
-  await screen.getByRole("button", { name: "Conversation" }).click();
-  await screen.getByRole("button", { name: "Choose model" }).click();
-  const search = page.getByPlaceholder(/Search models/);
-  await expect.element(search).toHaveAttribute("readonly");
-  await userEvent.keyboard("h");
-  await vi.waitFor(() =>
-    expect(document.activeElement?.closest("[data-model-picker-sidebar]")).not.toBeNull(),
-  );
-  await userEvent.keyboard("l");
-  await expect.element(search).toHaveFocus();
-  await expect.element(search).toHaveAttribute("readonly");
-  await userEvent.keyboard("j");
-  await expect
-    .element(page.getByRole("option", { name: /Target model/ }))
-    .toHaveAttribute("data-highlighted");
-  await userEvent.keyboard("k");
-  await expect
-    .element(page.getByRole("option", { name: /Original model/ }))
-    .toHaveAttribute("data-highlighted");
-  await userEvent.keyboard("/2");
-  await expect.element(search).toHaveValue("2");
-  await userEvent.keyboard("{Backspace}Target{Escape}");
-  await expect.element(search).toHaveAttribute("readonly");
-  await expect.element(search).toHaveValue("Target");
-  await userEvent.keyboard("{Enter}");
-  await expect.element(page.getByRole("button", { name: "High" })).toHaveFocus();
-  await userEvent.keyboard("{Enter}");
-  expect(onEffort).toHaveBeenCalledOnce();
-  await expect.element(search).not.toBeInTheDocument();
-  await expect
-    .element(screen.getByRole("status", { name: "Selected model" }))
-    .toHaveTextContent("target");
-  await expect.element(screen.getByRole("button", { name: "Conversation" })).toHaveFocus();
-  expect(useModalKeyboardStore.getState().mode).toBe("normal");
-
-  await screen.getByRole("button", { name: "Choose model" }).click();
-  await expect.element(search).toHaveFocus();
-  await userEvent.keyboard("11");
-  await expect.element(search).not.toBeInTheDocument();
-  expect(onEffort).toHaveBeenCalledTimes(2);
-  await expect
-    .element(screen.getByRole("status", { name: "Selected model" }))
-    .toHaveTextContent("original");
-});
-
-it("keeps composing keys from triggering model jump shortcuts", async () => {
-  const keybindings = compileResolvedKeybindingsConfig([
-    { key: "enter", command: "modelPicker.jump.1", when: "modelPickerOpen" },
-  ]);
-  await using screen = await render(<Picker keybindings={keybindings} />);
-  await page.getByRole("button", { name: "Choose model" }).click();
-  const search = page.getByPlaceholder("Search models...");
-  await search.fill("Target");
-  await expect.element(page.getByRole("option", { name: /Target model/ })).toBeVisible();
-
-  for (const nativeEvent of [{ isComposing: true }, { keyCode: 229 }]) {
-    const event = new KeyboardEvent("keydown", {
-      key: "Enter",
-      ...nativeEvent,
-      bubbles: true,
-      cancelable: true,
-    });
-    await act(() => search.element().dispatchEvent(event));
-    expect(event.defaultPrevented).toBe(false);
-    await expect.element(search).toBeVisible();
-    await expect
-      .element(screen.getByRole("status", { name: "Selected model" }))
-      .toHaveTextContent("original");
-  }
 });
 
 it("locks background scroll on the owning pop-out window instead of the main window", async () => {

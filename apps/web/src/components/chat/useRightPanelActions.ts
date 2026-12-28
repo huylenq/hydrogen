@@ -1,6 +1,7 @@
 import { useMessages, msg } from "gt-react";
 import { errorDisplayMessage, thrownErrorMessage } from "@t3tools/client-runtime/errors";
 
+import type { OpenTurnDiff } from "./timelineRowContext";
 import type { ToolCallDiffTarget } from "../../diffPanelStore";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import { formatFilePathForClipboard } from "@t3tools/client-runtime/media-actions";
@@ -8,7 +9,6 @@ import { resolveWorkspaceFilePath } from "@t3tools/shared/path";
 import { useStableCallback } from "../../hooks/useStableCallback";
 import { writeTextToClipboard } from "../../hooks/useCopyToClipboard";
 import {
-  type RunId,
   type DeviceServiceState,
   type ScopedThreadRef,
   type PreviewSessionSnapshot,
@@ -351,7 +351,7 @@ export function useRightPanelActions(input: RightPanelActionsInput) {
       .openPullRequest(activeThreadRef, withPullRequestUrlHost(pullRequestPanelTarget));
   };
   const addPullRequestSurfaceStable = useStableCallback(addPullRequestSurface);
-  const onOpenTurnDiffStable = useStableCallback((runId: RunId, filePath?: string) => {
+  const onOpenTurnDiffStable: OpenTurnDiff = useStableCallback((runId, filePath) => {
     if (!isServerThread || !activeThreadRef) return;
     useDiffPanelStore.getState().selectTurn(activeThreadRef, runId, filePath);
     useRightPanelStore.getState().open(activeThreadRef, "diff");

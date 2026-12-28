@@ -1,16 +1,28 @@
 import type { ReactNode } from "react";
+import { cn } from "../../lib/utils";
 import { FlowBar } from "../../components/FlowBar";
 
-function HuyFlowHeader() {
-  return (
-    <div className="flex h-full min-w-0 flex-1 items-center gap-3">
-      <div className="h-full min-w-0 flex-1">
+export function HuyChatHeader({
+  flowOpen,
+  inlinePanel,
+  children,
+}: {
+  flowOpen: boolean;
+  inlinePanel: boolean;
+  children: ReactNode;
+}) {
+  if (flowOpen) {
+    return (
+      <div className={cn("h-full min-w-0 flex-1", inlinePanel ? "pr-8" : "pr-28 sm:pr-24")}>
         <FlowBar />
       </div>
-    </div>
+    );
+  }
+  // Below sm the touch targets need an extra rem beyond ChatHeader's desktop padding.
+  return (
+    <>
+      {children}
+      {!inlinePanel && <div aria-hidden className="w-4 shrink-0 sm:hidden" />}
+    </>
   );
-}
-
-export function HuyChatHeader({ flowOpen, children }: { flowOpen: boolean; children: ReactNode }) {
-  return flowOpen ? <HuyFlowHeader /> : children;
 }

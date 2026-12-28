@@ -38,8 +38,8 @@ import {
 import { stubGlobal } from "../../../../test/render";
 
 // Install the in-process connection before any app module loads the real driver.
-const { loadVoiceApp, renderVoiceApp } = await vi.hoisted(
-  () => import("../../../../test/voiceApp"),
+const { loadHydrogenApp, renderHydrogenApp } = await vi.hoisted(
+  () => import("../../../../test/hydrogenApp"),
 );
 
 const CLAUDE = ProviderInstanceId.make("claudeAgent");
@@ -112,7 +112,7 @@ it.each(["Normal", "Flow", "Flow grid"])(
       acceptCommands: true,
       providers: [CLAUDE_PROVIDER, CODEX_PROVIDER],
     });
-    const router = await loadVoiceApp(parent.id, { modalKeyboardEnabled: true });
+    const router = await loadHydrogenApp(parent.id, { modalKeyboardEnabled: true });
     using _bridge = desktopBridge();
     const context = createSilentAudioContext();
     await using _cleanup = {
@@ -130,7 +130,7 @@ it.each(["Normal", "Flow", "Flow grid"])(
       calls.push(input);
       return Stream.never;
     });
-    await using _app = await renderVoiceApp(router);
+    await using _app = await renderHydrogenApp(router);
     const first = page.getByRole("button", { name: "Start a Codex side call", exact: true });
     await expect.element(first).toBeEnabled();
     if (mode === "Flow") {
@@ -224,12 +224,12 @@ it("initializes a fresh Claude side chat with a typed Codex turn before enabling
       { key: "ctrl+space", command: "chat.liveVoice" },
     ]),
   });
-  const router = await loadVoiceApp(parent.id);
+  const router = await loadHydrogenApp(parent.id);
   using _bridge = desktopBridge();
   using capture = vi
     .spyOn(navigator.mediaDevices, "getUserMedia")
     .mockRejectedValue(new Error("Unexpected capture"));
-  await using _app = await renderVoiceApp(router);
+  await using _app = await renderHydrogenApp(router);
   await expect.element(page.getByText("Answer 2 for parent-for-fresh.")).toBeVisible();
   useRightPanelStore.getState().openThread(scopeThreadRef(ENVIRONMENT_ID, parent.id), side.id);
   const pane = page.getByTestId("side-thread-pane");
@@ -427,10 +427,10 @@ it.each(["main", "side", "standalone", "docked"])(
       return Deferred.succeed(stopped, undefined).pipe(Effect.asVoid);
     });
     const silentOutput = surface === "main" || embedded;
-    const router = await loadVoiceApp(embedded ? parent.id : thread.id);
+    const router = await loadHydrogenApp(embedded ? parent.id : thread.id);
     using _bridge = desktopBridge(silentOutput);
     using toast = vi.spyOn(toastManager, "add");
-    await using _app = await renderVoiceApp(router);
+    await using _app = await renderHydrogenApp(router);
     if (embedded) {
       await expect.element(page.getByText("I’m checking the illustration margins.")).toBeVisible();
       useRightPanelStore

@@ -31,7 +31,7 @@ import { composerFloatingLayerProps, focusCheckedPermission } from "./composerEv
 import { EffortGlyph, FastBolt, resolveEffortGlyph } from "./EffortGlyph";
 import { DockedPickerContext } from "./ProviderModelPicker";
 import { getClientSettings } from "../../hooks/useSettings";
-import { adaptVimPickerKey, vimPickerKey } from "../../customizations/huy/useVimPickerSearch";
+import { adaptVimPickerKey } from "../../customizations/huy/useVimPickerSearch";
 import {
   getTraitsSectionVisibility,
   type TraitsSelectionInput,
@@ -260,8 +260,10 @@ function moveBetweenRows(event: KeyboardEvent<HTMLElement>) {
     event.currentTarget.ownerDocument === document && getClientSettings().modalKeyboardEnabled;
   // Horizontal Vim motions belong to the option submenu, not letter typeahead.
   if (vimEnabled && (event.key === "h" || event.key === "l")) return;
-  const key = vimPickerKey(event, vimEnabled);
-  const arrow = key === "ArrowDown" || key === "ArrowUp";
+  // A portaled submenu owns its keys. Leave them untouched for its own handler.
+  if (!event.currentTarget.contains(event.target as Node)) return;
+  adaptVimPickerKey(event, vimEnabled);
+  const arrow = event.key === "ArrowDown" || event.key === "ArrowUp";
   if (
     !arrow &&
     (event.key.length !== 1 ||
@@ -272,14 +274,12 @@ function moveBetweenRows(event: KeyboardEvent<HTMLElement>) {
       event.nativeEvent.isComposing)
   )
     return;
-  // An option's side menu is a React child here, but it moves through its own items.
-  if (!event.currentTarget.contains(event.target as Node)) return;
   const rows = Array.from(
     event.currentTarget.querySelectorAll<HTMLButtonElement>("[data-effort-row]:not(:disabled)"),
   );
   const index = rows.findIndex((row) => row === event.currentTarget.ownerDocument.activeElement);
   const next = arrow
-    ? rows[Math.min(rows.length - 1, Math.max(0, index + (key === "ArrowDown" ? 1 : -1)))]
+    ? rows[Math.min(rows.length - 1, Math.max(0, index + (event.key === "ArrowDown" ? 1 : -1)))]
     : [...rows.slice(index + 1), ...rows.slice(0, index + 1)].find((row) =>
         row.dataset.effortLevel?.toLowerCase().startsWith(event.key.toLowerCase()),
       );

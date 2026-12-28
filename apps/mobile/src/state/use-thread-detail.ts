@@ -117,7 +117,7 @@ export function useSelectedThreadProjection(): EnvironmentThread | null {
   });
 }
 
-export function useThreadVisibleTurnItems(
+function useThreadVisibleTurnItems(
   target: ThreadDetailTarget,
 ): OrchestrationV2ThreadProjection["visibleTurnItems"] {
   return useAtomValue(

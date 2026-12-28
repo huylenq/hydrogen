@@ -4295,7 +4295,7 @@ export default function ChatView(props: ChatViewProps) {
               />
             ) : null}
             {!rightPanelControlsAtRoot && !rightPanelControlsInPanel ? panelLayoutControls : null}
-            <HuyChatHeader flowOpen={flowOpen}>
+            <HuyChatHeader flowOpen={flowOpen} inlinePanel={inlineRightPanelOwnsTitleBar}>
               {inlineRightPanelOwnsTitleBar ? threadPanelHeaderControl : null}
               <ChatHeader
                 activeThreadEnvironmentId={activeThread.environmentId}
@@ -4310,6 +4310,7 @@ export default function ChatView(props: ChatViewProps) {
                 activeProject={activeProject ?? null}
                 parentThreadLink={headerParentThreadLink}
                 onOpenThread={onOpenRelatedThreadStable}
+                rightPanelOpen={inlineRightPanelOwnsTitleBar}
                 // A pop-out is pinned to its thread, so its project is a label there.
                 {...(poppedOut
                   ? {}
@@ -4320,10 +4321,6 @@ export default function ChatView(props: ChatViewProps) {
                 {...(threadFindEnabled ? { onFindInThread: openThreadFindStable } : {})}
               />
             </HuyChatHeader>
-            {/* Leave room for the overlaid panel controls in both header layouts. */}
-            <div
-              className={inlineRightPanelOwnsTitleBar ? "w-8 shrink-0" : "w-28 shrink-0 sm:w-24"}
-            />
           </header>
         )}
 

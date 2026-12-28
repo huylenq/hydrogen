@@ -1,4 +1,10 @@
-import { RIGHT_PANEL_JUMP_KEYBINDING_COMMANDS, type KeybindingCommand } from "@t3tools/contracts";
+import {
+  THREAD_JUMP_KEYBINDING_COMMANDS,
+  RIGHT_PANEL_JUMP_KEYBINDING_COMMANDS,
+  type KeybindingCommand,
+} from "@t3tools/contracts";
+import { useFlowStore } from "../../flowStore";
+import { isModelPickerOpen } from "../../modelPickerVisibility";
 import { create } from "zustand";
 import { PANEL_KEY_COMMANDS, registerAppCommands, runAppCommand } from "../../appCommands";
 
@@ -9,6 +15,13 @@ const usePanelCommands = create<readonly (readonly KeybindingCommand[])[]>(() =>
 export function useForwardedPanelCommands() {
   const groups = usePanelCommands();
   return groups.flat();
+}
+
+// Only desktop guest pages forward Flow jumps through the menu bridge.
+export function useDesktopPanelCommands() {
+  const commands = useForwardedPanelCommands();
+  const flowOpen = useFlowStore((state) => state.open);
+  return flowOpen ? [...THREAD_JUMP_KEYBINDING_COMMANDS, ...commands] : commands;
 }
 
 function registerPanelCommands(
@@ -37,6 +50,9 @@ export function registerPanelTabJumps(count: number, jump: (index: number) => bo
 }
 
 export function runForwardedPanelAction(action: string) {
+  const jump = THREAD_JUMP_KEYBINDING_COMMANDS.find((command) => command === action);
+  if (jump) return useFlowStore.getState().open && !isModelPickerOpen() && runAppCommand(jump);
+
   for (const commands of usePanelCommands.getState()) {
     const command = commands.find((candidate) => candidate === action);
     if (command) return runAppCommand(command);

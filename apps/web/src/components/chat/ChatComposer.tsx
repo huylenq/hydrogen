@@ -196,7 +196,8 @@ import {
 } from "../../lib/attachmentUploadQueue";
 import { attachmentUploadBlockReason } from "../../lib/attachmentUploadState";
 import { useModalKeyboardStore } from "../../modalKeyboardStore";
-import { useVoiceSpaceShortcut, useDictationShortcut } from "../../speech/useDictationShortcut";
+import { useVoiceSpaceShortcut } from "../../customizations/huy/voice/dictationGestures";
+import { useDictationShortcut } from "../../speech/useDictationShortcut";
 import { useDictationSubmissionShortcut } from "../../speech/useDictationSubmissionShortcut";
 import {
   useEnvironmentSpeechInput,

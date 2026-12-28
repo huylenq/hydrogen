@@ -1,11 +1,12 @@
-import { act, fakeTimers, render as renderUi } from "../../../test/render";
 import { AuthOrchestrationOperateScope, EnvironmentId, type EditorId } from "@t3tools/contracts";
 import { DEFAULT_RESOLVED_KEYBINDINGS } from "@t3tools/shared/keybindings";
 import { AsyncResult } from "effect/reactivity";
 import { describe, expect, it, vi } from "vite-plus/test";
 
-import { Cause } from "effect";
+import { act, render as renderUi } from "../../../test/render";
 import type { RemoteOpenState } from "../../remoteOpen";
+import { Cause } from "effect";
+import { captureAnnouncements } from "../../../test/announcements";
 
 const state = vi.hoisted(() => ({
   allowed: new Set<string>(),
@@ -107,16 +108,7 @@ async function setup() {
   const _openFavorite = { [Symbol.dispose]: registerOpenFavoriteEditorCommand() };
   stack.use(_openFavorite);
   const screen = stack.use(await renderUi(null));
-  stack.use(fakeTimers());
-  // Announcements outlive the picker, so drain their queue before restoring timers.
-  stack.use({
-    async [Symbol.asyncDispose]() {
-      await act(() => vi.runAllTimers());
-      for (const region of document.querySelectorAll('body > [aria-live="polite"]')) {
-        region.textContent = "";
-      }
-    },
-  });
+  const announcements = stack.use(captureAnnouncements());
   async function renderPicker(
     availableEditors: readonly EditorId[] = editors,
     panel = false,
@@ -177,6 +169,7 @@ async function setup() {
 
   const environment = stack.move();
   return {
+    announcements,
     screen,
     renderPicker,
     byLabel,
@@ -279,13 +272,7 @@ describe("open in editor announcement", () => {
     const { screen, renderPicker, pressOpenFavorite, FavoriteEditorFallback } = fixture;
     state.allowed.add(selected);
     await renderPicker();
-    const regions = () => [...document.querySelectorAll('body > [aria-live="polite"]')];
-    const spoken = async () => {
-      await act(async () => vi.advanceTimersByTime(250));
-      return regions()
-        .map((region) => region.textContent)
-        .join("");
-    };
+    const { spoken, clear } = fixture.announcements;
     const refuse = () =>
       state.run.mockResolvedValueOnce(AsyncResult.failure(Cause.fail(new Error("No editor"))));
 
@@ -295,7 +282,7 @@ describe("open in editor announcement", () => {
     await pressOpenFavorite();
     expect(await spoken()).toBe("Opened in VS Code");
 
-    for (const region of regions()) region.textContent = "";
+    clear();
     await act(async () => screen.rerender(<FavoriteEditorFallback />));
     refuse();
     await pressOpenFavorite();

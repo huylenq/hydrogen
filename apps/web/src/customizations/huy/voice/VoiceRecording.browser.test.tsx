@@ -18,10 +18,11 @@ import {
   threadWithHistory,
 } from "../../../../test/fakeEnvironment";
 import { act } from "../../../../test/render";
+import "~/index.css";
 
 // Install the in-process connection before any app module loads the real driver.
-const { loadVoiceApp, renderVoiceApp } = await vi.hoisted(
-  () => import("../../../../test/voiceApp"),
+const { loadHydrogenApp, renderHydrogenApp } = await vi.hoisted(
+  () => import("../../../../test/recordingApp"),
 );
 
 /** Accepts every attachment upload without sending its bytes, until disposed. */
@@ -76,6 +77,7 @@ it.each([
 ] as const)(
   "in the %s with %s default, Space (%s) sends once using %s",
   async (surface, followUpBehavior, gesture, action) => {
+    await page.viewport(1440, 960);
     const keys = voiceGestures[gesture];
     const grid = surface === "grid";
     const other = threadWithHistory("open", 1);
@@ -117,13 +119,13 @@ it.each([
       cancelRecording() {},
       deleteRecording: () => URL.revokeObjectURL(uri),
     }));
-    const router = await loadVoiceApp(open.id, {
+    const router = await loadHydrogenApp(open.id, {
       modalKeyboardEnabled: true,
       followUpBehavior,
       // Plain Enter ends a direct recording even if the editor normally needs a modifier.
       sendShortcut: gesture === "enter" ? "mod-enter" : "enter",
     });
-    await using app = await renderVoiceApp(router);
+    await using app = await renderHydrogenApp(router);
     await expect.element(page.getByTestId("composer-editor")).toBeVisible();
     if (grid) {
       useComposerDraftStore.getState().setPrompt(ref, "Keep this for later");
@@ -216,8 +218,8 @@ it("keeps modal keyboard and Flow controls in the main window when a thread is d
   const thread = threadWithHistory("vim-popout", 1);
   const threadRef = scopeThreadRef(ENVIRONMENT_ID, thread.id);
   using _environment = installFakeEnvironment([thread], { acceptCommands: true });
-  await using _app = await renderVoiceApp(
-    await loadVoiceApp(thread.id, { modalKeyboardEnabled: true }),
+  await using _app = await renderHydrogenApp(
+    await loadHydrogenApp(thread.id, { modalKeyboardEnabled: true }),
   );
   await expect.element(page.getByText(`Answer 0 for ${thread.id}.`)).toBeVisible();
   expect(document.documentElement.hasAttribute("data-modal-keyboard")).toBe(true);

@@ -6,7 +6,7 @@ import {
   EditorId,
   type EnvironmentId,
 } from "@t3tools/contracts";
-import { mSource, T, useGT, useMessages, Var } from "gt-react";
+import { T, useGT, useMessages, Var } from "gt-react";
 import { memo, use, useRef } from "react";
 import { BackgroundThreadContext } from "./backgroundThread";
 import type { FileManagerAction } from "./OpenInPicker.logic";
@@ -56,7 +56,7 @@ type OpenInOption = EditorIconOption & { label: string };
 export const resolveOpenInOptions = (
   platform: string,
   availableEditors: ReadonlyArray<EditorId>,
-  resolve: MessageResolver = mSource,
+  resolve: MessageResolver,
 ): ReadonlyArray<OpenInOption> => {
   const availableEditorSet = new Set(availableEditors);
   return editorIconOptions(platform)

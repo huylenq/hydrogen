@@ -1,3 +1,4 @@
+import { mSource } from "gt-react";
 import { FolderClosedIcon } from "lucide-react";
 import { FileExplorerIcon, FinderIcon } from "../Icons";
 import { resolveOpenInOptions } from "./OpenInPicker";
@@ -76,7 +77,7 @@ describe("resolveOpenInOptions", () => {
     ["Win32", "File Explorer", FileExplorerIcon],
     ["Linux x86_64", "Files", FolderClosedIcon],
   ] as const)("includes the file manager with its icon on %s", (platform, label, Icon) => {
-    expect(resolveOpenInOptions(platform, ["cursor", "vscode", "file-manager"])).toEqual([
+    expect(resolveOpenInOptions(platform, ["cursor", "vscode", "file-manager"], mSource)).toEqual([
       expect.objectContaining({ value: "cursor", label: "Cursor" }),
       expect.objectContaining({ value: "vscode", label: "VS Code" }),
       expect.objectContaining({ value: "file-manager", label, Icon }),
@@ -84,13 +85,13 @@ describe("resolveOpenInOptions", () => {
   });
 
   it("omits the file manager when unavailable or using remote editors", () => {
-    expect(resolveOpenInOptions("MacIntel", ["vscode"])).toEqual([
+    expect(resolveOpenInOptions("MacIntel", ["vscode"], mSource)).toEqual([
       expect.objectContaining({ value: "vscode" }),
     ]);
-    expect(resolveOpenInOptions("MacIntel", ["emacs", "zed"])).toEqual([
+    expect(resolveOpenInOptions("MacIntel", ["emacs", "zed"], mSource)).toEqual([
       expect.objectContaining({ value: "zed", label: "Zed" }),
       expect.objectContaining({ value: "emacs", label: "Emacs" }),
     ]);
-    expect(resolveOpenInOptions("MacIntel", [])).toEqual([]);
+    expect(resolveOpenInOptions("MacIntel", [], mSource)).toEqual([]);
   });
 });

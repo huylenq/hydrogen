@@ -30,11 +30,7 @@ vi.mock("../../../packages/client-runtime/src/connection/driver.ts", async () =>
   return { ...actual, layer: Layer.succeed(actual.ConnectionDriver, fakeDriver) };
 });
 
-// Space recordings need a deterministic PCM file. Live calls still use the
-// browser's WebRTC stack and the input stream supplied by the test.
-vi.mock(import("~/speech/browserPcmCapture"), () => ({ createBrowserPcmCapture: vi.fn() }));
-
-export async function loadVoiceApp(
+export async function loadHydrogenApp(
   threadId: string,
   settings: Partial<typeof DEFAULT_CLIENT_SETTINGS> = {},
 ) {
@@ -50,7 +46,7 @@ export async function loadVoiceApp(
   return router;
 }
 
-export async function renderVoiceApp(router: ReturnType<typeof getRouter>) {
+export async function renderHydrogenApp(router: ReturnType<typeof getRouter>) {
   // AppRoot supplies the router, including Flow's overview and thread pop-outs.
   return { ...(await render(<AppRoot router={router} />, { router: false })), router };
 }

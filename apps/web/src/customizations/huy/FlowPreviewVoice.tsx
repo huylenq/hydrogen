@@ -48,7 +48,7 @@ import {
 } from "../../lib/attachmentUploadQueue";
 import { cn, newMessageId, randomUUID } from "../../lib/utils";
 import { showModalFeedback } from "../../modalKeyboardStore";
-import { useVoiceSpaceShortcut } from "../../speech/useDictationShortcut";
+import { useVoiceSpaceShortcut } from "./voice/dictationGestures";
 import { useEnvironmentSpeechInput } from "../../speech/useEnvironmentSpeechInput";
 import { useProject, useQuietThreadShell } from "../../state/entities";
 import { useEnvironment } from "../../state/environments";
@@ -164,7 +164,7 @@ export function FlowPreviewVoice({
     if (disabled || sending || (!audio && !text.trim())) return;
     setSendingFrom(from);
     setError(null);
-    try {
+    const sendDraft = async () => {
       const files = audio ? [audio] : [];
       if (audio) {
         const reason = fileAttachmentCapabilityBlockReason(
@@ -200,12 +200,13 @@ export function FlowPreviewVoice({
       });
       if (result._tag === "Failure") throw squashAtomCommandFailure(result);
       close();
-    } catch (cause) {
-      setError(thrownErrorMessage(cause, m) ?? gt`Failed to send message.`);
-    } finally {
-      if (audio) releaseAttachmentUpload(audio.id);
-      setSendingFrom(null);
-    }
+    };
+    await sendDraft()
+      .catch((cause) => setError(thrownErrorMessage(cause, m) ?? gt`Failed to send message.`))
+      .finally(() => {
+        if (audio) releaseAttachmentUpload(audio.id);
+        setSendingFrom(null);
+      });
   });
   const canSend = !disabled && !sending && !speech.preparing && (ready || speech.blocksSubmission);
   const submit = () => {

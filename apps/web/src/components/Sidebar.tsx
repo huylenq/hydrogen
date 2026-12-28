@@ -1658,8 +1658,10 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const routeDraftRowKey = `draft:${routeDraftIdForRows}`;
   const routeRowKey = draftIdByRowKey.has(routeDraftRowKey) ? routeDraftRowKey : routeRowThreadKey;
 
+  const flowOpen = useFlowStore((state) => state.open);
   const jumpLabelByKey = (() => {
     const mapping = new Map<string, string>();
+    if (flowOpen) return mapping;
     for (const [index, rowKey] of orderedRowKeys.entries()) {
       const jumpCommand = threadJumpCommandForIndex(index);
       if (!jumpCommand) break;
@@ -3739,8 +3741,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     threadByKey,
   ]);
 
-  const flowOpen = useFlowStore((state) => state.open);
-  const showJumpHints = useThreadJumpHintsVisible(keybindings, routeThreadRef) && !flowOpen;
+  const showJumpHints = useThreadJumpHintsVisible(keybindings, routeThreadRef);
   const draftJumpLabelById = showJumpHints
     ? new Map(
         listedDraftIds.flatMap((id) => {

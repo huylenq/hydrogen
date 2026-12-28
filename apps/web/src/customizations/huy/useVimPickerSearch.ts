@@ -2,7 +2,7 @@ import { useState, type KeyboardEvent } from "react";
 import { useClientSettings } from "../../hooks/useSettings";
 import { modalPickerStartsInInsert } from "../../modalKeyboardDom";
 
-export function vimPickerKey(event: KeyboardEvent<HTMLElement>, enabled: boolean, editing = false) {
+function vimPickerKey(event: KeyboardEvent<HTMLElement>, enabled: boolean, editing = false) {
   if (
     !enabled ||
     event.nativeEvent.isComposing ||
