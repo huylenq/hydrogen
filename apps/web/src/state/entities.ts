@@ -234,22 +234,6 @@ export function useQuietThreadShells(live = false): ReadonlyArray<EnvironmentThr
   );
 }
 
-export function useVoiceSideChatId(ref: ScopedThreadRef | null, instanceId: string | undefined) {
-  return useAtomValue(
-    ref && instanceId ? environmentThreadShells.quietThreadShellsAtom : EMPTY_THREAD_SHELLS_ATOM,
-    (shells) =>
-      shells.find(
-        (shell) =>
-          shell.environmentId === ref?.environmentId &&
-          shell.lineage.parentThreadId === ref.threadId &&
-          shell.lineage.sideChat &&
-          shell.lineage.voiceSideChat &&
-          shell.archivedAt === null &&
-          shell.modelSelection.instanceId === instanceId,
-      )?.id ?? null,
-  );
-}
-
 export function useChildThreadInputs(ref: ScopedThreadRef | null) {
   return useAtomValue(
     ref === null ? EMPTY_THREAD_SHELLS_ATOM : environmentThreadShells.childThreadInputsAtom(ref),

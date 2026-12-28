@@ -1,6 +1,6 @@
 import type { ComposerDispatchMode } from "@t3tools/client-runtime/state/composer-dispatch";
 import type { ComposerSubmissionIntent } from "../composer-logic";
-import { useLiveVoice } from "../customizations/huy/LiveVoice";
+import { useLiveVoice } from "../customizations/huy/voice/useLiveVoice";
 import { useHuyChatIntegration } from "../customizations/huy/useHuyChatIntegration";
 import { useNarrowWorkspace } from "../customizations/huy/useHuyWorkspaceGeometry";
 import { HuyChatHeader } from "../customizations/huy/HuyFlowHeader";
@@ -3434,24 +3434,7 @@ export default function ChatView(props: ChatViewProps) {
     activeThread?.lineage.sideChat !== true &&
     !isSubagentThread &&
     serverConfig?.environment.capabilities.sideChats === true;
-  const voiceModel =
-    sideChatsOffered &&
-    isServerThread &&
-    !backgroundThread &&
-    selectedProvider !== "codex" &&
-    serverProjection &&
-    !orchestrationV2WorktreePending(activeThread?.worktreePath ?? null, serverProjection.runs)
-      ? resolveProjectDefaultProviderModelSelection(
-          providerStatuses.filter(
-            (provider) =>
-              provider.driver === "codex" && provider.installed && provider.status !== "error",
-          ),
-          settings,
-          activeThread?.projectId ?? null,
-        )
-      : null;
   const sideChat = useSideChat({
-    voiceModel,
     threadRef: sideChatsOffered && isServerThread ? activeThreadRef : null,
     readSettings: () => ({
       runtimeMode,
@@ -3462,34 +3445,24 @@ export default function ChatView(props: ChatViewProps) {
     },
   });
   const voice = useLiveVoice({
-    sideCall: voiceModel ? { reuse: !!sideChat.voiceId, open: sideChat.openVoice } : null,
-    freshSide:
-      !!serverProjection &&
-      serverProjection.thread.lineage.voiceSideChat === true &&
-      !serverProjection.thread.activeProviderThreadId &&
-      !serverProjection.providerThreads.length &&
-      serverProjection.thread.modelSelection.instanceId === activeProviderInstanceId,
-    environmentId,
-    threadId,
-    key: routeThreadKey,
-    focus: focusComposerStable,
-    busy: isSendBusy,
-    embedded,
-    visible: view === window && !hiddenThread,
-    shortcut: shortcutLabelForCommand(keybindings, "chat.liveVoice"),
-    available:
-      canOperateThread &&
-      isServerThread &&
-      serverProjection !== null &&
-      activeThread?.lineage.relationshipToParent !== "subagent" &&
-      (selectedProvider === "codex" || voiceModel !== null) &&
+    threadRef: routeThreadRef,
+    projection: canOperateThread && isServerThread && !isSubagentThread ? serverProjection : null,
+    visible:
+      view === window &&
+      !hiddenThread &&
       (embedded ? sideChatParentRef !== null : !backgroundThread),
-    nativeId:
-      activeProviderThread?.providerInstanceId === activeProviderInstanceId &&
-      activeProviderThread.nativeThreadRef?.driver === "codex" &&
-      activeProviderThread.nativeThreadRef.strength === "strong"
-        ? activeProviderThread.nativeThreadRef.nativeId
-        : null,
+    embedded,
+    sideChatsOffered,
+    selectedProvider,
+    activeProviderInstanceId,
+    providers: providerStatuses,
+    settings,
+    runtimeMode,
+    busy: isSendBusy,
+    focus: focusComposerStable,
+    shortcut: shortcutLabelForCommand(keybindings, "chat.liveVoice"),
+    modelPickerOpen: () => composerRef.current?.isModelPickerOpen() ?? false,
+    onError: (message) => setThreadError(threadId, message),
   });
   const findStepRef = useHydrogenChatShortcuts({
     commit: () =>
@@ -3521,28 +3494,7 @@ export default function ChatView(props: ChatViewProps) {
       ...terminalShortcuts,
       ...rightPanelShortcuts,
       ...threadLifecycleShortcuts,
-      "chat.liveVoice": ({ event }) => {
-        const target = event.target;
-        // The start button unmounts during connection. A key on the document may
-        // end that call, but must never start one in an ambiguous pane.
-        const hangUpWithoutFocus =
-          target === ownerDocument.body &&
-          voice.canHangUp &&
-          !ownerDocument.querySelector('[role="dialog"],[role="menu"]');
-        if (
-          event.isComposing ||
-          event.keyCode === 229 ||
-          !(target instanceof Element) ||
-          (!hangUpWithoutFocus && !target.closest("[data-chat-column],[data-side-chat-pane]")) ||
-          target.closest("[data-keybinding-capture],input,textarea,select,[role=menu]") ||
-          target.closest("[role=dialog]")?.closest("[data-chat-column],[data-side-chat-pane]") ||
-          (isEditableFocused(target) && !target.closest('[data-testid="composer-editor"]')) ||
-          getShortcutContext(target).modelPickerOpen ||
-          !voice.toggle
-        )
-          return false;
-        if (!event.repeat) voice.toggle();
-      },
+      "chat.liveVoice": voice.onShortcut,
       "rightPanel.close": ({ event }) => {
         if (!activeRightPanelSurface) return false;
         if (!event.repeat) closeActiveRightPanelSurfaceStable();
