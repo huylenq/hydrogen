@@ -4,14 +4,9 @@ import { page, userEvent } from "vite-plus/test/browser";
 import { compileResolvedKeybindingsConfig } from "@t3tools/shared/keybindings";
 import { deriveProviderInstanceEntries } from "../../providerInstances";
 import { ProviderModelPicker } from "../../components/chat/ProviderModelPicker";
-import {
-  EnvironmentId,
-  ProjectId,
-  ThreadId,
-  ProviderInstanceId,
-  ProviderDriverKind,
-  type ResolvedKeybindingsConfig,
-} from "@t3tools/contracts";
+import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { ProviderInstanceId, ProviderDriverKind } from "@t3tools/contracts/providerInstance";
+import { type ResolvedKeybindingsConfig } from "@t3tools/contracts/keybindings";
 import "~/index.css";
 import { act, render } from "../../../test/render";
 import { BranchPicker, BranchPickerRefItem } from "../../components/BranchPicker";

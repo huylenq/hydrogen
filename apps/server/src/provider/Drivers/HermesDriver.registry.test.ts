@@ -2,12 +2,9 @@ import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as SecretResolver from "@t3tools/secret-provider-core/server/SecretResolver";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { describe, expect, it } from "@effect/vitest";
-import {
-  HERMES_DEFAULT_MODEL,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  type ModelSelection,
-} from "@t3tools/contracts";
+import { HERMES_DEFAULT_MODEL } from "@t3tools/contracts/model";
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import { type ModelSelection } from "@t3tools/contracts/modelSelection";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";

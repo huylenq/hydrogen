@@ -1,9 +1,6 @@
-import {
-  HERMES_DEFAULT_MODEL,
-  type HermesSettings,
-  type ProviderApprovalOption,
-} from "@t3tools/contracts";
-import * as SecureRandom from "effect/crypto/SecureRandom";
+import { HERMES_DEFAULT_MODEL } from "@t3tools/contracts/model";
+import { type HermesSettings } from "@t3tools/contracts/settings";
+import { type ProviderApprovalOption } from "@t3tools/contracts/providerPolicy";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Scope from "effect/Scope";
@@ -125,7 +122,7 @@ export const makeHermesAcpRuntime = Effect.fn("makeHermesAcpRuntime")(function* 
 ): Effect.fn.Return<
   AcpSessionRuntime.AcpSessionRuntime["Service"],
   AcpErrors.AcpError,
-  ChildProcessSpawner.ChildProcessSpawner | SecureRandom.SecureRandom | Scope.Scope
+  ChildProcessSpawner.ChildProcessSpawner | Scope.Scope
 > {
   const context = yield* Layer.build(
     AcpSessionRuntime.layer({

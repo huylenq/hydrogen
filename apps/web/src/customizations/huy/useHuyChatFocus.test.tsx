@@ -1,7 +1,7 @@
 /* oxlint-disable t3code/require-disposable-render -- These fixtures reset synthetic globals and any mounted root together in teardown to exercise keyboard and focus lifetimes. */
 import { act } from "react";
 import { create, type ReactTestRenderer } from "react-test-renderer";
-import { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { requestModalFocus, useModalKeyboardStore } from "../../modalKeyboardStore";
 import { canRestoreComposerWindowFocus, useHuyChatFocus } from "./useHuyChatFocus";

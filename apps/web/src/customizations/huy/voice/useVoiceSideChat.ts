@@ -7,14 +7,11 @@ import {
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
-import {
-  CommandId,
-  type ModelSelection,
-  type ScopedThreadRef,
-  type RuntimeMode,
-  type ThreadId,
-} from "@t3tools/contracts";
-import { Atom } from "effect/reactivity";
+import { CommandId, type ThreadId } from "@t3tools/contracts/baseSchemas";
+import { type ModelSelection } from "@t3tools/contracts/modelSelection";
+import { type ScopedThreadRef } from "@t3tools/contracts/environment";
+import { type RuntimeMode } from "@t3tools/contracts/providerPolicy";
+import * as Atom from "effect/reactivity/Atom";
 import { useMessages, msg } from "gt-react";
 import { useRef } from "react";
 import { useStableCallback } from "~/hooks/useStableCallback";

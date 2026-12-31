@@ -1,5 +1,5 @@
 import type { LegendListRef } from "@legendapp/list/react";
-import type { AssistantCitation } from "@t3tools/contracts";
+import type { AssistantCitation } from "@t3tools/contracts/assistantCitations";
 import { useEffect, useLayoutEffect, useRef } from "react";
 import type { MessagesTimelineRow } from "../../components/chat/MessagesTimeline.logic";
 import { getClientSettings } from "../../hooks/useSettings";

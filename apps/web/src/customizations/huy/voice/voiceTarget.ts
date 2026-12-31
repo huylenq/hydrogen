@@ -1,10 +1,12 @@
 import type { ThreadStructure } from "@t3tools/client-runtime/state/shell";
-import type { ProviderInstanceId, ServerProvider, ServerSettings } from "@t3tools/contracts";
+import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { ServerProvider } from "@t3tools/contracts/server";
+import type { ServerSettings } from "@t3tools/contracts/settings";
 import { orchestrationV2WorktreePending } from "@t3tools/shared/orchestrationV2ThreadError";
 import { resolveProjectDefaultProviderModelSelection } from "~/providerInstances";
 
 export interface VoiceSource {
-  projection: ThreadStructure | null;
+  projection: Pick<ThreadStructure, "thread" | "providerThreads" | "runs"> | null;
   selectedProvider: string | undefined;
   activeProviderInstanceId: ProviderInstanceId | null;
   sideChatsOffered: boolean;

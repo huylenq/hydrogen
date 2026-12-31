@@ -29,7 +29,7 @@ import {
   FLOW_BENCH_CHIP_CLASS,
   useFlowBenchLayout,
 } from "../customizations/huy/useFlowBenchLayout";
-import { formatRelativeTimeLabel } from "../timestampFormat";
+import { formatRelativeTimeLabel } from "@t3tools/client-runtime/relative-time";
 import { cn } from "../lib/utils";
 import {
   FLOW_BENCH_COLUMN_GAP,
@@ -267,7 +267,7 @@ export function FlowBar() {
                     </span>
                   </span>
                   <span className="shrink-0 text-3xs tabular-nums text-muted-foreground">
-                    {jumpLabel ?? formatRelativeTimeLabel(entry.timestamp)}
+                    {jumpLabel ?? formatRelativeTimeLabel(entry.timestamp, messages)}
                   </span>
                 </div>
                 <div className="flex min-w-0 items-center gap-2 text-2xs leading-3">

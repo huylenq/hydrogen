@@ -8,7 +8,7 @@ import {
 import { getTerminalFocusOwner } from "../../lib/terminalFocus";
 import { useStableCallback } from "~/hooks/useStableCallback";
 import { useEffect, useLayoutEffect, useRef } from "react";
-import type { KeybindingCommand } from "@t3tools/contracts";
+import type { KeybindingCommand } from "@t3tools/contracts/keybindings";
 import { PANEL_KEY_COMMANDS, registerAppCommands, runAppCommand } from "../../appCommands";
 
 type ChatCommand = KeybindingCommand | "composer.toggleWorkspace";

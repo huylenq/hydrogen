@@ -6,7 +6,7 @@ import {
 } from "@t3tools/client-runtime/environment";
 import { isPickableProjectMember } from "@t3tools/client-runtime/state/project-grouping";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
-import type { ScopedProjectRef } from "@t3tools/contracts";
+import type { ScopedProjectRef } from "@t3tools/contracts/environment";
 import { DraftId, useComposerDraftStore } from "../../composerDraftStore";
 import {
   buildSidebarProjectPickerEntries,

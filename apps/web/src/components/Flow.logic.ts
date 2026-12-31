@@ -10,7 +10,7 @@ import {
   scopedProjectKey,
   scopedThreadKey,
 } from "@t3tools/client-runtime/environment";
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 
 export type FlowAttentionStatus = "Approval" | "Input" | "Failed" | "Plan ready" | "Review";
 export type FlowBenchStatus = "Connecting" | "Working" | "Monitoring";

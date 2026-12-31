@@ -1,4 +1,5 @@
-import type { ProviderOptionSelection, ServerProviderModel } from "@t3tools/contracts";
+import type { ProviderOptionSelection } from "@t3tools/contracts/model";
+import type { ServerProviderModel } from "@t3tools/contracts/server";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";

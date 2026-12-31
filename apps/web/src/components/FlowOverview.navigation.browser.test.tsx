@@ -1,14 +1,9 @@
 import type { ReactNode } from "react";
 import { act, render } from "../../test/render";
 import { expect, it, vi } from "vite-plus/test";
-import {
-  EnvironmentId,
-  ThreadId,
-  NodeId,
-  ProviderInstanceId,
-  ProviderDriverKind,
-  type ScopedThreadRef,
-} from "@t3tools/contracts";
+import { EnvironmentId, ThreadId, NodeId } from "@t3tools/contracts/baseSchemas";
+import { ProviderInstanceId, ProviderDriverKind } from "@t3tools/contracts/providerInstance";
+import { type ScopedThreadRef } from "@t3tools/contracts/environment";
 import type { FlowModel } from "./Flow.logic";
 import { makeThreadFixture, makeThreadProjectionFixture } from "../test-fixtures";
 import { useFlowStore } from "../flowStore";
@@ -18,7 +13,7 @@ import { ThreadRelationshipsPanel } from "./chat/ThreadRelationshipsControl";
 import type {
   OrchestrationV2ThreadShell,
   OrchestrationV2ThreadProjection,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
 
 const state = vi.hoisted(() => ({
   params: { environmentId: "env", threadId: "parent" },
@@ -50,10 +45,18 @@ vi.mock("../state/entities", () => ({
   useQuietThreadProjection: (ref: ScopedThreadRef | null) =>
     ref?.threadId === "child" && state.projection ? { projection: state.projection } : null,
   useThreadRelationshipShells: () => state.shells,
+  useThreadHasSubagents: (ref: ScopedThreadRef) =>
+    state.shells.some(
+      (shell) =>
+        shell.lineage?.parentThreadId === ref.threadId &&
+        shell.lineage.relationshipToParent === "subagent",
+    ),
   useProjects: () => [],
 }));
 vi.mock("../state/environments", () => ({
   useEnvironment: () => ({ label: "Linked environment", connection: { phase: "connected" } }),
+  useEnvironmentConnected: () => true,
+  useEnvironmentLabel: () => "Linked environment",
   useEnvironments: () => ({ environments: [] }),
   useEnvironmentProviders: () => new Map(),
   useEnvironmentProvidersIgnoringCheckedAt: () => new Map(),

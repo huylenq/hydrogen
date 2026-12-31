@@ -1,4 +1,5 @@
-import type { MessageId, RuntimeRequestId, ScopedThreadRef } from "@t3tools/contracts";
+import type { MessageId, RuntimeRequestId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { useFlowAutoJump } from "../../hooks/useFlowAutoJump";
 
 export type UserActionReceipt =

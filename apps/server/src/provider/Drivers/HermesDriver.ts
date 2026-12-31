@@ -1,14 +1,11 @@
 import { discoverHermesProfiles, withHermesProfiles } from "../HermesProfiles.ts";
 import { hermesModelLabel } from "../HermesModelLabels.ts";
 import { HERMES_COMPACT_COMMAND, hermesSlashCommands } from "../HermesSlashCommands.ts";
-import {
-  HERMES_DEFAULT_MODEL,
-  HermesSettings,
-  ProviderDriverKind,
-  TextGenerationError,
-  type ServerProvider,
-  type ServerProviderModel,
-} from "@t3tools/contracts";
+import { HERMES_DEFAULT_MODEL } from "@t3tools/contracts/model";
+import { HermesSettings } from "@t3tools/contracts/settings";
+import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
+import { TextGenerationError } from "@t3tools/contracts/git";
+import { type ServerProvider, type ServerProviderModel } from "@t3tools/contracts/server";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { createModelCapabilities } from "@t3tools/shared/model";
 import { resolveSelfInvocation } from "@t3tools/shared/nodeRuntime";

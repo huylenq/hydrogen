@@ -1,10 +1,8 @@
 import { derivePendingThreadRequests } from "@t3tools/client-runtime/state/thread-requests";
 import type { ComposerThreadDraftState } from "./composerDraftStore";
-import type {
-  OrchestrationV2ThreadProjection,
-  RuntimeRequestId,
-  ScopedThreadRef,
-} from "@t3tools/contracts";
+import type { OrchestrationV2ThreadProjection } from "@t3tools/contracts/orchestrationV2";
+import type { RuntimeRequestId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 
 export type FlowJumpReadiness = "ready" | "waiting" | "blocked";
 

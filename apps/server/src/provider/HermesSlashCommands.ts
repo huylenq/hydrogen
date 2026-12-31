@@ -1,4 +1,4 @@
-import type { ServerProviderSlashCommand } from "@t3tools/contracts";
+import type { ServerProviderSlashCommand } from "@t3tools/contracts/server";
 import { USAGE_LIMITS_COMMAND } from "@t3tools/shared/usageLimits";
 import type * as EffectAcpSchema from "effect-acp/compat";
 

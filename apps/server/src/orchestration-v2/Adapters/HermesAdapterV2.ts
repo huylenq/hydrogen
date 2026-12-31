@@ -1,9 +1,6 @@
-import {
-  ProviderDriverKind,
-  type HermesSettings,
-  type OrchestrationV2ProviderCapabilities,
-  type ProviderInstanceId,
-} from "@t3tools/contracts";
+import { ProviderDriverKind, type ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import { type HermesSettings } from "@t3tools/contracts/settings";
+import { type OrchestrationV2ProviderCapabilities } from "@t3tools/contracts/orchestrationV2";
 import { getModelSelectionStringOptionValue } from "@t3tools/shared/model";
 import type { SelfInvocation } from "@t3tools/shared/nodeRuntime";
 import * as Effect from "effect/Effect";
@@ -169,7 +166,8 @@ function makeHermesAcpAdapterFlavor(
     driver: HERMES_PROVIDER,
     runtimeHarness: "Hermes",
     capabilities: HermesProviderCapabilitiesV2,
-    supportsCompaction: true,
+    compactViaAdvertisedCommand: true,
+    advertisedCompactCommandName: "compress",
     makeRuntime,
     ...(options.onAvailableCommands === undefined
       ? {}

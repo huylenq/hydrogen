@@ -7,7 +7,7 @@ import {
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
-import { AuthOrchestrationOperateScope } from "@t3tools/contracts";
+import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
 import { ATTACHMENT_ONLY_BOOTSTRAP_PROMPT } from "@t3tools/shared/composerContextReferences";
 import { voiceMessageDuration } from "@t3tools/shared/speech";
 import * as Option from "effect/Option";
@@ -23,7 +23,7 @@ import {
 import { ComposerPrimaryActions } from "../../components/chat/ComposerPrimaryActions";
 import { ComposerDictationLevelPill } from "../../components/chat/ComposerSpeechButton";
 import {
-  environmentFileAttachmentBytes,
+  environmentFileUploadLimit,
   fileAttachmentCapabilityBlockReason,
 } from "../../components/chat/composerAttachmentFiles";
 import { ComposerVoiceControls } from "../../components/chat/ComposerVoiceControls";
@@ -99,7 +99,7 @@ export function FlowPreviewVoice({
   const permitted = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
   const disabled = !live || !permitted || environment?.connection.phase !== "connected";
   const config = environment?.serverConfig ?? null;
-  const maxFileAttachmentBytes = environmentFileAttachmentBytes(
+  const { maxFileAttachmentBytes, indirectRoute } = environmentFileUploadLimit(
     config,
     Option.getOrNull(usePreparedConnection(environmentId)),
   );
@@ -172,6 +172,7 @@ export function FlowPreviewVoice({
             files,
             environmentId,
             maxFileAttachmentBytes,
+            indirectRoute,
             supportsAttachmentUploads: config !== null,
             attachmentUploadsCapabilityKnown: config !== null,
           },

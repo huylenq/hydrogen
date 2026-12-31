@@ -1,4 +1,4 @@
-import { SIDE_VOICE_CONTEXT_TOKENS } from "@t3tools/contracts";
+import { SIDE_VOICE_CONTEXT_TOKENS } from "@t3tools/contracts/rpc";
 import { useGT } from "gt-react";
 import { PhoneIcon, PhoneOffIcon, PhoneOutgoingIcon } from "lucide-react";
 import { useClientSettings } from "~/hooks/useSettings";

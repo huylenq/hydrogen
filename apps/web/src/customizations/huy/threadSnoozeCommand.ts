@@ -5,9 +5,10 @@ import {
   effectiveSnoozed,
   type ThreadSnoozeShell,
 } from "@t3tools/client-runtime/state/thread-settled";
-import type { EnvironmentId, ScopedThreadRef } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { useEffect } from "react";
-import type { EnvironmentServerConfig } from "@t3tools/client-runtime/connection";
+import { readEnvironment } from "../../state/environments";
 import { registerAppCommands, type AppCommand } from "../../appCommands";
 import { requestCustomSnooze } from "../../components/customSnoozeDialogStore";
 import { flowSessionActionTarget } from "../../modalKeyboardDom";
@@ -75,7 +76,7 @@ export function useSidebarSnoozeCommand(
   threads: ReadonlyMap<string, SnoozeThread>,
   routeKey: string | null,
   loadThread: (ref: ScopedThreadRef) => SnoozeThread | null,
-  configs: ReadonlyMap<EnvironmentId, EnvironmentServerConfig>,
+  configs: ReadonlySet<EnvironmentId>,
   snooze: Parameters<typeof createThreadSnoozeCommand>[0]["snooze"],
   unsnooze: Parameters<typeof createThreadSnoozeCommand>[0]["unsnooze"],
 ) {
@@ -85,7 +86,9 @@ export function useSidebarSnoozeCommand(
       registerAppCommands(
         createThreadSnoozeCommand({
           readTarget: () => resolveThreadSnoozeTarget(threads, routeKey, loadThread),
-          supportsSnooze: (id) => configs.get(id)?.environment.capabilities.threadSnooze === true,
+          supportsSnooze: (id) =>
+            configs.has(id) &&
+            readEnvironment(id)?.serverConfig?.environment.capabilities.threadSnooze === true,
           snooze,
           unsnooze,
         }),

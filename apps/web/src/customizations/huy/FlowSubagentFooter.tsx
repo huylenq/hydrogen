@@ -1,11 +1,9 @@
 import { formatSubagentDisplayTitle } from "@t3tools/client-runtime/state/subagent-display";
 import { projectedSubagentsToRuntime } from "@t3tools/client-runtime/state/subagentRuntime";
-import type {
-  OrchestrationV2Subagent,
-  ScopedThreadRef,
-  ServerProvider,
-  ThreadId,
-} from "@t3tools/contracts";
+import type { OrchestrationV2Subagent } from "@t3tools/contracts/orchestrationV2";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { ServerProvider } from "@t3tools/contracts/server";
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
 import { useGT, useMessages } from "gt-react";
 import * as DateTime from "effect/DateTime";
 

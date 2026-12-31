@@ -2,7 +2,7 @@ import {
   THREAD_JUMP_KEYBINDING_COMMANDS,
   RIGHT_PANEL_JUMP_KEYBINDING_COMMANDS,
   type KeybindingCommand,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/keybindings";
 import { useFlowStore } from "../../flowStore";
 import { isModelPickerOpen } from "../../modelPickerVisibility";
 import { create } from "zustand";

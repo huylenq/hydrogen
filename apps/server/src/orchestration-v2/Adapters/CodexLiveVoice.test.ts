@@ -1,10 +1,11 @@
 import { assert, it } from "@effect/vitest";
-import { LiveVoiceError, ThreadId } from "@t3tools/contracts";
+import { LiveVoiceError } from "@t3tools/contracts/rpc";
+import { ThreadId } from "@t3tools/contracts/baseSchemas";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
-import { TestClock } from "effect/testing";
+import * as TestClock from "effect/testing/TestClock";
 import { codexRpcError, makeFakeCodexClient } from "./CodexFakeClient.ts";
 import { makeCodexLiveVoice } from "./CodexLiveVoice.ts";
 

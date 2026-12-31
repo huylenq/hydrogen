@@ -86,7 +86,7 @@ function CollapsibleCommand({ code, command }: { code: string; command: string }
     return observeResize(box, update);
   };
   return (
-    <div className="min-w-0 flex-1">
+    <div className="min-w-0 flex-[1_1_6rem]">
       <div
         id={id}
         ref={measure}
@@ -132,7 +132,7 @@ export function ShellCommandBlock({
   return (
     <div className="overflow-hidden rounded-lg border border-border bg-code text-(length:--font-size-code,var(--text-xs)) select-text">
       {code || status ? (
-        <div className="flex items-baseline gap-2 bg-foreground/5 px-3 py-1.5">
+        <div className="flex flex-wrap items-baseline gap-2 bg-foreground/5 px-3 py-1.5">
           {code ? (
             <>
               <span aria-hidden className="font-mono text-muted-foreground select-none">

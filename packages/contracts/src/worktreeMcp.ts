@@ -21,12 +21,6 @@ export const WorktreeMcpHandoffInput = Schema.Struct({
       description: "Default true.",
     }),
   ),
-  continuationPrompt: Schema.optional(
-    TrimmedNonEmptyString.check(Schema.isMaxLength(120_000)).annotate({
-      description:
-        "Instructions for the next turn. Omit to continue the current task in the worktree.",
-    }),
-  ),
 });
 export type WorktreeMcpHandoffInput = typeof WorktreeMcpHandoffInput.Type;
 
@@ -90,7 +84,11 @@ export const WorktreeMcpAttachInput = Schema.Struct({
     description:
       "Absolute path of an existing checkout of this thread's project that has a branch checked out: a linked worktree, or the project's main workspace root to return to it.",
   }),
-  continuationPrompt: WorktreeMcpHandoffInput.fields.continuationPrompt,
+  continuationPrompt: Schema.optional(
+    TrimmedNonEmptyString.check(Schema.isMaxLength(120_000)).annotate({
+      description: "Instructions for the next turn. Omit to wait for the next message.",
+    }),
+  ),
 });
 export type WorktreeMcpAttachInput = typeof WorktreeMcpAttachInput.Type;
 

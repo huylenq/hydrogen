@@ -1,8 +1,6 @@
-import {
-  HERMES_DEFAULT_MODEL,
-  type ProviderDriverKind,
-  type ServerProviderModel,
-} from "@t3tools/contracts";
+import { HERMES_DEFAULT_MODEL } from "@t3tools/contracts/model";
+import { type ProviderDriverKind } from "@t3tools/contracts/providerInstance";
+import { type ServerProviderModel } from "@t3tools/contracts/server";
 
 const providerLabels: Readonly<Record<string, string>> = {
   "openai-codex": "Codex",

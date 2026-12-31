@@ -1,7 +1,8 @@
 import { useGT } from "gt-react-native";
 import type { EnvironmentServerConfig } from "@t3tools/client-runtime/connection";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
-import type { EnvironmentId, ServerSettingsPatch } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ServerSettingsPatch } from "@t3tools/contracts/settings";
 import { useRef, useState } from "react";
 import { View } from "react-native";
 

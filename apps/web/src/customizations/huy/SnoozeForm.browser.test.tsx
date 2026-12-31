@@ -64,7 +64,7 @@ it("schedules the selected local date and time", async () => {
   const choice = requestCustomSnooze();
   await page.getByText("Date and time", { exact: true }).click();
   await page.getByLabelText("Date", { exact: true }).click();
-  await page.getByRole("button", { name: /October 2nd, 2026/ }).click();
+  await page.getByRole("button", { name: /October 2, 2026/ }).click();
   await page.getByLabelText("Time", { exact: true }).fill("14:30");
   await page.getByRole("button", { name: "Snooze", exact: true }).click();
   expect(await choice).toEqual({ snoozedUntil: new Date(2026, 9, 2, 14, 30).toISOString() });

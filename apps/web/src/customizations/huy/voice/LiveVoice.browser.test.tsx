@@ -1,15 +1,12 @@
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import {
-  ProviderDriverKind,
-  ProviderInstanceId,
   ProviderThreadId,
   ProviderSessionId,
-  WS_METHODS,
   TurnItemId,
   EventId,
-  type LiveVoiceInput,
-  type LiveVoiceTarget,
-  type OrchestrationV2ProviderThread,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/baseSchemas";
+import { WS_METHODS, type LiveVoiceInput, type LiveVoiceTarget } from "@t3tools/contracts/rpc";
+import { type OrchestrationV2ProviderThread } from "@t3tools/contracts/orchestrationV2";
 import { compileResolvedKeybindingsConfig } from "@t3tools/shared/keybindings";
 import * as Effect from "effect/Effect";
 import * as Stream from "effect/Stream";

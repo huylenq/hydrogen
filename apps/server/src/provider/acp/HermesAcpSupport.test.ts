@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest";
-import { HermesSettings } from "@t3tools/contracts";
+import { HermesSettings } from "@t3tools/contracts/settings";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import type * as AcpSchema from "effect-acp/compat";

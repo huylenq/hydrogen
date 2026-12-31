@@ -1,19 +1,19 @@
+import { CommandId, type MessageId, type ThreadId } from "@t3tools/contracts/baseSchemas";
+import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
 import {
-  CommandId,
-  ProviderDriverKind,
   SIDE_VOICE_CONTEXT_TOKENS,
   LiveVoiceError,
+  LiveVoiceTarget,
+  type LiveVoiceInput,
+  type LiveVoiceEvent,
+} from "@t3tools/contracts/rpc";
+import {
   type OrchestrationV2Run,
   type OrchestrationV2RunAttempt,
   type OrchestrationV2ExecutionNode,
   type OrchestrationV2DomainEvent,
-  type MessageId,
-  LiveVoiceTarget,
-  type LiveVoiceInput,
-  type LiveVoiceEvent,
   type OrchestrationV2TurnItem,
-  type ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
 import { estimateTextTokens } from "@t3tools/provider-core/server/handoffBudget";
 import { IdAllocatorV2 } from "@t3tools/provider-core/server/IdAllocator";
 import { orderLegacyVoice } from "@t3tools/shared/orchestrationV2BoundedSnapshot";

@@ -1,5 +1,6 @@
 import { useGT } from "gt-react";
-import { Link } from "@tanstack/react-router";
+import { isHomeDraftOpen } from "../../homeDraft";
+import { Link, useRouter } from "@tanstack/react-router";
 
 import { APP_BASE_NAME } from "../../branding";
 import { cn } from "../../lib/utils";
@@ -18,6 +19,7 @@ export function HydrogenSidebarBrand({
   centered: boolean;
 }) {
   const gt = useGT();
+  const router = useRouter();
   const link = (
     <Link
       aria-label={gt`Go to threads`}
@@ -28,6 +30,10 @@ export function HydrogenSidebarBrand({
         centered ? "col-start-2" : "ml-[calc(var(--workspace-titlebar-content-left)-0.625rem)]",
         onBackdrop ? "text-white" : "text-foreground",
       )}
+      onClick={(event) => {
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        if (isHomeDraftOpen(router)) event.preventDefault();
+      }}
       to="/"
     >
       <HydrogenSidebarBrandMark />

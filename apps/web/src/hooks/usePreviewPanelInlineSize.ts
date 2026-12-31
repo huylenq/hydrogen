@@ -49,32 +49,48 @@ export function usePreviewPanelInlineSize(
     const row = container ?? (enabled ? host.parentElement : null) ?? null;
     // The panel's own window: a thread pop-out has its own width.
     const view = host.ownerDocument.defaultView ?? window;
-    // Measure before paint. Only proportional panels need updates when the cap stays the same.
-    const measure = () => {
-      const width = row?.clientWidth;
-      setMaxWidth(getPreviewPanelMaxWidth(view.innerWidth, width));
+    // Pixel panels need only the cap. Proportional panels also track their row.
+    let observedWidth: number | undefined;
+    const updateMaxWidth = () => {
+      setMaxWidth(getPreviewPanelMaxWidth(view.innerWidth, observedWidth));
       if (options.rememberRatio) {
         setRowWidth(
-          enabled && width && width >= PREVIEW_PANEL_MIN_WIDTH + SIBLING_COLUMN_MIN_WIDTH
-            ? width
+          enabled &&
+            observedWidth &&
+            observedWidth >= PREVIEW_PANEL_MIN_WIDTH + SIBLING_COLUMN_MIN_WIDTH
+            ? observedWidth
             : null,
         );
       }
     };
-    measure();
     let frame = 0;
     const onResize = () => {
       if (frame !== 0) return;
-      frame = window.requestAnimationFrame(() => {
+      frame = view.requestAnimationFrame(() => {
         frame = 0;
-        measure();
+        updateMaxWidth();
       });
     };
     view.addEventListener("resize", onResize);
-    const stopObserving = row ? observeResize(row, measure) : undefined;
+    // Restore the saved split on mount before a resize can change the migration baseline.
+    if (row && options.rememberRatio && enabled) {
+      observedWidth = row.clientWidth;
+      updateMaxWidth();
+    }
+    let stopObserving: (() => void) | undefined;
+    if (row) {
+      stopObserving = observeResize(row, (entries) => {
+        const entry = entries.at(-1);
+        if (!entry) return;
+        observedWidth = entry.contentRect.width;
+        updateMaxWidth();
+      });
+    } else {
+      updateMaxWidth();
+    }
     return () => {
       view.removeEventListener("resize", onResize);
-      if (frame !== 0) window.cancelAnimationFrame(frame);
+      if (frame !== 0) view.cancelAnimationFrame(frame);
       stopObserving?.();
     };
   };

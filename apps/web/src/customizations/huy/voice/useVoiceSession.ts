@@ -1,5 +1,6 @@
 import { RegistryContext } from "@effect/atom-react";
-import type { LiveVoiceTarget, ScopedThreadRef } from "@t3tools/contracts";
+import type { LiveVoiceTarget } from "@t3tools/contracts/rpc";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import { useGT, useMessages } from "gt-react";
 import { useContext, useRef, useState } from "react";

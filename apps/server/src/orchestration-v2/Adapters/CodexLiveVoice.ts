@@ -1,4 +1,4 @@
-import { LiveVoiceError } from "@t3tools/contracts";
+import { LiveVoiceError } from "@t3tools/contracts/rpc";
 import type { ProviderAdapterSessionRuntime } from "@t3tools/provider-core/server/ProviderAdapter";
 import type { CodexAppServerClient } from "effect-codex-app-server/client";
 import * as Deferred from "effect/Deferred";

@@ -1,5 +1,5 @@
 import { useLegendListRef } from "~/hooks/useLegendListRef";
-import type { VcsRef } from "@t3tools/contracts";
+import type { VcsRef } from "@t3tools/contracts/git";
 import { LegendList, type LegendListRef } from "@legendapp/list/react";
 import { useId, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import { T, useGT } from "gt-react";
@@ -123,6 +123,7 @@ export function BranchPicker({
           onPointerDown={vimSearch.onPointerDown}
           onBlur={vimSearch.onBlur}
           aria-description={vimSearch.readOnly ? gt`j/k to navigate; / or i to search` : undefined}
+          dir="ltr"
           pending={isLoadingRefs || isFetchingNextPage}
           value={query}
           onChange={(event) => {

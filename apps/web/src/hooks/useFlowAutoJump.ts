@@ -3,7 +3,8 @@ import { OwnerWindowContext } from "~/lib/ownerWindow";
 import { useThreadPopoutStore, isThreadPoppedOut } from "~/threadPopoutStore";
 import { msg, useMessages } from "gt-react";
 import { scopeThreadRef, scopedThreadKey } from "@t3tools/client-runtime/environment";
-import type { MessageId, RuntimeRequestId, ScopedThreadRef } from "@t3tools/contracts";
+import type { MessageId, RuntimeRequestId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { useRouter } from "@tanstack/react-router";
 import { useEffect } from "react";
 

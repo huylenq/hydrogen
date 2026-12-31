@@ -110,7 +110,8 @@ function PreviewPanelShellFrame(
   const pressedToggle = useRef<HTMLElement | null>(null);
   const { width, setWidth, handlers, observeRow, resizeBy } = props.inlineSize;
   const owner = useOwnerWindow();
-  const keyboardResizable = owner === window && props.modalSurface === "rightPanel" && isInline && open && !maximized;
+  const keyboardResizable =
+    owner === window && props.modalSurface === "rightPanel" && isInline && open && !maximized;
   const resizePanel = useStableCallback((command: AppCommand) => {
     if (command === "rightPanel.snapToHalfWidth") {
       setWidth(window.innerWidth / 2);

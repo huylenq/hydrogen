@@ -1,7 +1,7 @@
 import { fakeTimers } from "../../../test/render";
 /* oxlint-disable t3code/require-disposable-render -- These fixtures reset synthetic globals and any mounted root together in teardown to exercise keyboard and focus lifetimes. */
 import { scopeThreadRef, scopedThreadKey } from "@t3tools/client-runtime/environment";
-import { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 import { requestCustomSnooze } from "../../components/customSnoozeDialogStore";
 import { useModalKeyboardStore } from "../../modalKeyboardStore";

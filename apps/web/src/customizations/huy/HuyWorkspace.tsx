@@ -1,6 +1,6 @@
 import "./workspace.css";
 import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
-import type { ResolvedKeybindingsConfig } from "@t3tools/contracts";
+import type { ResolvedKeybindingsConfig } from "@t3tools/contracts/keybindings";
 import { ModalKeyboard } from "../../components/ModalKeyboard";
 import { useSidebar } from "../../components/ui/sidebar";
 import { useFlowStore } from "../../flowStore";

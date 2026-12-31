@@ -8,7 +8,7 @@ describe("ChatMarkdown favicon privacy", () => {
     using requests = vi
       .spyOn(HTMLImageElement.prototype, "src", "set")
       .mockImplementation(function (this: HTMLImageElement, src: string) {
-        const size = src.includes("domain=example.com&") ? 32 : 16;
+        const size = new URL(src).searchParams.get("url") === "http://example.com" ? 32 : 16;
         this.setAttribute(
           "src",
           `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}"/>`)}`,
@@ -22,7 +22,7 @@ describe("ChatMarkdown favicon privacy", () => {
     await vi.waitFor(() => expect(container.querySelector("a img")).toBeVisible());
     expect(container.querySelector("a img")?.getAttribute("referrerpolicy")).toBe("no-referrer");
     expect(requests).toHaveBeenCalledExactlyOnceWith(
-      "https://www.google.com/s2/favicons?domain=example.com&sz=32",
+      "https://t2.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&nfrp=2&url=http%3A%2F%2Fexample.com&size=32",
     );
     requests.mockClear();
     for (const url of [

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "@effect/vitest";
-import { HERMES_DEFAULT_MODEL, ProviderDriverKind } from "@t3tools/contracts";
+import { HERMES_DEFAULT_MODEL } from "@t3tools/contracts/model";
+import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
 import { normalizeHermesModelLabels } from "../HermesModelLabels.ts";
 import { HermesDriver, hermesModelsFromSession } from "./HermesDriver.ts";
 

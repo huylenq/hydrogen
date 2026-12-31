@@ -9,10 +9,10 @@ import { presentPendingBackgroundWork } from "@t3tools/client-runtime/state/thre
 import {
   isOrchestrationV2WorkActive,
   type OrchestrationV2PendingBackgroundTask,
-  type ScopedThreadRef,
-  type ServerProvider,
-  type ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
+import { type ScopedThreadRef } from "@t3tools/contracts/environment";
+import { type ServerProvider } from "@t3tools/contracts/server";
+import { type ThreadId } from "@t3tools/contracts/baseSchemas";
 import { shouldPreserveAssistantLineBreaks } from "@t3tools/shared/assistantInsights";
 import { useAtomValue } from "@effect/atom-react";
 import { useNavigate } from "@tanstack/react-router";
